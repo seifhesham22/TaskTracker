@@ -81,6 +81,27 @@ describe('[US-36] Search and filter tasks on board acceptance tests', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows a parent’s subtasks in details even when their titles do not match the board search', async () => {
+    const parent = sampleTasks[0];
+    const child = { ...sampleTasks[1], parentTaskId: parent.id };
+    vi.spyOn(api.board, 'getBoardWithTasks').mockImplementation(async (_id, options) => ({
+      board: mockBoard,
+      tasks: options?.search ? [parent] : [parent, child],
+    }));
+
+    const user = userEvent.setup();
+    renderAt('/tasks');
+    await screen.findByRole('button', { name: 'View details for ACM-2' });
+    await user.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'interface');
+    await screen.findByText(/1 matching task/i);
+    expect(screen.queryByRole('button', { name: 'View details for ACM-2' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'View details for ACM-1' }));
+    expect(await screen.findByTestId('subtask-item-task-2')).toHaveTextContent(child.title);
+    expect(screen.getByTestId('subtasks-completion-count')).toHaveTextContent('0 / 1 done');
+    expect(screen.queryByRole('button', { name: 'View details for ACM-2' })).not.toBeInTheDocument();
+  });
+
   it('State 01 / Shared task list: renders search input, filters trigger, and permitted task count', async () => {
     vi.spyOn(api.board, 'getBoardWithTasks').mockResolvedValue({
       board: mockBoard,

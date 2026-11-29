@@ -53,7 +53,8 @@ export interface BoardViewProps {
   readonly onReload?: () => void;
   readonly onCreateTask: (input: CreateTaskInput) => Promise<boolean>;
   readonly onCreateSubtask?: (parentTask: TaskItem, title: string) => Promise<boolean>;
-  readonly onMoveTask?: (taskId: string, targetColumnId: string) => Promise<boolean>;
+  readonly onMoveTask?: (taskId: string, targetColumnId: string, detailTask?: TaskItem) => Promise<boolean>;
+  readonly onLoadDetailTasks?: (signal: AbortSignal) => Promise<readonly TaskItem[]>;
   readonly onUpdateTask?: (input: UpdateTaskInput) => Promise<TaskItem>;
   readonly onAddDependency?: (blockingTaskId: string, blockedTaskId: string) => Promise<boolean>;
   readonly onSearchTasks?: (query: string) => Promise<TaskItem[]>;
@@ -110,6 +111,7 @@ export function BoardView({
   onCreateTask,
   onCreateSubtask,
   onMoveTask,
+  onLoadDetailTasks,
   onUpdateTask,
   onAddDependency,
   onSearchTasks,
@@ -161,6 +163,40 @@ export function BoardView({
     if (!activeTargetId) return null;
     return tasks.find((t) => t.id === activeTargetId) ?? null;
   }, [activeTargetId, tasks]);
+
+  const detailsOpen = Boolean(activeTask) && !parentTaskForSubtask && !isEditModalOpen;
+  const detailBoardId = detailsOpen && hasActiveFilters && onLoadDetailTasks &&
+    (!accessState || accessState === 'permitted') ? board?.id : undefined;
+  const [detailSnapshot, setDetailSnapshot] = useState<{
+    boardId: string;
+    taskId: string | null;
+    tasks: readonly TaskItem[] | null;
+  } | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
+  const detailSnapshotMatches = detailSnapshot?.boardId === detailBoardId &&
+    detailSnapshot?.taskId === activeTargetId;
+  const detailTasks = detailBoardId
+    ? (detailSnapshotMatches ? detailSnapshot?.tasks ?? [] : [])
+    : tasks;
+
+  // Refresh the independent details data when a board action changes the visible tasks.
+  useEffect(() => {
+    if (!detailBoardId || !onLoadDetailTasks) return;
+    const request = new AbortController();
+    void onLoadDetailTasks(request.signal).then(
+      (loadedTasks) => {
+        if (!request.signal.aborted) {
+          setDetailSnapshot({ boardId: detailBoardId, taskId: activeTargetId, tasks: loadedTasks });
+        }
+      },
+      () => {
+        if (!request.signal.aborted) {
+          setDetailSnapshot({ boardId: detailBoardId, taskId: activeTargetId, tasks: null });
+        }
+      }
+    );
+    return () => request.abort();
+  }, [detailBoardId, activeTargetId, onLoadDetailTasks, tasks, detailRetry]);
 
   const activeDependenciesTask = useMemo(() => {
     if (!selectedTaskForDependencies) return null;
@@ -275,6 +311,7 @@ export function BoardView({
   const selectedColumn = board?.columns.find((c) => c.id === selectedColumnId);
 
   const handleOpenTaskDetails = (task: TaskItem) => {
+    setDetailSnapshot(null);
     setSelectedTaskId(task.id);
     setShowSubtaskCreatedBanner(false);
   };
@@ -425,9 +462,15 @@ export function BoardView({
       {/* Unified Task Details & Subtasks Modal */}
       <ParentTaskDetailsModal
         task={activeTask}
-        allTasks={tasks}
+        allTasks={detailTasks}
+        subtasksLoading={Boolean(detailBoardId && !detailSnapshotMatches)}
+        subtasksUnavailable={Boolean(detailBoardId && detailSnapshotMatches && !detailSnapshot?.tasks)}
+        onRetrySubtasks={() => {
+          setDetailSnapshot(null);
+          setDetailRetry((attempt) => attempt + 1);
+        }}
         projectName={board?.projectName || board?.name}
-        isOpen={Boolean(activeTask) && !parentTaskForSubtask && !isEditModalOpen}
+        isOpen={detailsOpen}
         showSuccessBanner={showSubtaskCreatedBanner}
         justUpdated={Boolean(justUpdatedTaskId && activeTask && justUpdatedTaskId === activeTask.id)}
         blockedError={
@@ -437,6 +480,7 @@ export function BoardView({
         }
         onClose={() => {
           setSelectedTaskId(null);
+          setDetailSnapshot(null);
           setShowSubtaskCreatedBanner(false);
           setJustUpdatedTaskId(null);
           if (onClearIncompleteSubtasksError) {
@@ -448,7 +492,8 @@ export function BoardView({
           if (!doneCol || !onMoveTask) return false;
           return await onMoveTask(taskId, doneCol.id);
         }}
-        onMoveSubtask={onMoveTask}
+        onMoveSubtask={onMoveTask && ((taskId, columnId) =>
+          onMoveTask(taskId, columnId, detailTasks.find((t) => t.id === taskId)))}
         onMoveTask={onMoveTask}
         onAddSubtask={handleOpenAddSubtask}
         onEdit={() => {

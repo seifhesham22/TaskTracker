@@ -47,7 +47,8 @@ export interface UseBoardState {
   readonly reload: () => Promise<void>;
   readonly handleCreateTask: (input: CreateTaskInput) => Promise<boolean>;
   readonly handleCreateSubtask: (parentTask: TaskItem, title: string) => Promise<boolean>;
-  readonly handleMoveTask: (taskId: string, targetColumnId: string) => Promise<boolean>;
+  readonly handleMoveTask: (taskId: string, targetColumnId: string, detailTask?: TaskItem) => Promise<boolean>;
+  readonly loadDetailTasks: (signal: AbortSignal) => Promise<readonly TaskItem[]>;
   readonly handleUpdateTask: (input: UpdateTaskInput) => Promise<TaskItem>;
   readonly handleAssignTask: (taskId: string, userId: string) => Promise<boolean>;
   readonly handleUnassignTask: (taskId: string, userId: string) => Promise<boolean>;
@@ -285,6 +286,16 @@ export function useBoard(boardId: string): UseBoardState {
     }
   }, [boardId, debouncedSearch, statusFilter, priorityFilter, assigneeFilter, hasActiveFilters]);
 
+  const loadDetailTasks = useCallback(async (signal: AbortSignal) => {
+    try {
+      const result = await api.board.getBoardWithTasks(boardId);
+      return result.tasks;
+    } catch (err: unknown) {
+      if (!signal.aborted) checkActionRevocation(err);
+      throw err;
+    }
+  }, [boardId, checkActionRevocation]);
+
   useEffect(() => {
     return () => {
       if (debounceTimeoutRef.current) {
@@ -390,8 +401,9 @@ export function useBoard(boardId: string): UseBoardState {
     }
   };
 
-  const handleMoveTask = async (taskId: string, targetColumnId: string): Promise<boolean> => {
-    const task = tasks.find((t) => t.id === taskId);
+  const handleMoveTask = async (taskId: string, targetColumnId: string, detailTask?: TaskItem): Promise<boolean> => {
+    const task = tasks.find((t) => t.id === taskId) ??
+      (detailTask?.id === taskId && detailTask.boardId === boardId ? detailTask : undefined);
     if (!task) return false;
 
     // Moving a task to the column it is already in changes nothing.
@@ -665,6 +677,7 @@ export function useBoard(boardId: string): UseBoardState {
     handleCreateTask,
     handleCreateSubtask,
     handleMoveTask,
+    loadDetailTasks,
     handleUpdateTask,
     handleAssignTask,
     handleUnassignTask,
