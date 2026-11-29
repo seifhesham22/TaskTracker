@@ -70,6 +70,7 @@ export function TasksPage() {
     handleCreateTask,
     handleCreateSubtask,
     handleMoveTask,
+    loadDetailTasks,
     handleUpdateTask,
     handleAddDependency,
     handleSearchTasks,
@@ -147,6 +148,7 @@ export function TasksPage() {
         onCreateTask={handleCreateTask}
         onCreateSubtask={handleCreateSubtask}
         onMoveTask={handleMoveTask}
+        onLoadDetailTasks={loadDetailTasks}
         onUpdateTask={handleUpdateTask}
         onAddDependency={handleAddDependency}
         onSearchTasks={handleSearchTasks}

@@ -19,6 +19,9 @@ export interface BlockedIncompleteSubtasksInfo {
 export interface ParentTaskDetailsModalProps {
   readonly task: TaskItem | null;
   readonly allTasks: readonly TaskItem[];
+  readonly subtasksLoading?: boolean;
+  readonly subtasksUnavailable?: boolean;
+  readonly onRetrySubtasks?: () => void;
   readonly columns?: readonly BoardColumnModel[];
   readonly members?: readonly ProjectMemberModel[];
   readonly projectName?: string | null;
@@ -42,6 +45,9 @@ export interface ParentTaskDetailsModalProps {
 export function ParentTaskDetailsModal({
   task,
   allTasks,
+  subtasksLoading = false,
+  subtasksUnavailable = false,
+  onRetrySubtasks,
   columns,
   members,
   projectName,
@@ -431,17 +437,19 @@ export function ParentTaskDetailsModal({
                 <h3 className="parent-details-subtasks-heading">
                   {isBlocked ? 'Incomplete subtasks' : 'Subtasks'}
                 </h3>
-                <span
-                  className={`parent-details-subtasks-count ${
-                    isBlocked ? 'parent-details-subtasks-count--highlight' : ''
-                  }`}
-                  data-testid={isBlocked ? 'subtasks-count' : 'subtasks-completion-count'}
-                >
-                  {isBlocked
-                    ? `${blockedCount} remaining`
-                    : `${completedSubtasks.length} / ${subtasks.length} done`}
-                </span>
-                {!isBlocked && (
+                {!subtasksLoading && !subtasksUnavailable && (
+                  <span
+                    className={`parent-details-subtasks-count ${
+                      isBlocked ? 'parent-details-subtasks-count--highlight' : ''
+                    }`}
+                    data-testid={isBlocked ? 'subtasks-count' : 'subtasks-completion-count'}
+                  >
+                    {isBlocked
+                      ? `${blockedCount} remaining`
+                      : `${completedSubtasks.length} / ${subtasks.length} done`}
+                  </span>
+                )}
+                {!isBlocked && !subtasksLoading && !subtasksUnavailable && (
                   <span className="visually-hidden" data-testid="subtasks-count">
                     {completedSubtasks.length} / {subtasks.length} done
                   </span>
@@ -449,7 +457,16 @@ export function ParentTaskDetailsModal({
               </div>
 
               <div className="parent-details-subtasks-container">
-                {subtasks.length === 0 ? (
+                {subtasksLoading ? (
+                  <p role="status">Loading subtasks…</p>
+                ) : subtasksUnavailable ? (
+                  <div role="alert">
+                    <p>Couldn’t load subtasks.</p>
+                    <button type="button" className="button button-outline" onClick={onRetrySubtasks}>
+                      Try again
+                    </button>
+                  </div>
+                ) : subtasks.length === 0 ? (
                   <p className="subtasks-empty-text" data-testid="no-subtasks-text">
                     No subtasks yet. Break this task into clear steps.
                   </p>
