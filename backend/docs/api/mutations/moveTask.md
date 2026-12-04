@@ -4,7 +4,7 @@ Moves a task to another column of its board. Because a task's status is the cate
 
 **Starting a blocked task:** a task that other tasks block (see [`addTaskDependency`](addTaskDependency.md)) can't be started until every one of them is done. Moving it into a column of category `IN_PROGRESS` or `DONE` is refused while any blocker is not in a `DONE` column, and that includes a blocker in a `CANCELLED` column. The error lists every unfinished blocker, and the task keeps its status. A blocker that was deleted no longer blocks. Moving a blocked task to `BACKLOG`, `TO_DO` or `CANCELLED` is always allowed.
 
-**Completing a parent task:** moving a task into a column of category `DONE` is refused while any of its subtasks is not in a `DONE` column. That includes a subtask in a `CANCELLED` column. The error lists every open subtask. Once they are all done, the parent can be completed. The check runs in the API, so no client can skip it.
+**Completing a parent task:** moving a task into a column of category `DONE` is refused while any of its subtasks is not in a `DONE` column. That includes a subtask in a `CANCELLED` column. The error lists every open subtask. Once they are all done, the parent can be completed. A subtask deleted with [`deleteSubtask`](deleteSubtask.md) no longer counts. The check runs in the API, so no client can skip it.
 
 The response is the same [`Task`](../types.md#task) type the [`tasks`](../queries/tasks.md) query returns, so a GraphQL client can update the task everywhere it is shown.
 

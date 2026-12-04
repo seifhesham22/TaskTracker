@@ -23,6 +23,7 @@ using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
 using TaskTracker.API.Features.Tasks.CreateTask;
+using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.MoveTask;
@@ -116,6 +117,7 @@ builder.Services.AddScoped<CreateBoardHandler>();
 builder.Services.AddScoped<MoveTaskHandler>();
 builder.Services.AddScoped<RankTaskHandler>();
 builder.Services.AddScoped<UpdateTaskHandler>();
+builder.Services.AddScoped<DeleteSubtaskHandler>();
 builder.Services.AddScoped<AddTaskDependencyHandler>();
 builder.Services.AddScoped<AssignTaskHandler>();
 builder.Services.AddScoped<UnassignTaskHandler>();
@@ -152,6 +154,7 @@ builder.Services
     .AddType<MoveTaskMutation>()
     .AddType<RankTaskMutation>()
     .AddType<UpdateTaskMutation>()
+    .AddType<DeleteSubtaskMutation>()
     .AddType<AddTaskDependencyMutation>()
     .AddType<AssignTaskMutation>()
     .AddType<UnassignTaskMutation>()

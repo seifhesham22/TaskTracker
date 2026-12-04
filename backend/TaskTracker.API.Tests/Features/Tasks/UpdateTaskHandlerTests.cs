@@ -180,6 +180,21 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Editing_a_subtask_keeps_it_under_the_same_parent_and_leaves_the_parent_unchanged()
+    {
+        var parent = await GivenTaskAsync();
+        var subtask = await GivenSubtaskOfAsync(parent);
+
+        var updated = await UpdateAsync(new UpdateTaskInput(
+            subtask.Id, Title: "Renamed subtask", Priority: TaskPriority.High, StartDate: November2, DueDate: November5));
+
+        Assert.Equal("Renamed subtask", updated.Title);
+        Assert.Equal(parent.Id, updated.ParentTaskId);
+        Assert.Equal(parent.Id, (await SavedAsync(subtask.Id)).ParentTaskId);
+        await AssertUnchangedAsync(parent.Id);
+    }
+
+    [Fact]
     public async Task Returns_not_found_for_a_task_that_does_not_exist()
     {
         var taskId = Guid.NewGuid();
@@ -196,6 +211,15 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
         return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
             new CreateTaskInput(project.BoardId, null, "Original title", "Original description", null, TaskPriority.Low, November5),
             project.MemberId,
+            CancellationToken.None);
+    }
+
+    private async Task<TaskDto> GivenSubtaskOfAsync(TaskDto parent)
+    {
+        await using var db = database.CreateDbContext();
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+            new CreateTaskInput(parent.BoardId, null, "Subtask", null, null, null, null, parent.Id),
+            await TestData.OwnerOfTaskAsync(db, parent.Id),
             CancellationToken.None);
     }
 

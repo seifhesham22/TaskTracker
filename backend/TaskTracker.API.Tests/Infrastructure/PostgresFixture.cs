@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Testcontainers.PostgreSql;
 using TaskTracker.API.Data;
 
@@ -20,8 +21,13 @@ public class PostgresFixture : IAsyncLifetime, IDbContextFactory<ApplicationDbCo
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
-    public ApplicationDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(ConnectionString).Options);
+    public ApplicationDbContext CreateDbContext() => new(Options().Options);
+
+    public ApplicationDbContext CreateDbContext(IInterceptor interceptor) =>
+        new(Options().AddInterceptors(interceptor).Options);
+
+    private DbContextOptionsBuilder<ApplicationDbContext> Options() =>
+        new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(ConnectionString);
 }
 
 [CollectionDefinition(nameof(PostgresCollection))]

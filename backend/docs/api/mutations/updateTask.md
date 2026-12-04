@@ -12,6 +12,8 @@ Only the fields you send change:
 
 Everything is checked before anything is saved, so a refused update changes nothing, not even the fields that were valid.
 
+A subtask is edited the same way, with the same checks, and stays under the same parent: there is no `parentTaskId` field, and sending one is refused by the schema. To remove a subtask, use [`deleteSubtask`](deleteSubtask.md).
+
 The response is the same [`Task`](../types.md#task) type the [`tasks`](../queries/tasks.md) query returns.
 
 [Back to the API index](../README.md)
