@@ -346,6 +346,42 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task The_ids_from_projects_open_the_project_and_each_of_its_boards()
+    {
+        TestProject project;
+        Guid otherBoardId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            (otherBoardId, _) = await TestData.CreateBoardWithColumnAsync(db, project.ProjectId);
+        }
+
+        var json = await PostGraphQLAsMemberAsync(project, "query { projects { id key boards { id } } }");
+
+        var listed = Assert.Single(json.GetProperty("data").GetProperty("projects").EnumerateArray());
+        var projectId = listed.GetProperty("id").GetString();
+        Assert.Equal(project.ProjectId.ToString(), projectId);
+        Assert.Equal(project.Key, listed.GetProperty("key").GetString());
+        var boardIds = listed.GetProperty("boards").EnumerateArray().Select(b => b.GetProperty("id").GetString()!).ToArray();
+        Assert.Equal(new[] { project.BoardId.ToString(), otherBoardId.ToString() }.Order(), boardIds.Order());
+
+        var workspace = await PostGraphQLAsMemberAsync(project, $$"""
+            query { backlog(projectId: "{{projectId}}") { totalCount } workload(projectId: "{{projectId}}") { averageOpenTasks } }
+            """);
+        Assert.False(workspace.TryGetProperty("errors", out var errors), errors.ToString());
+
+        foreach (var boardId in boardIds)
+        {
+            var board = await PostGraphQLAsMemberAsync(project, $$"""
+                query { board(id: "{{boardId}}") { id projectId } tasks(boardId: "{{boardId}}") { id } }
+                """);
+            Assert.False(board.TryGetProperty("errors", out var boardErrors), boardErrors.ToString());
+            Assert.Equal(boardId, board.GetProperty("data").GetProperty("board").GetProperty("id").GetString());
+            Assert.Equal(projectId, board.GetProperty("data").GetProperty("board").GetProperty("projectId").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Board_returns_its_columns_in_board_order()
     {
         TestProject project;
@@ -1216,6 +1252,67 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task A_removed_member_who_is_added_back_gets_access_again_with_the_new_role()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var email = $"{Guid.NewGuid():N}@test.local";
+        var userId = await RegisterAsync(email);
+        var token = await LoginAsync(email);
+        var added = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "{{email}}", role: WRITER }) { userId } }
+            """);
+        Assert.False(added.TryGetProperty("errors", out var addErrors), addErrors.ToString());
+        var removed = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{userId}}" }) { userId } }
+            """);
+        Assert.False(removed.TryGetProperty("errors", out var removeErrors), removeErrors.ToString());
+        Assert.Equal("NOT_FOUND", ErrorCode(await SendGraphQLAsync(BacklogOf(project), token)));
+
+        var addedBack = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "{{email}}", role: READER }) { userId } }
+            """);
+
+        Assert.False(addedBack.TryGetProperty("errors", out var errors), errors.ToString());
+        var projects = await SendGraphQLAsync("query { projects { id role } }", token);
+        var listed = Assert.Single(projects.GetProperty("data").GetProperty("projects").EnumerateArray());
+        Assert.Equal(project.ProjectId.ToString(), listed.GetProperty("id").GetString());
+        Assert.Equal("READER", listed.GetProperty("role").GetString());
+        Assert.False((await SendGraphQLAsync(BacklogOf(project), token)).TryGetProperty("errors", out var backlogErrors), backlogErrors.ToString());
+        var created = await SendGraphQLAsync($$"""
+            mutation { createTask(input: { boardId: "{{project.BoardId}}", title: "Added" }) { id } }
+            """, token);
+        Assert.Equal("AUTH_NOT_AUTHORIZED", ErrorCode(created));
+    }
+
+    [Fact]
+    public async Task A_removed_member_cannot_add_themselves_back()
+    {
+        TestProject project;
+        (Guid Id, string Email) account;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            account = await TestData.CreateAccountAsync(db);
+            await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer, account.Id);
+        }
+        var removed = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{account.Id}}" }) { userId } }
+            """);
+        Assert.False(removed.TryGetProperty("errors", out var removeErrors), removeErrors.ToString());
+
+        var json = await SendGraphQLAsync($$"""
+            mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "{{account.Email}}", role: WRITER }) { userId } }
+            """, TokenFor(account.Id));
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("NOT_FOUND", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal($"Project '{project.ProjectId}' was not found.", error.GetProperty("message").GetString());
+        await AssertMembersAndBoardsUnchangedAsync(project);
+    }
+
+    [Fact]
     public async Task RemoveProjectMember_of_the_owner_comes_back_with_BAD_USER_INPUT()
     {
         TestProject project;
@@ -1297,6 +1394,12 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("rankTask", true)]
     [InlineData("workload", false)]
     [InlineData("workload", true)]
+    [InlineData("createBoard", false)]
+    [InlineData("createBoard", true)]
+    [InlineData("addProjectMember", false)]
+    [InlineData("addProjectMember", true)]
+    [InlineData("removeProjectMember", false)]
+    [InlineData("removeProjectMember", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
@@ -1322,6 +1425,43 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(NotFoundMessage(operation, project, taskId), error.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
         await AssertTasksUnchangedAsync(project);
+        await AssertMembersAndBoardsUnchangedAsync(project);
+    }
+
+    [Theory]
+    [InlineData("tasks")]
+    [InlineData("board")]
+    [InlineData("backlog")]
+    [InlineData("workload")]
+    [InlineData("createTask")]
+    [InlineData("moveTask")]
+    [InlineData("updateTask")]
+    [InlineData("addTaskDependency")]
+    [InlineData("assignTask")]
+    [InlineData("unassignTask")]
+    [InlineData("rankTask")]
+    [InlineData("createBoard")]
+    [InlineData("addProjectMember")]
+    [InlineData("removeProjectMember")]
+    public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
+    {
+        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        await using (var db = database.CreateDbContext())
+            await db.projects
+                .IgnoreQueryFilters()
+                .Where(p => p.Id == project.ProjectId)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsDeleted, true));
+
+        var json = await PostGraphQLAsMemberAsync(project, AccessQuery(operation, project, taskId, otherTaskId));
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("NOT_FOUND", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal(NotFoundMessage(operation, project, taskId), error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        var projects = await PostGraphQLAsMemberAsync(project, "query { projects { id } }");
+        Assert.Empty(projects.GetProperty("data").GetProperty("projects").EnumerateArray());
+        await AssertTasksUnchangedAsync(project);
+        await AssertMembersAndBoardsUnchangedAsync(project);
     }
 
     [Theory]
@@ -1399,6 +1539,33 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
 
         var task = Assert.Single(json.GetProperty("data").GetProperty("tasks").EnumerateArray());
         Assert.Equal(myTask, task.GetProperty("readableId").GetString());
+    }
+
+    [Fact]
+    public async Task Tasks_without_a_board_stops_listing_the_tasks_of_a_project_the_user_was_removed_from()
+    {
+        TestProject kept, left;
+        Guid userId;
+        await using (var db = database.CreateDbContext())
+        {
+            kept = await TestData.CreateProjectAsync(db);
+            left = await TestData.CreateProjectAsync(db);
+            userId = await TestData.AddMemberAsync(db, kept.ProjectId, ProjectRole.Writer);
+            await TestData.AddMemberAsync(db, left.ProjectId, ProjectRole.Writer, userId);
+        }
+        var (_, keptTask) = await CreateTaskThroughTheApiAsync(kept.BoardId, "Kept");
+        var (_, leftTask) = await CreateTaskThroughTheApiAsync(left.BoardId, "Left");
+        var token = TokenFor(userId);
+        var before = await SendGraphQLAsync("query { tasks { readableId } }", token);
+        Assert.Equal(new[] { keptTask, leftTask }.Order(), ReadableIds(before.GetProperty("data").GetProperty("tasks")).Order());
+        var removed = await PostGraphQLAsMemberAsync(left, $$"""
+            mutation { removeProjectMember(input: { projectId: "{{left.ProjectId}}", userId: "{{userId}}" }) { userId } }
+            """);
+        Assert.False(removed.TryGetProperty("errors", out var removeErrors), removeErrors.ToString());
+
+        var json = await SendGraphQLAsync("query { tasks { readableId } }", token);
+
+        Assert.Equal(new[] { keptTask }, ReadableIds(json.GetProperty("data").GetProperty("tasks")));
     }
 
     [Fact]
@@ -1933,15 +2100,33 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "unassignTask" => $$"""mutation { unassignTask(input: { taskId: "{{taskId}}", userId: "{{project.MemberId}}" }) { id assignees { id } } }""",
         "rankTask" => $$"""mutation { rankTask(input: { taskId: "{{taskId}}", afterTaskId: "{{otherTaskId}}" }) { id } }""",
         "workload" => $$"""query { workload(projectId: "{{project.ProjectId}}") { averageOpenTasks members { openTaskCount } } }""",
+        "createBoard" => $$"""mutation { createBoard(input: { projectId: "{{project.ProjectId}}", name: "Sprint 2" }) { id } }""",
+        "addProjectMember" => $$"""mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "new.member@test.local" }) { userId } }""",
+        "removeProjectMember" => $$"""mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{project.MemberId}}" }) { userId } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
     private static string NotFoundMessage(string operation, TestProject project, string taskId) => operation switch
     {
         "tasks" or "board" or "createTask" => $"Board '{project.BoardId}' was not found.",
-        "backlog" or "workload" => $"Project '{project.ProjectId}' was not found.",
+        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" => $"Project '{project.ProjectId}' was not found.",
         _ => $"Task '{taskId}' was not found."
     };
+
+    private async Task AssertMembersAndBoardsUnchangedAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        var members = await db.projectMembers
+            .Where(m => m.ProjectId == project.ProjectId)
+            .Select(m => m.UserId)
+            .ToListAsync();
+        Assert.Equal(project.MemberId, Assert.Single(members));
+        var boards = await db.boards
+            .Where(b => b.ProjectId == project.ProjectId)
+            .Select(b => b.Id)
+            .ToListAsync();
+        Assert.Equal(project.BoardId, Assert.Single(boards));
+    }
 
     private async Task AssertTasksUnchangedAsync(TestProject project)
     {
