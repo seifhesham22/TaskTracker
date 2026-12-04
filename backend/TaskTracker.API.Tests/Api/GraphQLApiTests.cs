@@ -849,6 +849,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { deleteSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\" }) { deletedSprintId } }")]
     [InlineData("mutation { addTasksToSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\", taskIds: [\"00000000-0000-0000-0000-000000000002\"] }) { id } }")]
     [InlineData("mutation { removeTasksFromSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\", taskIds: [\"00000000-0000-0000-0000-000000000002\"] }) { id } }")]
+    [InlineData("query { taskComments(taskId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
+    [InlineData("mutation { addTaskComment(input: { taskId: \"00000000-0000-0000-0000-000000000001\", body: \"No token\" }) { id } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1719,6 +1721,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("addTasksToSprint", true)]
     [InlineData("removeTasksFromSprint", false)]
     [InlineData("removeTasksFromSprint", true)]
+    [InlineData("taskComments", false)]
+    [InlineData("taskComments", true)]
+    [InlineData("addTaskComment", false)]
+    [InlineData("addTaskComment", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1771,6 +1777,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("deleteSprint")]
     [InlineData("addTasksToSprint")]
     [InlineData("removeTasksFromSprint")]
+    [InlineData("taskComments")]
+    [InlineData("addTaskComment")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1798,6 +1806,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("board")]
     [InlineData("backlog")]
     [InlineData("schedule")]
+    [InlineData("taskComments")]
     public async Task A_reader_can_read_the_project(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1821,6 +1830,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("deleteSubtask", "Only writers and owners of the project can delete subtasks.")]
     [InlineData("addTasksToSprint", "Only writers and owners of the project can change the tasks of a sprint.")]
     [InlineData("removeTasksFromSprint", "Only writers and owners of the project can change the tasks of a sprint.")]
+    [InlineData("addTaskComment", "Only writers and owners of the project can comment on tasks.")]
     public async Task A_reader_cannot_change_tasks(string operation, string message)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1847,6 +1857,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("deleteSubtask")]
     [InlineData("addTasksToSprint")]
     [InlineData("removeTasksFromSprint")]
+    [InlineData("addTaskComment")]
     public async Task A_writer_can_change_tasks(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -2446,6 +2457,101 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(otherSprintId.ToString(), sprints[takenId]);
     }
 
+    [Fact]
+    public async Task AddTaskComment_saves_the_author_and_time_and_every_member_reads_the_comments_oldest_first_in_pages()
+    {
+        TestProject project;
+        (Guid Id, string Email) writer;
+        Guid readerId;
+        string ownerEmail;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writer = await TestData.CreateAccountAsync(db);
+            await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer, writer.Id);
+            readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
+            ownerEmail = await db.Users.Where(u => u.Id == project.MemberId).Select(u => u.Email!).SingleAsync();
+        }
+        var (taskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        var before = DateTimeOffset.UtcNow;
+
+        var posted = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "  Can we use the new logo?  " }) { id taskId body createdAt author { id email } } }
+            """);
+        var reply = await SendGraphQLAsync($$"""
+            mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Yes, it is in Figma." }) { id } }
+            """, TokenFor(writer.Id));
+
+        Assert.False(posted.TryGetProperty("errors", out var errors), errors.ToString());
+        Assert.False(reply.TryGetProperty("errors", out var replyErrors), replyErrors.ToString());
+        var comment = posted.GetProperty("data").GetProperty("addTaskComment");
+        Assert.Equal(taskId, comment.GetProperty("taskId").GetString());
+        Assert.Equal("Can we use the new logo?", comment.GetProperty("body").GetString());
+        Assert.Equal(project.MemberId.ToString(), comment.GetProperty("author").GetProperty("id").GetString());
+        Assert.Equal(ownerEmail, comment.GetProperty("author").GetProperty("email").GetString());
+        var createdAt = DateTimeOffset.Parse(comment.GetProperty("createdAt").GetString()!);
+        Assert.InRange(createdAt, before.AddSeconds(-5), DateTimeOffset.UtcNow.AddSeconds(5));
+
+        var first = await SendGraphQLAsync($$"""
+            query { taskComments(taskId: "{{taskId}}", pageSize: 1) { totalCount page pageSize totalPages hasNextPage hasPreviousPage items { id body createdAt author { email } } } }
+            """, TokenFor(readerId));
+        var second = await SendGraphQLAsync($$"""
+            query { taskComments(taskId: "{{taskId}}", page: 2, pageSize: 1) { hasNextPage hasPreviousPage items { id body author { email } } } }
+            """, TokenFor(readerId));
+
+        Assert.False(first.TryGetProperty("errors", out var readErrors), readErrors.ToString());
+        var firstPage = first.GetProperty("data").GetProperty("taskComments");
+        Assert.Equal(2, firstPage.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, firstPage.GetProperty("page").GetInt32());
+        Assert.Equal(1, firstPage.GetProperty("pageSize").GetInt32());
+        Assert.Equal(2, firstPage.GetProperty("totalPages").GetInt32());
+        Assert.True(firstPage.GetProperty("hasNextPage").GetBoolean());
+        Assert.False(firstPage.GetProperty("hasPreviousPage").GetBoolean());
+        var oldest = Assert.Single(firstPage.GetProperty("items").EnumerateArray());
+        Assert.Equal(comment.GetProperty("id").GetString(), oldest.GetProperty("id").GetString());
+        Assert.Equal(comment.GetProperty("createdAt").GetString(), oldest.GetProperty("createdAt").GetString());
+        Assert.Equal(ownerEmail, oldest.GetProperty("author").GetProperty("email").GetString());
+        var secondPage = second.GetProperty("data").GetProperty("taskComments");
+        Assert.False(secondPage.GetProperty("hasNextPage").GetBoolean());
+        Assert.True(secondPage.GetProperty("hasPreviousPage").GetBoolean());
+        var newest = Assert.Single(secondPage.GetProperty("items").EnumerateArray());
+        Assert.Equal("Yes, it is in Figma.", newest.GetProperty("body").GetString());
+        Assert.Equal(writer.Email, newest.GetProperty("author").GetProperty("email").GetString());
+    }
+
+    [Theory]
+    [InlineData("only spaces", "Comment cannot be empty or only spaces.")]
+    [InlineData("too long", "Comment cannot be longer than 10000 characters.")]
+    public async Task AddTaskComment_that_breaks_a_rule_comes_back_with_BAD_USER_INPUT_and_saves_nothing(string rule, string message)
+    {
+        var (project, taskId, _, _) = await GivenProjectWithTasksAndSprintAsync();
+        var body = rule == "only spaces" ? "   \\n  " : new string('x', TaskComment.BodyMaxLength + 1);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "{{body}}" }) { id } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal(message, error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        await AssertTasksUnchangedAsync(project);
+    }
+
+    [Fact]
+    public async Task TaskComments_with_a_page_size_over_100_comes_back_with_BAD_USER_INPUT()
+    {
+        var (project, taskId, _, _) = await GivenProjectWithTasksAndSprintAsync();
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            query { taskComments(taskId: "{{taskId}}", pageSize: 101) { totalCount } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Page size must be between 1 and 100.", error.GetProperty("message").GetString());
+    }
+
     [Theory]
     [InlineData(101)]
     [InlineData(-1)]
@@ -2939,6 +3045,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "deleteSprint" => $$"""mutation { deleteSprint(input: { sprintId: "{{sprintId}}" }) { deletedSprintId tasksMovedToBacklog { id } } }""",
         "addTasksToSprint" => $$"""mutation { addTasksToSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
         "removeTasksFromSprint" => $$"""mutation { removeTasksFromSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
+        "taskComments" => $$"""query { taskComments(taskId: "{{taskId}}") { totalCount items { body createdAt author { email } } } }""",
+        "addTaskComment" => $$"""mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Looks good" }) { id body } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
@@ -3004,6 +3112,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.All(tasks, t => Assert.Equal(project.BacklogColumnId, t.ColumnId));
         Assert.False(await db.taskDependencies.AnyAsync(d => d.BlockingTask.ProjectId == project.ProjectId));
         Assert.False(await db.assignees.AnyAsync(a => a.Task.ProjectId == project.ProjectId));
+        Assert.False(await db.taskComments.IgnoreQueryFilters().AnyAsync(c => c.Task.ProjectId == project.ProjectId));
     }
 
     private async Task<string[]> AssigneeIdsInTasksQueryAsync(TestProject project, string taskId)

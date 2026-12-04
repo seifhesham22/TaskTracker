@@ -9,6 +9,8 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [DeleteSubtaskPayload](#deletesubtaskpayload)
 - [DeleteSprintPayload](#deletesprintpayload)
 - [BacklogPage](#backlogpage)
+- [TaskComment](#taskcomment)
+- [TaskCommentPage](#taskcommentpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
 - [ProjectSchedule](#projectschedule)
@@ -92,6 +94,32 @@ One page of a project's tasks. Returned by [`backlog`](queries/backlog.md).
 | `totalPages`      | `Int!`               | `0` when nothing matches |
 | `hasNextPage`     | `Boolean!`           | `page < totalPages` |
 | `hasPreviousPage` | `Boolean!`           | `page > 1` |
+
+## TaskComment
+
+One comment in a task's discussion. Returned by [`addTaskComment`](mutations/addTaskComment.md) and inside a [`TaskCommentPage`](#taskcommentpage).
+
+| Field       | Type              | Notes |
+| ----------- | ----------------- | ----- |
+| `id`        | `UUID!`           | |
+| `taskId`    | `UUID!`           | The task the comment is on |
+| `body`      | `String!`         | The text, as written, without the spaces around it. Line breaks inside are kept. 1 to 10,000 characters |
+| `createdAt` | `DateTime!`       | When it was posted, from the server's clock, in UTC with the time of day (not a day like a task's dates) |
+| `author`    | [`User!`](#user)  | Who posted it: the user whose token was used. Still shown after they leave the project |
+
+## TaskCommentPage
+
+One page of a task's comments. Returned by [`taskComments`](queries/taskComments.md).
+
+| Field             | Type                               | Notes |
+| ----------------- | ---------------------------------- | ----- |
+| `items`           | [`[TaskComment!]!`](#taskcomment)  | The comments of this page, oldest first. Empty after the last page |
+| `totalCount`      | `Int!`                             | All the comments of the task, on every page |
+| `page`            | `Int!`                             | The page that was asked for, from 1 |
+| `pageSize`        | `Int!`                             | The page size that was asked for |
+| `totalPages`      | `Int!`                             | `0` when the task has no comments |
+| `hasNextPage`     | `Boolean!`                         | `page < totalPages` |
+| `hasPreviousPage` | `Boolean!`                         | `page > 1` |
 
 ## ProjectWorkload
 
@@ -243,7 +271,7 @@ A member of a project. Returned inside [`Project`](#project), and by [`addProjec
 
 ## User
 
-A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md) and inside [`LoginPayload`](#loginpayload). It has no password field of any kind.
+A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), and as the `author` of a [`TaskComment`](#taskcomment). It has no password field of any kind.
 
 | Field   | Type      | Notes |
 | ------- | --------- | ----- |

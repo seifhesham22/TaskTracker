@@ -3,16 +3,16 @@ using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Features.Tasks.GetTasks;
-using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Filtering;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Pagination;
 
 namespace TaskTracker.API.Features.Tasks.GetBacklog
 {
     public class GetBacklogHandler(IDbContextFactory<ApplicationDbContext> _db, IProjectMembershipService membership)
     {
-        public const int DefaultPageSize = 20;
-        public const int MaxPageSize = 100;
+        public const int DefaultPageSize = Paging.DefaultPageSize;
+        public const int MaxPageSize = Paging.MaxPageSize;
 
         public async Task<BacklogPage> HandleAsync(
             Guid projectId,
@@ -23,10 +23,7 @@ namespace TaskTracker.API.Features.Tasks.GetBacklog
             int pageSize,
             CancellationToken ct)
         {
-            if (page < 1)
-                throw new BadUserInputException("Page must be 1 or more.");
-            if (pageSize is < 1 or > MaxPageSize)
-                throw new BadUserInputException($"Page size must be between 1 and {MaxPageSize}.");
+            Paging.EnsureValid(page, pageSize);
 
             var term = TaskTitleSearch.Normalize(search);
 
@@ -44,7 +41,7 @@ namespace TaskTracker.API.Features.Tasks.GetBacklog
             query = query.WithTitleContaining(term);
 
             var totalCount = await query.CountAsync(ct);
-            var skip = (long)(page - 1) * pageSize;
+            var skip = Paging.Skip(page, pageSize);
 
             if (skip >= totalCount)
                 return new BacklogPage([], totalCount, page, pageSize);

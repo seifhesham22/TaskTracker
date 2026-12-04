@@ -90,6 +90,8 @@ Every query and mutation has its own page in [docs/api](docs/api/README.md):
 | [`assignTask`](docs/api/mutations/assignTask.md) | mutation | Adds a project member to a task's assignees; a task can have several |
 | [`unassignTask`](docs/api/mutations/unassignTask.md) | mutation | Removes one assignee from a task; the others stay |
 | [`deleteSubtask`](docs/api/mutations/deleteSubtask.md) | mutation | Deletes one subtask after the user confirms; never its parent or anything else |
+| [`taskComments`](docs/api/queries/taskComments.md) | query | The discussion of a task: its comments, oldest first, in pages, each with its author and time |
+| [`addTaskComment`](docs/api/mutations/addTaskComment.md) | mutation | Posts a comment on a task; the server saves the author and the time |
 | [`register`](docs/api/mutations/register.md) | mutation | Creates a user account from an email and a password |
 | [`login`](docs/api/mutations/login.md) | mutation | Checks an email and password and returns an access token |
 | [`logout`](docs/api/mutations/logout.md) | mutation | Ends the current session, so its token stops working |

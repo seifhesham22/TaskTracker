@@ -105,6 +105,7 @@ The project's `id` and the `id`s of its `boards` are what the project's pages se
 | New board | [`createBoard`](../mutations/createBoard.md) | The `OWNER` |
 | New sprint, start, close or delete a sprint | [`createSprint`](../mutations/createSprint.md), [`startSprint`](../mutations/startSprint.md), [`closeSprint`](../mutations/closeSprint.md), [`deleteSprint`](../mutations/deleteSprint.md) | The `OWNER` |
 | Plan a sprint | [`addTasksToSprint`](../mutations/addTasksToSprint.md), [`removeTasksFromSprint`](../mutations/removeTasksFromSprint.md) | A `WRITER` or the `OWNER` |
+| A task's discussion | [`taskComments(taskId)`](taskComments.md) to read, [`addTaskComment`](../mutations/addTaskComment.md) to post | Any member reads; a `WRITER` or the `OWNER` posts |
 
 `key` is for showing: it starts every task's `readableId`, for example `TES-12`. Requests always take the `id`.
 
