@@ -24,8 +24,8 @@ The response is the same [`Task`](../types.md#task) type the [`tasks`](../querie
 | `title`       | `String`       | no       | Not empty or only spaces, max 200 characters. Spaces around it are removed |
 | `description` | `String`       | no       | `null` clears it |
 | `priority`    | [`TaskPriority`](../types.md#taskpriority) | no | `null` clears it |
-| `startDate`   | `DateTime`     | no       | ISO 8601. `null` clears it |
-| `dueDate`     | `DateTime`     | no       | ISO 8601. Not before the start date. `null` clears it |
+| `startDate`   | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. `null` clears it. See [Task dates](../task-dates.md) |
+| `dueDate`     | `DateTime`     | no       | A day. Not before the start day; the same day is fine. `null` clears it. See [Task dates](../task-dates.md) |
 
 When only one of the dates is sent, the other one is the saved value, and the due date still can't be before the start date.
 

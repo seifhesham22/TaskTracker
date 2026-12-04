@@ -346,6 +346,28 @@ public class CreateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Saves_and_returns_the_day_written_not_the_time_or_offset_sent()
+    {
+        var project = await GivenProjectAsync();
+
+        var task = await CreateTaskAsync(TitleOnly(project.BoardId) with
+        {
+            StartDate = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.FromHours(7)),
+            DueDate = new DateTimeOffset(2026, 11, 9, 21, 30, 0, TimeSpan.FromHours(-8))
+        });
+
+        var november2 = new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc);
+        var november9 = new DateTime(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(new DateTimeOffset(november2), task.StartDate);
+        Assert.Equal(TimeSpan.Zero, task.StartDate!.Value.Offset);
+        Assert.Equal(new DateTimeOffset(november9), task.DueDate);
+        await using var db = database.CreateDbContext();
+        var saved = await db.Set<TaskItem>().SingleAsync(t => t.Id == task.Id);
+        Assert.Equal(november2, saved.StartDate);
+        Assert.Equal(november9, saved.DueDate);
+    }
+
+    [Fact]
     public async Task Accepts_a_start_date_without_a_due_date()
     {
         var project = await GivenProjectAsync();

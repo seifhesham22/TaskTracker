@@ -2,7 +2,7 @@
 
 Every type the [GraphQL API](README.md) returns, described once. Operation pages link here instead of repeating the fields.
 
-A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-48b5-7fb8-a04c-13e1bf648def`. `DateTime` is ISO 8601 in UTC, for example `2026-11-05T00:00:00Z`.
+A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-48b5-7fb8-a04c-13e1bf648def`. `DateTime` is ISO 8601 in UTC, for example `2026-11-05T00:00:00Z`. A task's `startDate` and `dueDate` are days, always at midnight UTC: see [Task dates](task-dates.md).
 
 - [Task](#task)
 - [TaskDependencyPayload](#taskdependencypayload)

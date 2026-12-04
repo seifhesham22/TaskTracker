@@ -56,6 +56,21 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Saves_the_day_written_in_any_offset_as_midnight_UTC()
+    {
+        var task = await GivenTaskAsync();
+
+        await UpdateAsync(new UpdateTaskInput(
+            task.Id,
+            StartDate: new DateTimeOffset(2026, 11, 6, 0, 0, 0, TimeSpan.FromHours(7)),
+            DueDate: new DateTimeOffset(2026, 11, 8, 21, 30, 0, TimeSpan.FromHours(-8))));
+
+        var saved = await SavedAsync(task.Id);
+        Assert.Equal(new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), saved.StartDate);
+        Assert.Equal(new DateTime(2026, 11, 8, 0, 0, 0, DateTimeKind.Utc), saved.DueDate);
+    }
+
+    [Fact]
     public async Task Returns_the_updated_task()
     {
         var task = await GivenTaskAsync();
