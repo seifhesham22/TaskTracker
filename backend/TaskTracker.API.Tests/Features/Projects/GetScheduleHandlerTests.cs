@@ -1,4 +1,7 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Features.Projects.GetSchedule;
@@ -104,6 +107,35 @@ public class GetScheduleHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_task_and_dependency_added_while_the_schedule_is_read_never_leave_an_arrow_to_a_missing_task()
+    {
+        var project = await GivenProjectAsync();
+        var first = await CreateTaskAsync(project, "First");
+        TaskDto? added = null;
+        var factory = new ChangeAfterTheTasksAreRead(database, async () =>
+        {
+            added = await CreateTaskAsync(project, "Added meanwhile");
+            await AddDependencyAsync(first.Id, added.Id);
+        });
+
+        var schedule = await new GetScheduleHandler(factory, new ProjectMembershipService(database))
+            .HandleAsync(project.ProjectId, project.MemberId, CancellationToken.None);
+
+        Assert.NotNull(added);
+        var taskIds = schedule.Tasks.Select(t => t.Id).ToHashSet();
+        Assert.All(schedule.Dependencies, d =>
+        {
+            Assert.Contains(d.BlockingTaskId, taskIds);
+            Assert.Contains(d.BlockedTaskId, taskIds);
+        });
+        Assert.Equal(first.Id, Assert.Single(schedule.Tasks).Id);
+        Assert.Empty(schedule.Dependencies);
+        var next = await ScheduleAsync(project);
+        Assert.Equal(new[] { first.Id, added.Id }, next.Tasks.Select(t => t.Id));
+        Assert.Equal(new ScheduleDependencyNode(first.Id, added.Id), Assert.Single(next.Dependencies));
+    }
+
+    [Fact]
     public async Task A_project_without_tasks_has_an_empty_schedule()
     {
         var project = await GivenProjectAsync();
@@ -203,4 +235,31 @@ public class GetScheduleHandlerTests(PostgresFixture database)
     private Task<ProjectScheduleNode> ScheduleAsync(TestProject project, Guid? userId = null) =>
         new GetScheduleHandler(database, new ProjectMembershipService(database))
             .HandleAsync(project.ProjectId, userId ?? project.MemberId, CancellationToken.None);
+
+    private sealed class ChangeAfterTheTasksAreRead(PostgresFixture database, Func<Task> change)
+        : IDbContextFactory<ApplicationDbContext>
+    {
+        public ApplicationDbContext CreateDbContext() =>
+            new(new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseNpgsql(database.ConnectionString)
+                .AddInterceptors(new RunOnceAfterTheTasksQuery(change))
+                .Options);
+    }
+
+    private sealed class RunOnceAfterTheTasksQuery(Func<Task> change) : DbCommandInterceptor
+    {
+        private bool _ran;
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (!_ran && command.CommandText.Contains("FROM tasks") && !command.CommandText.Contains("task_dependencies"))
+            {
+                _ran = true;
+                await change();
+            }
+
+            return result;
+        }
+    }
 }

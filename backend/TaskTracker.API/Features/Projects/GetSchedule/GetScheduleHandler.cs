@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
@@ -15,6 +16,7 @@ namespace TaskTracker.API.Features.Projects.GetSchedule
                 .EnsureCanRead($"Project '{projectId}' was not found.");
 
             await using var db = await _db.CreateDbContextAsync(ct);
+            await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
 
             var projectKey = await db.projects
                 .Where(p => p.Id == projectId)
