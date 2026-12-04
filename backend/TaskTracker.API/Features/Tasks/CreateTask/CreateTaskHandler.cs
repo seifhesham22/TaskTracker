@@ -50,8 +50,13 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
             if (input.AssigneeId is Guid newAssigneeId)
                 task.AssignTo(newAssigneeId);
 
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
             db.Add(task);
             await db.SaveChangesAsync(ct);
+            await EnsureParentStillExistsAsync(input.ParentTaskId, ct);
+
+            await transaction.CommitAsync(ct);
 
             return new TaskDto(
                 task.Id,
@@ -91,7 +96,7 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
 
         private async Task EnsureParentInProjectAsync(BoardInfo board, Guid parentTaskId, Guid userId, CancellationToken ct)
         {
-            var notFound = $"Parent task '{parentTaskId}' was not found.";
+            var notFound = ParentNotFound(parentTaskId);
 
             var parentProjectId = await db.Set<TaskItem>()
                 .Where(t => t.Id == parentTaskId)
@@ -107,5 +112,13 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
             throw new BadUserInputException(
                 $"Parent task '{parentTaskId}' is in another project. A subtask must be in the same project as its parent.");
         }
+
+        private async Task EnsureParentStillExistsAsync(Guid? parentTaskId, CancellationToken ct)
+        {
+            if (parentTaskId is Guid id && !await db.Set<TaskItem>().AnyAsync(t => t.Id == id, ct))
+                throw new NotFoundException(ParentNotFound(id));
+        }
+
+        private static string ParentNotFound(Guid parentTaskId) => $"Parent task '{parentTaskId}' was not found.";
     }
 }

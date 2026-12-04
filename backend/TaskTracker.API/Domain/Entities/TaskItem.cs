@@ -127,6 +127,12 @@ namespace TaskTracker.API.Domain.Entities
             Rank = rank;
         }
 
+        public void Delete(Guid deletedById)
+        {
+            MarkDeleted();
+            DeletedById = deletedById;
+        }
+
         public static string ReadableId(string projectKey, int number) => $"{projectKey}-{number}";
     }
 }

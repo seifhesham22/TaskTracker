@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
+using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Domain.Exceptions;
 using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
+using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
 
 namespace TaskTracker.API.Tests.Features.Tasks;
@@ -329,6 +332,24 @@ public class CreateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_parent_deleted_while_the_subtask_is_created_comes_back_as_not_found_and_nothing_is_saved()
+    {
+        var project = await GivenProjectAsync();
+        var root = await CreateTaskAsync(TitleOnly(project.BoardId, "Root"));
+        var parent = await CreateTaskAsync(TitleOnly(project.BoardId, "Parent") with { ParentTaskId = root.Id });
+        await using var db = database.CreateDbContext(new RunOnceAfterQuery(
+            sql => sql.Contains("FROM tasks"),
+            () => DeleteSubtaskAsync(parent.Id, project.MemberId)));
+
+        var error = await Assert.ThrowsAsync<NotFoundException>(() =>
+            CreateTaskAsAsync(db, TitleOnly(project.BoardId, "Child") with { ParentTaskId = parent.Id }, project.MemberId));
+
+        Assert.Equal($"Parent task '{parent.Id}' was not found.", error.Message);
+        await using var saved = database.CreateDbContext();
+        Assert.False(await saved.Set<TaskItem>().IgnoreQueryFilters().AnyAsync(t => t.ParentTaskId == parent.Id));
+    }
+
+    [Fact]
     public async Task Saves_and_returns_the_start_date()
     {
         var project = await GivenProjectAsync();
@@ -410,8 +431,18 @@ public class CreateTaskHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsAsync(CreateTaskInput input, Guid userId)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database))
+        return await CreateTaskAsAsync(db, input, userId);
+    }
+
+    private Task<TaskDto> CreateTaskAsAsync(ApplicationDbContext db, CreateTaskInput input, Guid userId) =>
+        new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database))
             .HandleAsync(input, userId, CancellationToken.None);
+
+    private async Task DeleteSubtaskAsync(Guid taskId, Guid userId)
+    {
+        await using var db = database.CreateDbContext();
+        await new DeleteSubtaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)))
+            .HandleAsync(new DeleteSubtaskInput(taskId), userId, CancellationToken.None);
     }
 
     private static CreateTaskInput TitleOnly(Guid boardId, string title = "A task") =>

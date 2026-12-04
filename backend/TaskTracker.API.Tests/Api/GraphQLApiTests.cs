@@ -559,6 +559,116 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task DeleteSubtask_removes_only_the_subtask_from_every_list_and_returns_its_parent()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (parentId, parentReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Parent");
+        var (deletedId, deletedReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Deleted", parentId);
+        var (keptId, keptReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Kept", parentId);
+        var (waitingId, waitingReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Waiting");
+        await AddTaskDependencyAsync(project, deletedId, waitingId);
+        await AddTaskDependencyAsync(project, keptId, deletedId);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { deleteSubtask(input: { taskId: "{{deletedId}}" }) { deletedTaskId parentTask { id readableId title parentTaskId } } }
+            """);
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var payload = json.GetProperty("data").GetProperty("deleteSubtask");
+        Assert.Equal(deletedId, payload.GetProperty("deletedTaskId").GetString());
+        var parent = payload.GetProperty("parentTask");
+        Assert.Equal(parentId, parent.GetProperty("id").GetString());
+        Assert.Equal(parentReadableId, parent.GetProperty("readableId").GetString());
+        Assert.Equal("Parent", parent.GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, parent.GetProperty("parentTaskId").ValueKind);
+        var tasks = await TasksWithDependenciesAsync(project);
+        Assert.Equal(new[] { parentReadableId, keptReadableId, waitingReadableId }.Order(), tasks.Keys.Order());
+        Assert.Empty(tasks[keptReadableId].GetProperty("blocks").EnumerateArray());
+        Assert.Empty(tasks[waitingReadableId].GetProperty("blockedBy").EnumerateArray());
+        var schedule = await ScheduleOfAsync(project);
+        Assert.Equal(new[] { parentReadableId, keptReadableId, waitingReadableId }, ReadableIds(schedule.GetProperty("tasks")));
+        Assert.Empty(schedule.GetProperty("dependencies").EnumerateArray());
+        Assert.DoesNotContain(deletedReadableId, tasks.Keys);
+    }
+
+    [Fact]
+    public async Task DeleteSubtask_of_a_task_that_is_not_a_subtask_comes_back_with_BAD_USER_INPUT_and_deletes_nothing()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (taskId, readableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Not a subtask");
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { deleteSubtask(input: { taskId: "{{taskId}}" }) { deletedTaskId } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal($"{readableId} is not a subtask. Only subtasks can be deleted.", error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        Assert.Equal(new[] { readableId }, ReadableIds((await ScheduleOfAsync(project)).GetProperty("tasks")));
+    }
+
+    [Fact]
+    public async Task DeleteSubtask_of_a_subtask_with_subtasks_of_its_own_comes_back_with_BAD_USER_INPUT_and_deletes_nothing()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (parentId, parentReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Parent");
+        var (subtaskId, subtaskReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Subtask", parentId);
+        var (_, childReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Write tests", subtaskId);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { deleteSubtask(input: { taskId: "{{subtaskId}}" }) { deletedTaskId } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal(
+            $"{subtaskReadableId} has a subtask of its own: {childReadableId} (Write tests). Delete it first.",
+            error.GetProperty("message").GetString());
+        Assert.Equal(
+            new[] { parentReadableId, subtaskReadableId, childReadableId },
+            ReadableIds((await ScheduleOfAsync(project)).GetProperty("tasks")));
+    }
+
+    [Fact]
+    public async Task UpdateTask_keeps_a_subtask_under_its_parent_and_has_no_field_to_change_the_parent()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (parentId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Parent");
+        var (otherId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Other parent");
+        var (subtaskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Subtask", parentId);
+
+        var updated = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{subtaskId}}", title: "Renamed", priority: HIGH }) { title parentTaskId } }
+            """);
+        var refused = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{subtaskId}}", parentTaskId: "{{otherId}}" }) { parentTaskId } }
+            """);
+
+        Assert.False(updated.TryGetProperty("errors", out var errors), errors.ToString());
+        Assert.Equal("Renamed", updated.GetProperty("data").GetProperty("updateTask").GetProperty("title").GetString());
+        Assert.Equal(parentId, updated.GetProperty("data").GetProperty("updateTask").GetProperty("parentTaskId").GetString());
+        var error = Assert.Single(refused.GetProperty("errors").EnumerateArray());
+        Assert.Equal(
+            "The specified input object field `parentTaskId` does not exist.",
+            error.GetProperty("message").GetString());
+        var tasks = await PostGraphQLAsMemberAsync(project, $$"""
+            query { tasks(boardId: "{{project.BoardId}}") { id parentTaskId } }
+            """);
+        var saved = tasks.GetProperty("data").GetProperty("tasks").EnumerateArray()
+            .Single(t => t.GetProperty("id").GetString() == subtaskId);
+        Assert.Equal(parentId, saved.GetProperty("parentTaskId").GetString());
+    }
+
+    [Fact]
     public async Task MoveTask_returns_the_new_status_and_the_tasks_query_shows_it()
     {
         TestProject project;
@@ -732,6 +842,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("query { schedule(projectId: \"00000000-0000-0000-0000-000000000001\") { projectId } }")]
     [InlineData("mutation { addProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", email: \"a@b.c\" }) { userId } }")]
     [InlineData("mutation { removeProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", userId: \"00000000-0000-0000-0000-000000000002\" }) { userId } }")]
+    [InlineData("mutation { deleteSubtask(input: { taskId: \"00000000-0000-0000-0000-000000000001\" }) { deletedTaskId } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1588,9 +1699,11 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("removeProjectMember", true)]
     [InlineData("schedule", false)]
     [InlineData("schedule", true)]
+    [InlineData("deleteSubtask", false)]
+    [InlineData("deleteSubtask", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
-        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, otherTaskId) = await GivenProjectWithTaskAndSubtaskAsync();
         (Guid Id, string Email) outsider;
         await using (var db = database.CreateDbContext())
         {
@@ -1610,7 +1723,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
 
         var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
         Assert.Equal("NOT_FOUND", error.GetProperty("extensions").GetProperty("code").GetString());
-        Assert.Equal(NotFoundMessage(operation, project, taskId), error.GetProperty("message").GetString());
+        Assert.Equal(NotFoundMessage(operation, project, taskId, otherTaskId), error.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
         await AssertTasksUnchangedAsync(project);
         await AssertMembersAndBoardsUnchangedAsync(project);
@@ -1632,9 +1745,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("addProjectMember")]
     [InlineData("removeProjectMember")]
     [InlineData("schedule")]
+    [InlineData("deleteSubtask")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
-        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, otherTaskId) = await GivenProjectWithTaskAndSubtaskAsync();
         await using (var db = database.CreateDbContext())
             await db.projects
                 .IgnoreQueryFilters()
@@ -1645,7 +1759,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
 
         var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
         Assert.Equal("NOT_FOUND", error.GetProperty("extensions").GetProperty("code").GetString());
-        Assert.Equal(NotFoundMessage(operation, project, taskId), error.GetProperty("message").GetString());
+        Assert.Equal(NotFoundMessage(operation, project, taskId, otherTaskId), error.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
         var projects = await PostGraphQLAsMemberAsync(project, "query { projects { id } }");
         Assert.Empty(projects.GetProperty("data").GetProperty("projects").EnumerateArray());
@@ -1660,7 +1774,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("schedule")]
     public async Task A_reader_can_read_the_project(string operation)
     {
-        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, otherTaskId) = await GivenProjectWithTaskAndSubtaskAsync();
         Guid readerId;
         await using (var db = database.CreateDbContext())
             readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
@@ -1678,9 +1792,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("assignTask", "Only writers and owners of the project can assign tasks.")]
     [InlineData("unassignTask", "Only writers and owners of the project can unassign tasks.")]
     [InlineData("rankTask", "Only writers and owners of the project can change the backlog order.")]
+    [InlineData("deleteSubtask", "Only writers and owners of the project can delete subtasks.")]
     public async Task A_reader_cannot_change_tasks(string operation, string message)
     {
-        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, otherTaskId) = await GivenProjectWithTaskAndSubtaskAsync();
         Guid readerId;
         await using (var db = database.CreateDbContext())
             readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
@@ -1701,9 +1816,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("assignTask")]
     [InlineData("unassignTask")]
     [InlineData("rankTask")]
+    [InlineData("deleteSubtask")]
     public async Task A_writer_can_change_tasks(string operation)
     {
-        var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, otherTaskId) = await GivenProjectWithTaskAndSubtaskAsync();
         Guid writerId;
         await using (var db = database.CreateDbContext())
             writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
@@ -1845,7 +1961,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [Fact]
     public async Task AssignTask_adds_assignees_and_unassignTask_removes_only_that_one()
     {
-        var (project, taskId, _) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, _) = await GivenProjectWithTaskAndSubtaskAsync();
         Guid writerId;
         await using (var db = database.CreateDbContext())
             writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
@@ -1875,7 +1991,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [Fact]
     public async Task AssignTask_of_a_user_outside_the_project_comes_back_with_BAD_USER_INPUT()
     {
-        var (project, taskId, _) = await GivenProjectWithTwoTasksAsync();
+        var (project, taskId, _) = await GivenProjectWithTaskAndSubtaskAsync();
         (Guid Id, string Email) outsider;
         await using (var db = database.CreateDbContext())
             outsider = await TestData.CreateAccountAsync(db);
@@ -2279,14 +2395,14 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         return json.GetProperty("data").GetProperty("schedule");
     }
 
-    private async Task<(TestProject Project, string TaskId, string OtherTaskId)> GivenProjectWithTwoTasksAsync()
+    private async Task<(TestProject Project, string TaskId, string SubtaskId)> GivenProjectWithTaskAndSubtaskAsync()
     {
         TestProject project;
         await using (var db = database.CreateDbContext())
             project = await TestData.CreateProjectAsync(db);
         var (taskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "First");
-        var (otherTaskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Second");
-        return (project, taskId, otherTaskId);
+        var (subtaskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Second", taskId);
+        return (project, taskId, subtaskId);
     }
 
     private static string AccessQuery(string operation, TestProject project, string taskId, string otherTaskId) => operation switch
@@ -2306,13 +2422,15 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "addProjectMember" => $$"""mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "new.member@test.local" }) { userId } }""",
         "removeProjectMember" => $$"""mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{project.MemberId}}" }) { userId } }""",
         "schedule" => $$"""query { schedule(projectId: "{{project.ProjectId}}") { tasks { id title startDate dueDate } dependencies { blockingTaskId blockedTaskId } } }""",
+        "deleteSubtask" => $$"""mutation { deleteSubtask(input: { taskId: "{{otherTaskId}}" }) { deletedTaskId parentTask { id } } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
-    private static string NotFoundMessage(string operation, TestProject project, string taskId) => operation switch
+    private static string NotFoundMessage(string operation, TestProject project, string taskId, string otherTaskId) => operation switch
     {
         "tasks" or "board" or "createTask" => $"Board '{project.BoardId}' was not found.",
         "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" => $"Project '{project.ProjectId}' was not found.",
+        "deleteSubtask" => $"Task '{otherTaskId}' was not found.",
         _ => $"Task '{taskId}' was not found."
     };
 

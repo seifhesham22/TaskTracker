@@ -1,6 +1,4 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
@@ -240,26 +238,8 @@ public class GetScheduleHandlerTests(PostgresFixture database)
         : IDbContextFactory<ApplicationDbContext>
     {
         public ApplicationDbContext CreateDbContext() =>
-            new(new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseNpgsql(database.ConnectionString)
-                .AddInterceptors(new RunOnceAfterTheTasksQuery(change))
-                .Options);
-    }
-
-    private sealed class RunOnceAfterTheTasksQuery(Func<Task> change) : DbCommandInterceptor
-    {
-        private bool _ran;
-
-        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
-            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
-        {
-            if (!_ran && command.CommandText.Contains("FROM tasks") && !command.CommandText.Contains("task_dependencies"))
-            {
-                _ran = true;
-                await change();
-            }
-
-            return result;
-        }
+            database.CreateDbContext(new RunOnceAfterQuery(
+                sql => sql.Contains("FROM tasks") && !sql.Contains("task_dependencies"),
+                change));
     }
 }

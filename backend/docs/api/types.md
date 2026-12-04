@@ -6,6 +6,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 
 - [Task](#task)
 - [TaskDependencyPayload](#taskdependencypayload)
+- [DeleteSubtaskPayload](#deletesubtaskpayload)
 - [BacklogPage](#backlogpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
@@ -23,7 +24,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 
 ## Task
 
-A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) (in `items`), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md) and [`addTaskDependency`](mutations/addTaskDependency.md).
+A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) (in `items`), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md) and [`deleteSubtask`](mutations/deleteSubtask.md) (the parent).
 
 | Field          | Type                 | Notes |
 | -------------- | -------------------- | ----- |
@@ -55,6 +56,15 @@ Returned by [`addTaskDependency`](mutations/addTaskDependency.md).
 | -------------- | ---------------- | ----- |
 | `blockingTask` | [`Task!`](#task) | The task that must be done first. Its `blocks` now lists the other task |
 | `blockedTask`  | [`Task!`](#task) | The task that waits. Its `blockedBy` now lists the other task |
+
+## DeleteSubtaskPayload
+
+Returned by [`deleteSubtask`](mutations/deleteSubtask.md).
+
+| Field           | Type             | Notes |
+| --------------- | ---------------- | ----- |
+| `deletedTaskId` | `UUID!`          | The subtask that was deleted. Remove it from the screen |
+| `parentTask`    | [`Task!`](#task) | Its parent, which is not deleted or changed |
 
 ## BacklogPage
 
