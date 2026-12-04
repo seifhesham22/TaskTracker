@@ -9,6 +9,8 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [BacklogPage](#backlogpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
+- [ProjectSchedule](#projectschedule)
+- [ScheduleDependency](#scheduledependency)
 - [TaskDto](#taskdto)
 - [Board](#board)
 - [Column](#column)
@@ -89,6 +91,25 @@ One member in [`ProjectWorkload`](#projectworkload).
 | `role`          | [`ProjectRole!`](#projectrole) | |
 | `openTaskCount` | `Int!`                         | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS` assigned to this member |
 | `openTasks`     | [`[Task!]!`](#task)            | Those tasks, in backlog order |
+
+## ProjectSchedule
+
+Returned by [`schedule`](queries/schedule.md): what a timeline (Gantt chart) of the project needs.
+
+| Field          | Type                                            | Notes |
+| -------------- | ----------------------------------------------- | ----- |
+| `projectId`    | `UUID!`                                         | |
+| `tasks`        | [`[Task!]!`](#task)                             | Every task of the project, with or without dates, in backlog order. Deleted tasks and tasks on deleted boards are left out |
+| `dependencies` | [`[ScheduleDependency!]!`](#scheduledependency) | Every dependency between those tasks, once |
+
+## ScheduleDependency
+
+One arrow in a [`ProjectSchedule`](#projectschedule). Both tasks are always in the schedule's `tasks`.
+
+| Field            | Type    | Notes |
+| ---------------- | ------- | ----- |
+| `blockingTaskId` | `UUID!` | The task that must be done first |
+| `blockedTaskId`  | `UUID!` | The task that waits for it |
 
 ## TaskDto
 

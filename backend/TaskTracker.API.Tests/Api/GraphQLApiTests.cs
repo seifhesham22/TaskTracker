@@ -729,6 +729,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { unassignTask(input: { taskId: \"00000000-0000-0000-0000-000000000001\", userId: \"00000000-0000-0000-0000-000000000002\" }) { id } }")]
     [InlineData("mutation { rankTask(input: { taskId: \"00000000-0000-0000-0000-000000000001\" }) { id } }")]
     [InlineData("query { workload(projectId: \"00000000-0000-0000-0000-000000000001\") { averageOpenTasks } }")]
+    [InlineData("query { schedule(projectId: \"00000000-0000-0000-0000-000000000001\") { projectId } }")]
     [InlineData("mutation { addProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", email: \"a@b.c\" }) { userId } }")]
     [InlineData("mutation { removeProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", userId: \"00000000-0000-0000-0000-000000000002\" }) { userId } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
@@ -981,6 +982,73 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(expected, Dates(Assert.Single(data.GetProperty("backlog").GetProperty("items").EnumerateArray())));
         var member = Assert.Single(data.GetProperty("workload").GetProperty("members").EnumerateArray());
         Assert.Equal(expected, Dates(Assert.Single(member.GetProperty("openTasks").EnumerateArray())));
+    }
+
+    [Fact]
+    public async Task Schedule_shows_the_saved_dates_and_dependencies_and_follows_date_changes()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (designId, designKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "Design");
+        var (buildId, buildKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "Build");
+        var planned = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation {
+              design: updateTask(input: { taskId: "{{designId}}", startDate: "2026-12-01T00:00:00Z", dueDate: "2026-12-04T00:00:00Z" }) { id }
+              build: updateTask(input: { taskId: "{{buildId}}", startDate: "2026-12-05T00:00:00Z", dueDate: "2026-12-11T00:00:00Z" }) { id }
+            }
+            """);
+        Assert.False(planned.TryGetProperty("errors", out var planErrors), planErrors.ToString());
+        var linked = await AddTaskDependencyAsync(project, designId, buildId);
+        Assert.False(linked.TryGetProperty("errors", out var linkErrors), linkErrors.ToString());
+
+        var schedule = await ScheduleOfAsync(project);
+
+        Assert.Equal(project.ProjectId.ToString(), schedule.GetProperty("projectId").GetString());
+        var tasks = schedule.GetProperty("tasks").EnumerateArray().ToList();
+        Assert.Equal(new[] { designKey, buildKey }, tasks.Select(t => t.GetProperty("readableId").GetString()));
+        Assert.Equal(("2026-12-01T00:00:00Z", "2026-12-04T00:00:00Z"), Dates(tasks[0]));
+        Assert.Equal(("2026-12-05T00:00:00Z", "2026-12-11T00:00:00Z"), Dates(tasks[1]));
+        var dependency = Assert.Single(schedule.GetProperty("dependencies").EnumerateArray());
+        Assert.Equal(designId, dependency.GetProperty("blockingTaskId").GetString());
+        Assert.Equal(buildId, dependency.GetProperty("blockedTaskId").GetString());
+
+        var moved = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{buildId}}", dueDate: "2026-12-15T00:00:00Z" }) { id } }
+            """);
+        Assert.False(moved.TryGetProperty("errors", out var moveErrors), moveErrors.ToString());
+
+        var after = (await ScheduleOfAsync(project)).GetProperty("tasks").EnumerateArray()
+            .Single(t => t.GetProperty("id").GetString() == buildId);
+        Assert.Equal(("2026-12-05T00:00:00Z", "2026-12-15T00:00:00Z"), Dates(after));
+        var board = await PostGraphQLAsMemberAsync(project, $$"""
+            query { tasks(boardId: "{{project.BoardId}}") { id startDate dueDate } }
+            """);
+        var onBoard = board.GetProperty("data").GetProperty("tasks").EnumerateArray()
+            .Single(t => t.GetProperty("id").GetString() == buildId);
+        Assert.Equal(Dates(after), Dates(onBoard));
+    }
+
+    [Fact]
+    public async Task A_full_schedule_query_uses_less_than_half_of_the_cost_limit()
+    {
+        const string query = """
+            query GetSchedule($projectId: UUID!) {
+              schedule(projectId: $projectId) {
+                projectId
+                tasks {
+                  id readableId title status priority startDate dueDate boardId parentTaskId
+                  column { id name category }
+                  assignees { id userName }
+                }
+                dependencies { blockingTaskId blockedTaskId }
+              }
+            }
+            """;
+
+        var cost = await FieldCostAsync(query, new { projectId = Guid.NewGuid() });
+
+        Assert.InRange(cost, 1, CostLimit / 2);
     }
 
     [Fact]
@@ -1518,6 +1586,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("addProjectMember", true)]
     [InlineData("removeProjectMember", false)]
     [InlineData("removeProjectMember", true)]
+    [InlineData("schedule", false)]
+    [InlineData("schedule", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
@@ -1561,6 +1631,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("createBoard")]
     [InlineData("addProjectMember")]
     [InlineData("removeProjectMember")]
+    [InlineData("schedule")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
@@ -1586,6 +1657,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("tasks")]
     [InlineData("board")]
     [InlineData("backlog")]
+    [InlineData("schedule")]
     public async Task A_reader_can_read_the_project(string operation)
     {
         var (project, taskId, otherTaskId) = await GivenProjectWithTwoTasksAsync();
@@ -2198,6 +2270,15 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     private static (string? StartDate, string? DueDate) Dates(JsonElement task) =>
         (task.GetProperty("startDate").GetString(), task.GetProperty("dueDate").GetString());
 
+    private async Task<JsonElement> ScheduleOfAsync(TestProject project)
+    {
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            query { schedule(projectId: "{{project.ProjectId}}") { projectId tasks { id readableId startDate dueDate } dependencies { blockingTaskId blockedTaskId } } }
+            """);
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        return json.GetProperty("data").GetProperty("schedule");
+    }
+
     private async Task<(TestProject Project, string TaskId, string OtherTaskId)> GivenProjectWithTwoTasksAsync()
     {
         TestProject project;
@@ -2224,13 +2305,14 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "createBoard" => $$"""mutation { createBoard(input: { projectId: "{{project.ProjectId}}", name: "Sprint 2" }) { id } }""",
         "addProjectMember" => $$"""mutation { addProjectMember(input: { projectId: "{{project.ProjectId}}", email: "new.member@test.local" }) { userId } }""",
         "removeProjectMember" => $$"""mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{project.MemberId}}" }) { userId } }""",
+        "schedule" => $$"""query { schedule(projectId: "{{project.ProjectId}}") { tasks { id title startDate dueDate } dependencies { blockingTaskId blockedTaskId } } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
     private static string NotFoundMessage(string operation, TestProject project, string taskId) => operation switch
     {
         "tasks" or "board" or "createTask" => $"Board '{project.BoardId}' was not found.",
-        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" => $"Project '{project.ProjectId}' was not found.",
+        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" => $"Project '{project.ProjectId}' was not found.",
         _ => $"Task '{taskId}' was not found."
     };
 

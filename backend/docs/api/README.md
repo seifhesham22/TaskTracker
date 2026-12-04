@@ -13,6 +13,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`tasks`](queries/tasks.md) | query | yes | The tasks of a board (or of all your projects), with title search and status, priority and assignee filters |
 | [`backlog`](queries/backlog.md) | query | yes | All tasks of a project as one ordered list, in pages, with search and filters |
 | [`workload`](queries/workload.md) | query | yes | Each member's open tasks with counts, to compare workloads; owner only |
+| [`schedule`](queries/schedule.md) | query | yes | Every task of a project with its dates, and the dependencies between them, for a timeline (Gantt chart) |
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members |
 | [`createProject`](mutations/createProject.md) | mutation | yes | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](mutations/createBoard.md) | mutation | yes | Adds a board with the default columns to a project; owner only |
@@ -52,7 +53,7 @@ Everything about a project, its boards and its tasks is for the project's member
 
 | Kind | Operations | Who can | Everyone else |
 | --- | --- | --- | --- |
-| Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
+| Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
 | Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 | Owner only | [`createBoard`](mutations/createBoard.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
@@ -74,6 +75,8 @@ board(id) ───────────────────────�
 tasks(boardId, search, where) ──► Task ──► column, status, assignees, blocks, blockedBy
 backlog(projectId, search, where, page, pageSize) ──► BacklogPage ──► items ──► Task
 workload(projectId) ──► ProjectWorkload ──► members ──► MemberWorkload ──► openTasks ──► Task
+schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
+                                       └──► dependencies ──► ScheduleDependency
 ```
 
 The `Board` reached through `projects { boards }` and the one from `board(id)` is the same type, so its fields work the same either way.
