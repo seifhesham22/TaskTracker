@@ -362,6 +362,69 @@ namespace TaskTracker.API.Data.Migrations
                     b.ToTable("revoked_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.Sprint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("ProjectId", "StartDate");
+
+                    b.ToTable("sprints", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_sprints_EndDate_NotBeforeStartDate", "\"EndDate\" >= \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_sprints_Name_NotEmpty", "length(trim(\"Name\")) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.SprintTaskResult", b =>
+                {
+                    b.Property<Guid>("SprintId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("SprintId", "TaskId");
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("sprint_task_results", (string)null);
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskAssignee", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -464,6 +527,9 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<DateTime?>("RestoredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SprintId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -485,6 +551,8 @@ namespace TaskTracker.API.Data.Migrations
                     b.HasIndex("DeletedById");
 
                     b.HasIndex("ParentTaskId");
+
+                    b.HasIndex("SprintId");
 
                     b.HasIndex("BoardId", "ColumnId");
 
@@ -665,6 +733,43 @@ namespace TaskTracker.API.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.Sprint", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.SprintTaskResult", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.Sprint", "Sprint")
+                        .WithMany("Results")
+                        .HasForeignKey("SprintId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.TaskItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sprint");
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskAssignee", b =>
                 {
                     b.HasOne("TaskTracker.API.Domain.Entities.TaskItem", "Task")
@@ -732,6 +837,11 @@ namespace TaskTracker.API.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("TaskTracker.API.Domain.Entities.Sprint", null)
+                        .WithMany()
+                        .HasForeignKey("SprintId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("TaskTracker.API.Domain.Entities.BoardColumn", "Column")
                         .WithMany("Tasks")
                         .HasForeignKey("BoardId", "ColumnId")
@@ -769,6 +879,11 @@ namespace TaskTracker.API.Data.Migrations
                     b.Navigation("ProjectMembers");
 
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.Sprint", b =>
+                {
+                    b.Navigation("Results");
                 });
 
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskItem", b =>

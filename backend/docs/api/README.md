@@ -17,6 +17,8 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members |
 | [`createProject`](mutations/createProject.md) | mutation | yes | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](mutations/createBoard.md) | mutation | yes | Adds a board with the default columns to a project; owner only |
+| [`createSprint`](mutations/createSprint.md) | mutation | yes | Adds a sprint with a name and a start and end day to a project; owner only |
+| [`closeSprint`](mutations/closeSprint.md) | mutation | yes | Closes a sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
 | [`addProjectMember`](mutations/addProjectMember.md) | mutation | yes | Adds an existing account to a project by email, as a reader or writer |
 | [`removeProjectMember`](mutations/removeProjectMember.md) | mutation | yes | Removes a reader or writer from a project; the owner can't be removed |
 | [`board`](queries/board.md) | query | yes | One board with its columns |
@@ -56,7 +58,7 @@ Everything about a project, its boards and its tasks is for the project's member
 | --- | --- | --- | --- |
 | Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
 | Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
-| Owner only | [`createBoard`](mutations/createBoard.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
+| Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`closeSprint`](mutations/closeSprint.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
 - A non-member gets exactly the same `NOT_FOUND` as for an id that doesn't exist, so nobody can find out which projects, boards or tasks exist by trying ids.
 - Fields inside a result (`Project.boards`, `Board.columns`, `Task.assignees`, `Task.blocks`, …) always belong to the same project, so the check on the operation covers them.
@@ -72,6 +74,7 @@ Queries are the entry points. From what they return, a request follows fields to
 ```
 me ──► User
 projects ─────────► Project ──► boards ──► Board ──► columns ──► Column
+                              └──► sprints ──► Sprint ──► finishedTasks, unfinishedTasks ──► Task
 board(id) ────────────────────────────────► Board ──► columns ──► Column
 tasks(boardId, search, where) ──► Task ──► column, status, assignees, blocks, blockedBy
 backlog(projectId, search, where, page, pageSize) ──► BacklogPage ──► items ──► Task
@@ -82,7 +85,7 @@ schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
 
 The `Board` reached through `projects { boards }` and the one from `board(id)` is the same type, so its fields work the same either way.
 
-Related fields (`Task.column`, `Task.assignees`, `Task.blocks`, `Task.blockedBy`, `Project.boards`, `Board.columns`, …) are loaded with DataLoaders: one SQL query for all the items in the response, and only when the request asks for that field.
+Related fields (`Task.column`, `Task.assignees`, `Task.blocks`, `Task.blockedBy`, `Project.boards`, `Project.sprints`, `Board.columns`, …) are loaded with DataLoaders: one SQL query for all the items in the response, and only when the request asks for that field.
 
 ## Errors
 

@@ -19,6 +19,8 @@ using TaskTracker.API.Features.Projects.GetProjects;
 using TaskTracker.API.Features.Projects.GetSchedule;
 using TaskTracker.API.Features.Projects.GetWorkload;
 using TaskTracker.API.Features.Projects.RemoveProjectMember;
+using TaskTracker.API.Features.Sprints.CloseSprint;
+using TaskTracker.API.Features.Sprints.CreateSprint;
 using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
@@ -114,6 +116,8 @@ builder.Services.AddScoped<AddProjectMemberHandler>();
 builder.Services.AddScoped<RemoveProjectMemberHandler>();
 builder.Services.AddScoped<GetBoardHandler>();
 builder.Services.AddScoped<CreateBoardHandler>();
+builder.Services.AddScoped<CreateSprintHandler>();
+builder.Services.AddScoped<CloseSprintHandler>();
 builder.Services.AddScoped<MoveTaskHandler>();
 builder.Services.AddScoped<RankTaskHandler>();
 builder.Services.AddScoped<UpdateTaskHandler>();
@@ -132,6 +136,8 @@ builder.Services.AddDataLoader<BoardsByProjectIdDataLoader>();
 builder.Services.AddDataLoader<ColumnsByBoardIdDataLoader>();
 builder.Services.AddDataLoader<TasksBlockedByTaskIdDataLoader>();
 builder.Services.AddDataLoader<TasksBlockingTaskIdDataLoader>();
+builder.Services.AddDataLoader<SprintsByProjectIdDataLoader>();
+builder.Services.AddDataLoader<SprintResultsBySprintIdDataLoader>();
 
 builder.Services
     .AddGraphQLServer()
@@ -150,6 +156,8 @@ builder.Services
     .AddType<RemoveProjectMemberMutation>()
     .AddType<GetBoardQuery>()
     .AddType<CreateBoardMutation>()
+    .AddType<CreateSprintMutation>()
+    .AddType<CloseSprintMutation>()
     .AddType<CreateTaskMutation>()
     .AddType<MoveTaskMutation>()
     .AddType<RankTaskMutation>()

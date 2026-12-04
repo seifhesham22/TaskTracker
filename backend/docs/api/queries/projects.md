@@ -2,7 +2,7 @@
 
 Returns the projects of the logged-in user (the user in the token), sorted by name, each with the role the user has in it. Deleted projects never come back. A user who is in no project gets an empty list.
 
-This is what the sidebar asks for: every project with its boards, in one request.
+This is what the sidebar asks for: every project with its boards and sprints, in one request.
 
 **Needs a token**: send `Authorization: Bearer <accessToken>` (see [Authentication](../README.md#authentication)).
 
@@ -31,6 +31,13 @@ query {
       id
       name
     }
+    sprints {
+      id
+      name
+      startDate
+      endDate
+      status
+    }
     projectMembers {
       userName
       role
@@ -51,6 +58,15 @@ query {
         "name": "Test Project",
         "role": "OWNER",
         "boards": [{ "id": "01a18766-48b5-7fb8-a04c-13e1bf648def", "name": "Test Board" }],
+        "sprints": [
+          {
+            "id": "01a24a10-6c2e-7d41-9b8f-3e5a7c9d1f20",
+            "name": "Sprint 3",
+            "startDate": "2026-12-07T00:00:00Z",
+            "endDate": "2026-12-20T00:00:00Z",
+            "status": "OPEN"
+          }
+        ],
         "projectMembers": [
           { "userName": "admin@local.test", "role": "OWNER" },
           { "userName": "user1@local.test", "role": "OWNER" },
@@ -80,8 +96,10 @@ The project's `id` and the `id`s of its `boards` are what the project's pages se
 | Backlog | [`backlog(projectId)`](backlog.md) | Any member |
 | A board | [`board(id)`](board.md) and [`tasks(boardId)`](tasks.md), with a board `id` from `boards` | Any member |
 | Members | `projectMembers` from this query | Any member |
+| Sprints | `sprints` from this query, with `finishedTasks` and `unfinishedTasks` for a closed sprint | Any member |
 | Workload | [`workload(projectId)`](workload.md) | The `OWNER` |
 | New board | [`createBoard`](../mutations/createBoard.md) | The `OWNER` |
+| New sprint, close a sprint | [`createSprint`](../mutations/createSprint.md), [`closeSprint`](../mutations/closeSprint.md) | The `OWNER` |
 
 `key` is for showing: it starts every task's `readableId`, for example `TES-12`. Requests always take the `id`.
 
@@ -111,5 +129,5 @@ A board id of such a project gets `Board '…' was not found.` in the same way.
 
 ## Notes
 
-- `boards` and `projectMembers` are loaded with DataLoaders: one SQL query each for all the projects in the response, and only when the query asks for them.
+- `boards`, `sprints` and `projectMembers` are loaded with DataLoaders: one SQL query each for all the projects in the response, and only when the query asks for them.
 - Boards also have `columns` (see [`Board`](../types.md#board)), but the sidebar doesn't need them.

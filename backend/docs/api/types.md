@@ -15,16 +15,17 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [TaskDto](#taskdto)
 - [Board](#board)
 - [Column](#column)
+- [Sprint](#sprint)
 - [Project](#project)
 - [ProjectMember](#projectmember)
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus)
 
 ## Task
 
-A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) (in `items`), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md) and [`deleteSubtask`](mutations/deleteSubtask.md) (the parent).
+A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) (in `items`), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`deleteSubtask`](mutations/deleteSubtask.md) (the parent), and inside a [`Sprint`](#sprint).
 
 | Field          | Type                 | Notes |
 | -------------- | -------------------- | ----- |
@@ -40,6 +41,7 @@ A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/
 | `columnId`     | `UUID!`              | |
 | `position`     | `String!`            | Order of the task inside its column |
 | `parentTaskId` | `UUID`               | The parent's id for a subtask, `null` for a task without a parent |
+| `sprintId`     | `UUID`               | The [`Sprint`](#sprint) the task is in, `null` for a task in the backlog (in no sprint). A finished task keeps the id of its closed sprint |
 | `status`       | [`ColumnCategory!`](#columncategory) | The category of the task's column |
 | `column`       | [`Column!`](#column) | The column the task is in. `status` is the same as `column.category` |
 | `assignees`    | [`[Assignee!]!`](#assignee) | Everyone assigned to the task; several people can work on it. An empty list when nobody is assigned. Changed with [`assignTask`](mutations/assignTask.md) and [`unassignTask`](mutations/unassignTask.md) |
@@ -167,6 +169,24 @@ A column of a board. Its category is the status of every task in it.
 | `position` | `String!`            | Order of the column on its board |
 | `category` | [`ColumnCategory!`](#columncategory) | The status the column stands for |
 
+## Sprint
+
+A period of work in a project. Returned by [`createSprint`](mutations/createSprint.md) and [`closeSprint`](mutations/closeSprint.md), and by `Project.sprints` in [`projects`](queries/projects.md).
+
+| Field             | Type                 | Notes |
+| ----------------- | -------------------- | ----- |
+| `id`              | `UUID!`              | |
+| `projectId`       | `UUID!`              | |
+| `name`            | `String!`            | Unique in its project, in any case |
+| `startDate`       | `DateTime!`          | The first day, at midnight UTC. See [Task dates](task-dates.md): sprint dates are days in the same way |
+| `endDate`         | `DateTime!`          | The last day, at midnight UTC. Never before `startDate` |
+| `status`          | [`SprintStatus!`](#sprintstatus) | `OPEN` until [`closeSprint`](mutations/closeSprint.md), then `CLOSED` |
+| `closedAt`        | `DateTime`           | When it was closed. `null` while it is open |
+| `finishedTasks`   | [`[Task!]!`](#task)  | The tasks that were done when the sprint was closed, in backlog order. Empty while it is open |
+| `unfinishedTasks` | [`[Task!]!`](#task)  | The tasks that weren't done when the sprint was closed; they left the sprint. Empty while it is open |
+
+`finishedTasks` and `unfinishedTasks` are what was saved when the sprint was closed: they don't change when those tasks change later. Their `Task` fields (`status`, `title`, …) are the tasks as they are now. Deleted tasks are left out. Both are loaded with one DataLoader.
+
 ## Project
 
 Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/createProject.md).
@@ -179,9 +199,10 @@ Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/cr
 | `description`    | `String`                          | `null` when not set |
 | `role`           | [`ProjectRole!`](#projectrole)    | The role of the user the projects were asked for. Always `OWNER` from `createProject` |
 | `boards`         | [`[Board!]!`](#board)             | In board order. Deleted boards are left out |
+| `sprints`        | [`[Sprint!]!`](#sprint)           | Open and closed, by `startDate`, then `endDate`. An empty list when the project has no sprints |
 | `projectMembers` | [`[ProjectMember!]!`](#projectmember) | Sorted by user name |
 
-`boards` and `projectMembers` are loaded with DataLoaders.
+`boards`, `sprints` and `projectMembers` are loaded with DataLoaders.
 
 ## ProjectMember
 
@@ -231,6 +252,10 @@ Returned by [`login`](mutations/login.md).
 ### TaskPriority
 
 `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`
+
+### SprintStatus
+
+`OPEN`, `CLOSED`
 
 ### ProjectRole
 

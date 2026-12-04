@@ -13,6 +13,8 @@ namespace TaskTracker.API.Data
         public DbSet<BoardColumn> boardColumns => Set<BoardColumn>();
         public DbSet<TaskAssignee> assignees => Set<TaskAssignee>();
         public DbSet<TaskDependency> taskDependencies => Set<TaskDependency>();
+        public DbSet<Sprint> sprints => Set<Sprint>();
+        public DbSet<SprintTaskResult> sprintTaskResults => Set<SprintTaskResult>();
         public DbSet<RevokedToken> revokedTokens => Set<RevokedToken>();
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
