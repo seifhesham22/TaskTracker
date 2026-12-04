@@ -6,5 +6,6 @@ namespace TaskTracker.API.Features.Projects.Nodes
     public sealed record ProjectWorkloadNode(
         IReadOnlyList<MemberWorkloadNode> Members,
         IReadOnlyList<TaskNode> Unassigned,
-        double AverageOpenTasks);
+        double AverageOpenTasks,
+        int WorkloadThreshold);
 }

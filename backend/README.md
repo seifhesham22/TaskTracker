@@ -69,7 +69,8 @@ Every query and mutation has its own page in [docs/api](docs/api/README.md):
 | --- | --- | --- |
 | [`tasks`](docs/api/queries/tasks.md) | query | The tasks of a board (or of all your projects), with title search and status, priority and assignee filters |
 | [`backlog`](docs/api/queries/backlog.md) | query | All tasks of a project as one ordered list, in pages, with search and filters |
-| [`workload`](docs/api/queries/workload.md) | query | Each member's open tasks with counts, to compare workloads; owner only |
+| [`workload`](docs/api/queries/workload.md) | query | Each member's open tasks with counts, to compare workloads, and who is above the project's threshold; owner only |
+| [`setWorkloadThreshold`](docs/api/mutations/setWorkloadThreshold.md) | mutation | Saves the number of open tasks (1 to 100) above which the workload flags a member as overloaded; owner only |
 | [`projectSummary`](docs/api/queries/projectSummary.md) | query | How many of a project's tasks are in each status and what share that is, counted like the board and the backlog |
 | [`projects`](docs/api/queries/projects.md) | query | The projects of the logged-in user, with their boards and members |
 | [`createProject`](docs/api/mutations/createProject.md) | mutation | Creates a project with a default board; the logged-in user becomes its owner |
