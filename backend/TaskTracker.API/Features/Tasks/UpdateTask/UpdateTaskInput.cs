@@ -8,5 +8,6 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
         Optional<string?> Description = default,
         Optional<TaskPriority?> Priority = default,
         Optional<DateTimeOffset?> StartDate = default,
-        Optional<DateTimeOffset?> DueDate = default);
+        Optional<DateTimeOffset?> DueDate = default,
+        Optional<int?> StoryPoints = default);
 }

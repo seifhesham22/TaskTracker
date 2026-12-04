@@ -10,11 +10,19 @@ namespace TaskTracker.API.Features.Sprints.Nodes
     {
         public Guid Id => sprint.Id;
         public Guid ProjectId => sprint.ProjectId;
+        public Guid BoardId => sprint.BoardId;
         public string Name => sprint.Name;
-        public DateTime StartDate => sprint.StartDate;
-        public DateTime EndDate => sprint.EndDate;
-        public SprintStatus Status => sprint.IsClosed ? SprintStatus.Closed : SprintStatus.Open;
+        public int DurationDays => sprint.DurationDays;
+        public DateTime? StartDate => sprint.StartDate;
+        public DateTime? EndDate => sprint.EndDate;
+        public SprintStatus Status => sprint.Status;
         public DateTime? ClosedAt => sprint.ClosedAt;
+
+        public async Task<TaskNode[]> GetTasksAsync(TasksBySprintIdDataLoader loader, CancellationToken ct)
+            => await loader.LoadAsync(sprint.Id, ct) ?? [];
+
+        public async Task<int> GetTotalStoryPointsAsync(TasksBySprintIdDataLoader loader, CancellationToken ct)
+            => (await GetTasksAsync(loader, ct)).Sum(t => t.StoryPoints ?? 0);
 
         public Task<TaskNode[]> GetFinishedTasksAsync(SprintResultsBySprintIdDataLoader loader, CancellationToken ct)
             => ResultsAsync(loader, finished: true, ct);

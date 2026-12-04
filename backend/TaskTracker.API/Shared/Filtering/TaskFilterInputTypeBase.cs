@@ -14,6 +14,7 @@ namespace TaskTracker.API.Shared.Filtering
             descriptor.Field(t => t.Priority);
             descriptor.Field(t => t.BoardId).Type<IdOperationFilterInputType>();
             descriptor.Field(t => t.ParentTaskId).Type<IdOperationFilterInputType>();
+            descriptor.Field(t => t.SprintId).Type<IdOperationFilterInputType>();
             descriptor.Field(t => t.Assignees).Type<ListFilterInputType<AssigneeFilterInputType>>();
         }
     }

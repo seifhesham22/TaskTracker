@@ -73,15 +73,19 @@ Every query and mutation has its own page in [docs/api](docs/api/README.md):
 | [`projects`](docs/api/queries/projects.md) | query | The projects of the logged-in user, with their boards and members |
 | [`createProject`](docs/api/mutations/createProject.md) | mutation | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](docs/api/mutations/createBoard.md) | mutation | Adds a board with the default columns to a project; owner only |
-| [`createSprint`](docs/api/mutations/createSprint.md) | mutation | Adds a sprint with a name and a start and end day to a project; owner only |
-| [`closeSprint`](docs/api/mutations/closeSprint.md) | mutation | Closes a sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
+| [`createSprint`](docs/api/mutations/createSprint.md) | mutation | Adds a planned sprint with a name and a number of days (1 to 30) to a board; owner only |
+| [`startSprint`](docs/api/mutations/startSprint.md) | mutation | Starts a planned sprint from today for its days; one active sprint per board; owner only |
+| [`closeSprint`](docs/api/mutations/closeSprint.md) | mutation | Closes the active sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
+| [`deleteSprint`](docs/api/mutations/deleteSprint.md) | mutation | Deletes a planned or active sprint; all its tasks go back to the backlog; owner only |
+| [`addTasksToSprint`](docs/api/mutations/addTasksToSprint.md) | mutation | Puts backlog tasks into a planned or active sprint (sprint planning); returns the sprint's tasks and story points total |
+| [`removeTasksFromSprint`](docs/api/mutations/removeTasksFromSprint.md) | mutation | Takes tasks out of a planned or active sprint, back to the backlog |
 | [`addProjectMember`](docs/api/mutations/addProjectMember.md) | mutation | Adds an existing account to a project by email, as a reader or writer |
 | [`removeProjectMember`](docs/api/mutations/removeProjectMember.md) | mutation | Removes a reader or writer from a project; the owner can't be removed |
 | [`board`](docs/api/queries/board.md) | query | One board with its columns |
 | [`createTask`](docs/api/mutations/createTask.md) | mutation | Creates a task, or a subtask, in a column of a board |
 | [`moveTask`](docs/api/mutations/moveTask.md) | mutation | Moves a task to another column, which changes its status |
 | [`rankTask`](docs/api/mutations/rankTask.md) | mutation | Changes the place of a task in the project's backlog order |
-| [`updateTask`](docs/api/mutations/updateTask.md) | mutation | Changes a task's title, description, priority and dates |
+| [`updateTask`](docs/api/mutations/updateTask.md) | mutation | Changes a task's title, description, priority, dates and story points |
 | [`addTaskDependency`](docs/api/mutations/addTaskDependency.md) | mutation | Says that one task blocks another in the same project, refusing cycles |
 | [`assignTask`](docs/api/mutations/assignTask.md) | mutation | Adds a project member to a task's assignees; a task can have several |
 | [`unassignTask`](docs/api/mutations/unassignTask.md) | mutation | Removes one assignee from a task; the others stay |

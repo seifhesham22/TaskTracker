@@ -1,6 +1,6 @@
 # closeSprint
 
-Ends a sprint and saves what was finished in it and what wasn't. No task is deleted.
+Ends the active sprint and saves what was finished in it and what wasn't. No task is deleted. Only an `ACTIVE` sprint can be closed: a planned sprint is started with [`startSprint`](startSprint.md) first, or removed with [`deleteSprint`](deleteSprint.md).
 
 The response is the closed [`Sprint`](../types.md#sprint), with `status: CLOSED`, `closedAt`, `finishedTasks` and `unfinishedTasks`.
 
@@ -8,13 +8,15 @@ The response is the closed [`Sprint`](../types.md#sprint), with `status: CLOSED`
 
 **Owner only**: the user in the token must be the `OWNER` of the sprint's project. A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`. For anyone who isn't a member, the sprint doesn't seem to exist (`NOT_FOUND`). See [Project access](../README.md#project-access).
 
+How a sprint goes from planned to closed is in [A sprint's life](addTasksToSprint.md#a-sprints-life).
+
 **Ask the owner to confirm first.** Closing can't be undone, so the apps show a confirmation, for example "Close Sprint 3? 4 tasks are finished, 2 unfinished tasks go back to the backlog", and call `closeSprint` only after the owner confirms.
 
 [Back to the API index](../README.md)
 
 ## What closing does
 
-The tasks in the sprint are the tasks whose `sprintId` is the sprint's `id`.
+The tasks in the sprint are the tasks whose `sprintId` is the sprint's `id`: the sprint's `tasks`, put there with [`addTasksToSprint`](addTasksToSprint.md).
 
 | A task in the sprint that is… | Counts as | After closing |
 | ----------------------------- | --------- | ------------- |
@@ -23,21 +25,23 @@ The tasks in the sprint are the tasks whose `sprintId` is the sprint's `id`.
 
 - **Nothing else about a task changes**: not its status or column, its place in the backlog, its assignees, dates, subtasks or dependencies. An unfinished task in progress is still `IN_PROGRESS` after closing.
 - **The result is saved.** `finishedTasks` and `unfinishedTasks` keep showing what the sprint finished and didn't, even when those tasks change later (for example when an unfinished task is done in the next sprint).
-- **All or nothing.** The sprint's status, the saved result and the tasks that leave the sprint are saved together. If anything fails, nothing is saved and the sprint stays open.
-- The sprint's `closedAt` is the moment it was closed. The sprint can be closed on any day, also before its `endDate`.
+- **All or nothing.** The sprint's status, the saved result and the tasks that leave the sprint are saved together. If anything fails, nothing is saved and the sprint stays active.
+- The sprint's `closedAt` is the moment it was closed. The sprint can be closed on any day, also before or after its `endDate`. Its `startDate` and `endDate` don't change.
+- Once it is closed, the board has no active sprint, so the next planned sprint can be started.
 - A sprint with no tasks can be closed; both lists are then empty.
 - A deleted subtask isn't counted.
 
 ## Rules
 
-- A closed sprint **can't be closed again**, and it never opens again.
+- **Only an active sprint can be closed.** A planned sprint is refused: start it or delete it.
+- A closed sprint **can't be closed again**, can't start again, and can't be deleted.
 - Tasks that change while the sprint is being closed are counted as they are when it is saved: a task moved to Done at that moment counts as finished.
 
 ## Input
 
 | Field      | Type    | Required | Notes |
 | ---------- | ------- | -------- | ----- |
-| `sprintId` | `UUID!` | yes      | |
+| `sprintId` | `UUID!` | yes      | An active sprint |
 
 ## Returns
 
@@ -92,8 +96,9 @@ mutation {
 
 | Case | `extensions.code` | Message |
 | ---- | ----------------- | ------- |
-| The sprint doesn't exist, its project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
+| The sprint doesn't exist, its board or project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can close sprints. |
+| The sprint is planned (not started) | `BAD_USER_INPUT` | Sprint 'Sprint 3' hasn't started yet, so it can't be closed. Start it or delete it. |
 | The sprint is already closed | `BAD_USER_INPUT` | Sprint 'Sprint 3' is already closed. |
 | `sprintId` is missing | (none) | Refused by the schema: the field is required |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |

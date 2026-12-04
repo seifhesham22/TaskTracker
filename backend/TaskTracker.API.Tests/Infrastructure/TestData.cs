@@ -93,16 +93,31 @@ public static class TestData
         return board.Id;
     }
 
-    public static async Task<Guid> CreateSprintAsync(ApplicationDbContext db, Guid projectId, string name = "Sprint 1")
+    public static async Task<Guid> CreateSprintAsync(
+        ApplicationDbContext db, Guid projectId, string name = "Sprint 1", Guid? boardId = null, bool started = false)
     {
         var sprint = new Sprint(
             projectId,
+            boardId ?? await db.boards
+                .Where(b => b.ProjectId == projectId)
+                .OrderBy(b => b.Position)
+                .ThenBy(b => b.Id)
+                .Select(b => b.Id)
+                .FirstAsync(),
             name,
-            new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero));
+            14);
+        if (started)
+            sprint.Start(null);
         db.sprints.Add(sprint);
         await db.SaveChangesAsync();
         return sprint.Id;
+    }
+
+    public static async Task StartSprintAsync(ApplicationDbContext db, Guid sprintId)
+    {
+        var sprint = await db.sprints.SingleAsync(s => s.Id == sprintId);
+        sprint.Start(null);
+        await db.SaveChangesAsync();
     }
 
     public static Task PutInSprintAsync(ApplicationDbContext db, Guid taskId, Guid sprintId) =>

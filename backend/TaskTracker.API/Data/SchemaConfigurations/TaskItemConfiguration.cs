@@ -10,7 +10,11 @@ namespace TaskTracker.API.Data.SchemaConfigurations
         public void Configure(EntityTypeBuilder<TaskItem> builder)
         {
             builder.ToTable("tasks", t =>
-                t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0"));
+            {
+                t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0");
+                t.HasCheckConstraint(
+                    "CK_tasks_StoryPoints_Range", $"\"StoryPoints\" BETWEEN 0 AND {TaskItem.MaxStoryPoints}");
+            });
 
             builder.Property(x => x.Title).HasMaxLength(TaskItem.TitleMaxLength);
             builder.Property(x => x.DescriptionJson).HasColumnType("jsonb");
@@ -41,8 +45,11 @@ namespace TaskTracker.API.Data.SchemaConfigurations
             builder.HasOne(x => x.ParentTask).WithMany(x => x.Subtasks)
                 .HasForeignKey(x => x.ParentTaskId).OnDelete(DeleteBehavior.NoAction);
 
+            builder.HasIndex(x => x.SprintId);
             builder.HasOne<Sprint>().WithMany()
-                .HasForeignKey(x => x.SprintId).OnDelete(DeleteBehavior.SetNull);
+                .HasForeignKey(x => new { x.BoardId, x.SprintId })
+                .HasPrincipalKey(x => new { x.BoardId, x.Id })
+                .OnDelete(DeleteBehavior.NoAction);
 
             builder.HasOne(x => x.CreatedBy).WithMany()
                 .HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);

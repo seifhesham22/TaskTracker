@@ -1,6 +1,6 @@
 # updateTask
 
-Changes the title, description, priority and dates of an existing task. **Needs a token** (see [Authentication](../README.md#authentication)).
+Changes the title, description, priority, dates and story points of an existing task. **Needs a token** (see [Authentication](../README.md#authentication)).
 
 **Writers and the owner only**: the user in the token must be a `WRITER` or the `OWNER` of the project (see [Project access](../README.md#project-access)). A `READER` gets `AUTH_NOT_AUTHORIZED`. For anyone who isn't a member, the task doesn't seem to exist (`NOT_FOUND`).
 
@@ -8,7 +8,7 @@ Only the fields you send change:
 
 - **Left out**: the field keeps its saved value.
 - **Sent with a value**: the field gets the new value.
-- **Sent as `null`**: the field is cleared. This works for `description`, `priority`, `startDate` and `dueDate`, but not `title`, which every task must have.
+- **Sent as `null`**: the field is cleared. This works for `description`, `priority`, `startDate`, `dueDate` and `storyPoints`, but not `title`, which every task must have.
 
 Everything is checked before anything is saved, so a refused update changes nothing, not even the fields that were valid.
 
@@ -28,6 +28,7 @@ The response is the same [`Task`](../types.md#task) type the [`tasks`](../querie
 | `priority`    | [`TaskPriority`](../types.md#taskpriority) | no | `null` clears it |
 | `startDate`   | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. `null` clears it. See [Task dates](../task-dates.md) |
 | `dueDate`     | `DateTime`     | no       | A day. Not before the start day; the same day is fine. `null` clears it. See [Task dates](../task-dates.md) |
+| `storyPoints` | `Int`          | no       | A whole number from 0 to 100. `null` clears it. A sprint's `totalStoryPoints` adds these up (see [Story points total](addTasksToSprint.md#story-points-total)) |
 
 When only one of the dates is sent, the other one is the saved value, and the due date still can't be before the start date.
 
@@ -96,6 +97,7 @@ mutation {
 | Title is empty, only spaces, or `null` | `BAD_USER_INPUT`        | Title cannot be empty or only spaces. |
 | Title longer than 200 characters      | `BAD_USER_INPUT`         | Title cannot be longer than 200 characters. |
 | Due date before the start date        | `BAD_USER_INPUT`         | The due date cannot be before the start date. |
+| Story points under 0 or over 100      | `BAD_USER_INPUT`         | Story points must be between 0 and 100. |
 | Task does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED`    | Only writers and owners of the project can edit tasks. |
 | `taskId` missing                      | (none)                   | Refused by the schema: the field is required and cannot be null. |

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Membership;
@@ -49,6 +50,34 @@ public class TaskItemDatabaseTests(PostgresFixture database)
 
         Assert.Equal(PostgresErrorCodes.NotNullViolation, error.SqlState);
         Assert.Equal("BoardId", error.ColumnName);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public async Task Database_refuses_story_points_outside_0_to_100(int storyPoints)
+    {
+        var taskId = await CreateValidTaskAsync();
+        await using var db = database.CreateDbContext();
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tasks SET \"StoryPoints\" = {storyPoints} WHERE \"Id\" = {taskId}"));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+        Assert.Equal("CK_tasks_StoryPoints_Range", error.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public async Task Database_keeps_story_points_from_0_to_100(int storyPoints)
+    {
+        var taskId = await CreateValidTaskAsync();
+        await using var db = database.CreateDbContext();
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tasks SET \"StoryPoints\" = {storyPoints} WHERE \"Id\" = {taskId}");
+
+        Assert.Equal(storyPoints, await db.Set<TaskItem>().Where(t => t.Id == taskId).Select(t => t.StoryPoints).SingleAsync());
     }
 
     private async Task<Guid> CreateValidTaskAsync()

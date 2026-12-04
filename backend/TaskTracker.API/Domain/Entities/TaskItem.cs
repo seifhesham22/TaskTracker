@@ -7,6 +7,7 @@ namespace TaskTracker.API.Domain.Entities
     public class TaskItem : SoftDeletableEntity
     {
         public const int TitleMaxLength = 200;
+        public const int MaxStoryPoints = 100;
 
         public int Number { get; private set; }
         public Guid ProjectId { get; set; }
@@ -26,7 +27,7 @@ namespace TaskTracker.API.Domain.Entities
         public DateTime? StartDate { get; private set; }
         public DateTime? DueDate { get; private set; }
         public decimal? EstimateHours { get; set; }
-        public int? StoryPoints { get; set; }
+        public int? StoryPoints { get; private set; }
         public string Position { get; set; } = string.Empty;
         public string Rank { get; private set; } = string.Empty;
         public Guid? CreatedById { get; set; }
@@ -95,6 +96,14 @@ namespace TaskTracker.API.Domain.Entities
             DueDate = dueDate;
         }
 
+        public void SetStoryPoints(int? storyPoints)
+        {
+            if (storyPoints is < 0 or > MaxStoryPoints)
+                throw new DomainException($"Story points must be between 0 and {MaxStoryPoints}.");
+
+            StoryPoints = storyPoints;
+        }
+
         public bool AssignTo(Guid userId)
         {
             if (Assignees.Any(a => a.UserId == userId))
@@ -133,6 +142,8 @@ namespace TaskTracker.API.Domain.Entities
             MarkDeleted();
             DeletedById = deletedById;
         }
+
+        public void JoinSprint(Guid sprintId) => SprintId = sprintId;
 
         public void LeaveSprint() => SprintId = null;
 

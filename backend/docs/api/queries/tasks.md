@@ -27,7 +27,7 @@ The board screen can **search** the titles and **filter** by status, priority an
 | `status`       | `eq`, `neq`, `in`, `nin` with [`ColumnCategory`](../types.md#columncategory) values | `{ status: { eq: IN_PROGRESS } }` |
 | `priority`     | `eq`, `neq`, `in`, `nin` with [`TaskPriority`](../types.md#taskpriority) values, or `null` | `{ priority: { in: [HIGH, CRITICAL] } }` |
 | `assignees`    | `some`, `none`, `all` with `{ userId: { eq / neq / in / nin } }`, or `any: true / false` | `{ assignees: { some: { userId: { eq: "01a1…" } } } }` for the tasks of one member; `{ assignees: { any: false } }` for unassigned tasks |
-| `boardId`, `parentTaskId` | `eq`, `neq`, `in`, `nin` | `{ parentTaskId: { eq: null } }` for tasks that aren't subtasks |
+| `boardId`, `parentTaskId`, `sprintId` | `eq`, `neq`, `in`, `nin` | `{ parentTaskId: { eq: null } }` for tasks that aren't subtasks; `{ sprintId: { eq: "01a2…" } }` for the tasks of one sprint, to show it on the board |
 | `and`, `or`    | a list of filters | `{ or: [{ status: { eq: BACKLOG } }, { priority: { eq: CRITICAL } }] }` |
 
 **How filters combine:** `search` and every field in `where` must all match (AND). Inside one field, `in` means any of the values (OR). A task with several assignees matches the assignee filter of each of them.

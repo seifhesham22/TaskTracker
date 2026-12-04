@@ -207,8 +207,6 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
-
                     b.ToTable("boards", (string)null);
                 });
 
@@ -367,6 +365,9 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("BoardId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -376,7 +377,10 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("EndDate")
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EndDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
@@ -387,7 +391,7 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("StartDate")
+                    b.Property<DateTime?>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -397,10 +401,24 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.HasIndex("ClosedById");
 
+                    b.HasIndex("BoardId", "StartDate");
+
+                    b.HasIndex("ProjectId", "BoardId");
+
                     b.HasIndex("ProjectId", "StartDate");
+
+                    b.HasIndex(new[] { "BoardId" }, "IX_sprints_BoardId_Active")
+                        .IsUnique()
+                        .HasFilter("\"StartDate\" IS NOT NULL AND \"ClosedAt\" IS NULL");
 
                     b.ToTable("sprints", null, t =>
                         {
+                            t.HasCheckConstraint("CK_sprints_Closed_OnlyAfterStart", "\"ClosedAt\" IS NULL OR \"StartDate\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_sprints_Dates_SetTogether", "(\"StartDate\" IS NULL) = (\"EndDate\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_sprints_DurationDays_Range", "\"DurationDays\" BETWEEN 1 AND 30");
+
                             t.HasCheckConstraint("CK_sprints_EndDate_NotBeforeStartDate", "\"EndDate\" >= \"StartDate\"");
 
                             t.HasCheckConstraint("CK_sprints_Name_NotEmpty", "length(trim(\"Name\")) > 0");
@@ -556,6 +574,8 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.HasIndex("BoardId", "ColumnId");
 
+                    b.HasIndex("BoardId", "SprintId");
+
                     b.HasIndex("ProjectId", "Number")
                         .IsUnique();
 
@@ -563,6 +583,8 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.ToTable("tasks", null, t =>
                         {
+                            t.HasCheckConstraint("CK_tasks_StoryPoints_Range", "\"StoryPoints\" BETWEEN 0 AND 100");
+
                             t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0");
                         });
                 });
@@ -746,6 +768,15 @@ namespace TaskTracker.API.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("TaskTracker.API.Domain.Entities.Board", "Board")
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "BoardId")
+                        .HasPrincipalKey("ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Board");
+
                     b.Navigation("ClosedBy");
 
                     b.Navigation("Project");
@@ -837,17 +868,18 @@ namespace TaskTracker.API.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("TaskTracker.API.Domain.Entities.Sprint", null)
-                        .WithMany()
-                        .HasForeignKey("SprintId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("TaskTracker.API.Domain.Entities.BoardColumn", "Column")
                         .WithMany("Tasks")
                         .HasForeignKey("BoardId", "ColumnId")
                         .HasPrincipalKey("BoardId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.Sprint", null)
+                        .WithMany()
+                        .HasForeignKey("BoardId", "SprintId")
+                        .HasPrincipalKey("BoardId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Board");
 
