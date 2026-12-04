@@ -33,7 +33,7 @@ So a client that sends local midnight with its offset still gets the day the use
 
 - The day is the **first 10 characters**: `"2026-12-05T00:00:00Z".slice(0, 10)` is `"2026-12-05"`. In JavaScript, the `getUTCFullYear()`, `getUTCMonth()` and `getUTCDate()` methods give the same day.
 - **Don't use local-time methods** (`getDate()`, `toLocaleDateString()` without `timeZone: 'UTC'`). They show the day before for users west of UTC, for example in the US.
-- Every response returns the same value for the same task: `createTask`, `updateTask`, `tasks`, `backlog`, `workload`, `moveTask`, … So task details, the board and the Gantt always agree.
+- Every response returns the same value for the same task: `createTask`, `updateTask`, `tasks`, `backlog`, `workload`, `schedule`, `moveTask`, … So task details, the board and the Gantt always agree. The Gantt chart gets its tasks and dependencies from [`schedule`](queries/schedule.md).
 
 ## Which dates a task can have
 
