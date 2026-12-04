@@ -18,10 +18,9 @@ namespace TaskTracker.API.Features.Projects.GetWorkload
 
             await using var db = await _db.CreateDbContextAsync(ct);
 
-            var projectKey = await db.projects
-                .Where(p => p.Id == projectId)
-                .Select(p => p.Key)
-                .SingleAsync(ct);
+            var project = await db.projects
+                .AsNoTracking()
+                .SingleAsync(p => p.Id == projectId, ct);
 
             var members = await db.projectMembers
                 .AsNoTracking()
@@ -47,9 +46,10 @@ namespace TaskTracker.API.Features.Projects.GetWorkload
                 {
                     var tasks = openTasks
                         .Where(t => t.AssigneeIds.Contains(m.UserId))
-                        .Select(t => new TaskNode(t.Task, projectKey))
+                        .Select(t => new TaskNode(t.Task, project.Key))
                         .ToList();
-                    return new MemberWorkloadNode(m.UserId, m.UserName, m.ProjectRole, tasks.Count, tasks);
+                    return new MemberWorkloadNode(
+                        m.UserId, m.UserName, m.ProjectRole, tasks.Count, project.IsOverloaded(tasks.Count), tasks);
                 })
                 .OrderByDescending(w => w.OpenTaskCount)
                 .ThenBy(w => w.UserName, StringComparer.Ordinal)
@@ -57,12 +57,12 @@ namespace TaskTracker.API.Features.Projects.GetWorkload
 
             var unassigned = openTasks
                 .Where(t => !t.AssigneeIds.Any(memberIds.Contains))
-                .Select(t => new TaskNode(t.Task, projectKey))
+                .Select(t => new TaskNode(t.Task, project.Key))
                 .ToList();
 
             var average = workloads.Count == 0 ? 0 : Math.Round(workloads.Average(w => w.OpenTaskCount), 2);
 
-            return new ProjectWorkloadNode(workloads, unassigned, average);
+            return new ProjectWorkloadNode(workloads, unassigned, average, project.WorkloadThreshold);
         }
     }
 }

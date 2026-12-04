@@ -169,6 +169,67 @@ public class GetWorkloadHandlerTests(PostgresFixture database)
         Assert.Empty(workload.Unassigned);
     }
 
+    [Fact]
+    public async Task Every_project_starts_with_a_threshold_of_5_and_flags_only_members_above_it()
+    {
+        var project = await GivenProjectAsync();
+        var writerId = await GivenMemberAsync(project, ProjectRole.Writer);
+        var readerId = await GivenMemberAsync(project, ProjectRole.Reader);
+        for (var i = 0; i < 6; i++)
+            await CreateTaskAsync(project, $"Writer {i}", assigneeId: writerId);
+        for (var i = 0; i < 5; i++)
+            await CreateTaskAsync(project, $"Owner {i}", assigneeId: project.MemberId);
+
+        var workload = await WorkloadAsync(project);
+
+        Assert.Equal(5, workload.WorkloadThreshold);
+        Assert.True(Member(workload, writerId).IsOverloaded);
+        Assert.False(Member(workload, project.MemberId).IsOverloaded);
+        Assert.False(Member(workload, readerId).IsOverloaded);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public async Task A_member_is_flagged_only_with_more_open_tasks_than_the_threshold(int openTasks, bool overloaded)
+    {
+        var project = await GivenProjectAsync();
+        await SetThresholdAsync(project, 3);
+        for (var i = 0; i < openTasks; i++)
+            await CreateTaskAsync(project, $"Task {i}", assigneeId: project.MemberId);
+
+        var workload = await WorkloadAsync(project);
+
+        var owner = Member(workload, project.MemberId);
+        Assert.Equal(3, workload.WorkloadThreshold);
+        Assert.Equal(openTasks, owner.OpenTaskCount);
+        Assert.Equal(overloaded, owner.IsOverloaded);
+    }
+
+    [Fact]
+    public async Task The_warning_follows_moves_and_assignments_and_done_or_cancelled_tasks_never_count()
+    {
+        var project = await GivenProjectAsync();
+        var cancelledColumn = await AddCancelledColumnAsync(project);
+        await SetThresholdAsync(project, 1);
+        var first = await CreateTaskAsync(project, "First", assigneeId: project.MemberId);
+        var second = await CreateTaskAsync(project, "Second", assigneeId: project.MemberId);
+        await CreateTaskAsync(project, "Done", project.DoneColumnId, project.MemberId);
+        await CreateTaskAsync(project, "Cancelled", cancelledColumn, project.MemberId);
+        Assert.True(await OwnerIsOverloadedAsync(project));
+
+        await MoveAsync(project, second.Id, project.DoneColumnId);
+        Assert.False(await OwnerIsOverloadedAsync(project));
+
+        await MoveAsync(project, second.Id, project.InProgressColumnId);
+        Assert.True(await OwnerIsOverloadedAsync(project));
+
+        await UnassignAsync(project, first.Id, project.MemberId);
+        Assert.False(await OwnerIsOverloadedAsync(project));
+        Assert.Equal(1, await OpenCountAsync(project, project.MemberId));
+    }
+
     [Theory]
     [InlineData(ProjectRole.Writer)]
     [InlineData(ProjectRole.Reader)]
@@ -271,4 +332,17 @@ public class GetWorkloadHandlerTests(PostgresFixture database)
 
     private async Task<int> OpenCountAsync(TestProject project, Guid userId) =>
         (await WorkloadAsync(project)).Members.Single(m => m.UserId == userId).OpenTaskCount;
+
+    private async Task<bool> OwnerIsOverloadedAsync(TestProject project) =>
+        Member(await WorkloadAsync(project), project.MemberId).IsOverloaded;
+
+    private static MemberWorkloadNode Member(ProjectWorkloadNode workload, Guid userId) =>
+        workload.Members.Single(m => m.UserId == userId);
+
+    private async Task SetThresholdAsync(TestProject project, int threshold)
+    {
+        await using var db = database.CreateDbContext();
+        await db.projects.Where(p => p.Id == project.ProjectId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.WorkloadThreshold, threshold));
+    }
 }

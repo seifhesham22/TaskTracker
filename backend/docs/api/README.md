@@ -12,7 +12,8 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`me`](queries/me.md) | query | yes | The user the token belongs to |
 | [`tasks`](queries/tasks.md) | query | yes | The tasks of a board (or of all your projects), with title search and status, priority and assignee filters |
 | [`backlog`](queries/backlog.md) | query | yes | All tasks of a project as one ordered list, in pages, with search and filters |
-| [`workload`](queries/workload.md) | query | yes | Each member's open tasks with counts, to compare workloads; owner only |
+| [`workload`](queries/workload.md) | query | yes | Each member's open tasks with counts, to compare workloads, and who is above the project's threshold; owner only |
+| [`setWorkloadThreshold`](mutations/setWorkloadThreshold.md) | mutation | yes | Saves the number of open tasks (1 to 100) above which the workload flags a member as overloaded; owner only |
 | [`schedule`](queries/schedule.md) | query | yes | Every task of a project with its dates, and the dependencies between them, for a timeline (Gantt chart) |
 | [`projectSummary`](queries/projectSummary.md) | query | yes | How many of a project's tasks are in each status and what share that is, counted like the board and the backlog |
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members |
@@ -65,7 +66,7 @@ Everything about a project, its boards and its tasks is for the project's member
 | --- | --- | --- | --- |
 | Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md), [`projectSummary`](queries/projectSummary.md), [`taskComments`](queries/taskComments.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
 | Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addTasksToSprint`](mutations/addTasksToSprint.md), [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md), [`addTaskComment`](mutations/addTaskComment.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
-| Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`startSprint`](mutations/startSprint.md), [`closeSprint`](mutations/closeSprint.md), [`deleteSprint`](mutations/deleteSprint.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
+| Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`startSprint`](mutations/startSprint.md), [`closeSprint`](mutations/closeSprint.md), [`deleteSprint`](mutations/deleteSprint.md), [`workload`](queries/workload.md), [`setWorkloadThreshold`](mutations/setWorkloadThreshold.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
 - A non-member gets exactly the same `NOT_FOUND` as for an id that doesn't exist, so nobody can find out which projects, boards or tasks exist by trying ids.
 - Fields inside a result (`Project.boards`, `Board.columns`, `Task.assignees`, `Task.blocks`, …) always belong to the same project, so the check on the operation covers them.

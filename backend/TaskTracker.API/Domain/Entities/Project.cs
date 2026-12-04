@@ -11,12 +11,16 @@ namespace TaskTracker.API.Domain.Entities
         public const int KeyMaxLength = 10;
         public const int DescriptionMaxLength = 2000;
         public const string FallbackKey = "PROJ";
+        public const int DefaultWorkloadThreshold = 5;
+        public const int MinWorkloadThreshold = 1;
+        public const int MaxWorkloadThreshold = 100;
         private const int GeneratedKeyLength = 4;
 
         public string Name { get; private set; } = null!;
         public string Key { get; private set; } = null!;
         public string? Description { get; private set; }
         public int LastTaskNumber { get; set; }
+        public int WorkloadThreshold { get; private set; } = DefaultWorkloadThreshold;
 
         public ICollection<ProjectMember> ProjectMembers { get; set; } = [];
         //public ICollection<Status> Statuses { get; set; } = [];
@@ -75,6 +79,17 @@ namespace TaskTracker.API.Domain.Entities
 
             Key = normalized;
         }
+
+        public void SetWorkloadThreshold(int threshold)
+        {
+            if (threshold is < MinWorkloadThreshold or > MaxWorkloadThreshold)
+                throw new DomainException(
+                    $"Workload threshold must be between {MinWorkloadThreshold} and {MaxWorkloadThreshold} open tasks.");
+
+            WorkloadThreshold = threshold;
+        }
+
+        public bool IsOverloaded(int openTaskCount) => openTaskCount > WorkloadThreshold;
 
         public ProjectMember AddMember(Guid userId, ProjectRole role)
         {

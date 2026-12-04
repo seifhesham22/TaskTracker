@@ -125,13 +125,14 @@ One page of a task's comments. Returned by [`taskComments`](queries/taskComments
 
 ## ProjectWorkload
 
-Returned by [`workload`](queries/workload.md).
+Returned by [`workload`](queries/workload.md) and [`setWorkloadThreshold`](mutations/setWorkloadThreshold.md).
 
-| Field              | Type                                    | Notes |
-| ------------------ | --------------------------------------- | ----- |
-| `members`          | [`[MemberWorkload!]!`](#memberworkload) | Every member of the project, the most open tasks first |
-| `unassigned`       | [`[Task!]!`](#task)                     | Open tasks no member is assigned to |
-| `averageOpenTasks` | `Float!`                                | Open tasks per member on average, rounded to 2 decimals. `0` when nothing is open |
+| Field               | Type                                    | Notes |
+| ------------------- | --------------------------------------- | ----- |
+| `members`           | [`[MemberWorkload!]!`](#memberworkload) | Every member of the project, the most open tasks first |
+| `unassigned`        | [`[Task!]!`](#task)                     | Open tasks no member is assigned to |
+| `averageOpenTasks`  | `Float!`                                | Open tasks per member on average, rounded to 2 decimals. `0` when nothing is open |
+| `workloadThreshold` | `Int!`                                  | The project's threshold, 1 to 100 (5 until the owner changes it). A member is overloaded with more open tasks than this |
 
 ## MemberWorkload
 
@@ -143,6 +144,7 @@ One member in [`ProjectWorkload`](#projectworkload).
 | `userName`      | `String!`                      | |
 | `role`          | [`ProjectRole!`](#projectrole) | |
 | `openTaskCount` | `Int!`                         | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS` assigned to this member |
+| `isOverloaded`  | `Boolean!`                     | `true` when `openTaskCount` is strictly above the project's `workloadThreshold`, `false` at it or below it |
 | `openTasks`     | [`[Task!]!`](#task)            | Those tasks, in backlog order |
 
 ## ProjectSummary

@@ -9,5 +9,6 @@ namespace TaskTracker.API.Features.Projects.Nodes
         string UserName,
         ProjectRole Role,
         int OpenTaskCount,
+        bool IsOverloaded,
         IReadOnlyList<TaskNode> OpenTasks);
 }

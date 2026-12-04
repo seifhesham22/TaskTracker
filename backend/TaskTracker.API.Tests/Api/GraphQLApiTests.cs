@@ -852,6 +852,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("query { taskComments(taskId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     [InlineData("mutation { addTaskComment(input: { taskId: \"00000000-0000-0000-0000-000000000001\", body: \"No token\" }) { id } }")]
     [InlineData("query { projectSummary(projectId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
+    [InlineData("mutation { setWorkloadThreshold(input: { projectId: \"00000000-0000-0000-0000-000000000001\", threshold: 3 }) { workloadThreshold } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1728,6 +1729,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("addTaskComment", true)]
     [InlineData("projectSummary", false)]
     [InlineData("projectSummary", true)]
+    [InlineData("setWorkloadThreshold", false)]
+    [InlineData("setWorkloadThreshold", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1783,6 +1786,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("taskComments")]
     [InlineData("addTaskComment")]
     [InlineData("projectSummary")]
+    [InlineData("setWorkloadThreshold")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -2830,6 +2834,110 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
     }
 
+    [Fact]
+    public async Task SetWorkloadThreshold_is_saved_and_the_workload_flags_only_members_strictly_above_it()
+    {
+        TestProject project;
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+        }
+        for (var i = 0; i < 3; i++)
+            await PostGraphQLAsMemberAsync(project, $$"""
+                mutation { createTask(input: { boardId: "{{project.BoardId}}", title: "Writer {{i}}", assigneeId: "{{writerId}}" }) { id } }
+                """);
+        for (var i = 0; i < 2; i++)
+            await PostGraphQLAsMemberAsync(project, $$"""
+                mutation { createTask(input: { boardId: "{{project.BoardId}}", title: "Owner {{i}}", assigneeId: "{{project.MemberId}}" }) { id } }
+                """);
+        const string fields = "workloadThreshold members { userId openTaskCount isOverloaded }";
+
+        var before = await PostGraphQLAsMemberAsync(project, $$"""query { workload(projectId: "{{project.ProjectId}}") { {{fields}} } }""");
+        var lowered = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 2 }) { {{fields}} } }
+            """);
+        var raised = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 3 }) { {{fields}} } }
+            """);
+        var after = await PostGraphQLAsMemberAsync(project, $$"""query { workload(projectId: "{{project.ProjectId}}") { {{fields}} } }""");
+
+        Assert.Equal((5, false, false), Warnings(before.GetProperty("data").GetProperty("workload")));
+        Assert.Equal((2, true, false), Warnings(lowered.GetProperty("data").GetProperty("setWorkloadThreshold")));
+        Assert.Equal((3, false, false), Warnings(raised.GetProperty("data").GetProperty("setWorkloadThreshold")));
+        Assert.Equal((3, false, false), Warnings(after.GetProperty("data").GetProperty("workload")));
+        Assert.Equal(3, await SavedWorkloadThresholdAsync(project));
+
+        (int Threshold, bool WriterOverloaded, bool OwnerOverloaded) Warnings(JsonElement workload)
+        {
+            var members = workload.GetProperty("members").EnumerateArray().ToList();
+            bool Overloaded(Guid userId) => members
+                .Single(m => m.GetProperty("userId").GetString() == userId.ToString())
+                .GetProperty("isOverloaded").GetBoolean();
+            return (workload.GetProperty("workloadThreshold").GetInt32(), Overloaded(writerId), Overloaded(project.MemberId));
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task SetWorkloadThreshold_outside_1_to_100_comes_back_with_BAD_USER_INPUT_and_saves_nothing(int threshold)
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: {{threshold}} }) { workloadThreshold } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Workload threshold must be between 1 and 100 open tasks.", error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedWorkloadThresholdAsync(project));
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Writer)]
+    [InlineData(ProjectRole.Reader)]
+    public async Task SetWorkloadThreshold_by_a_writer_or_reader_comes_back_with_AUTH_NOT_AUTHORIZED_and_saves_nothing(ProjectRole role)
+    {
+        TestProject project;
+        Guid memberId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            memberId = await TestData.AddMemberAsync(db, project.ProjectId, role);
+        }
+
+        var json = await SendGraphQLAsync($$"""
+            mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 2 }) { workloadThreshold } }
+            """, TokenFor(memberId));
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("AUTH_NOT_AUTHORIZED", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Only the owner of the project can change the workload threshold.", error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedWorkloadThresholdAsync(project));
+    }
+
+    [Fact]
+    public async Task SetWorkloadThreshold_without_a_threshold_is_refused_by_the_schema()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}" }) { workloadThreshold } }
+            """);
+
+        Assert.True(json.TryGetProperty("errors", out _));
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedWorkloadThresholdAsync(project));
+    }
+
     [Theory]
     [InlineData("", "Login API|Login page|Login tests|Signup API")]
     [InlineData("search: \"LOGIN\"", "Login API|Login page|Login tests")]
@@ -3123,13 +3231,14 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "taskComments" => $$"""query { taskComments(taskId: "{{taskId}}") { totalCount items { body createdAt author { email } } } }""",
         "addTaskComment" => $$"""mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Looks good" }) { id body } }""",
         "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } } }""",
+        "setWorkloadThreshold" => $$"""mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 3 }) { workloadThreshold members { isOverloaded } } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
     private static string NotFoundMessage(string operation, TestProject project, string taskId, string otherTaskId, Guid sprintId) => operation switch
     {
         "tasks" or "board" or "createTask" or "createSprint" => $"Board '{project.BoardId}' was not found.",
-        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" or "projectSummary" => $"Project '{project.ProjectId}' was not found.",
+        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" or "projectSummary" or "setWorkloadThreshold" => $"Project '{project.ProjectId}' was not found.",
         "deleteSubtask" => $"Task '{otherTaskId}' was not found.",
         "startSprint" or "closeSprint" or "deleteSprint" or "addTasksToSprint" or "removeTasksFromSprint" => $"Sprint '{sprintId}' was not found.",
         _ => $"Task '{taskId}' was not found."
@@ -3149,6 +3258,17 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
             .ToListAsync();
         Assert.Equal(project.BoardId, Assert.Single(boards));
         await AssertSprintsUnchangedAsync(project);
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedWorkloadThresholdAsync(project));
+    }
+
+    private async Task<int> SavedWorkloadThresholdAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        return await db.projects
+            .IgnoreQueryFilters()
+            .Where(p => p.Id == project.ProjectId)
+            .Select(p => p.WorkloadThreshold)
+            .SingleAsync();
     }
 
     private async Task<(DateTime? StartDate, DateTime? EndDate, DateTime? ClosedAt)?> SavedSprintStateAsync(Guid sprintId)

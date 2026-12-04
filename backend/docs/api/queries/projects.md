@@ -101,7 +101,7 @@ The project's `id` and the `id`s of its `boards` are what the project's pages se
 | A board | [`board(id)`](board.md) and [`tasks(boardId)`](tasks.md), with a board `id` from `boards` | Any member |
 | Members | `projectMembers` from this query | Any member |
 | Sprints | `sprints` of each board in `boards` (or all the project's sprints in `sprints`, each with its `boardId`): `tasks` and `totalStoryPoints` for the plan, `finishedTasks` and `unfinishedTasks` for a closed sprint | Any member |
-| Workload | [`workload(projectId)`](workload.md) | The `OWNER` |
+| Workload | [`workload(projectId)`](workload.md), and [`setWorkloadThreshold`](../mutations/setWorkloadThreshold.md) to change when members are flagged as overloaded | The `OWNER` |
 | Summary | [`projectSummary(projectId)`](projectSummary.md) | Any member |
 | New board | [`createBoard`](../mutations/createBoard.md) | The `OWNER` |
 | New sprint, start, close or delete a sprint | [`createSprint`](../mutations/createSprint.md), [`startSprint`](../mutations/startSprint.md), [`closeSprint`](../mutations/closeSprint.md), [`deleteSprint`](../mutations/deleteSprint.md) | The `OWNER` |

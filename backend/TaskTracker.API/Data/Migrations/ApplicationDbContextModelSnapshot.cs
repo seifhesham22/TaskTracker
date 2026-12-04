@@ -293,12 +293,20 @@ namespace TaskTracker.API.Data.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<int>("WorkloadThreshold")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("projects", (string)null);
+                    b.ToTable("projects", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_projects_WorkloadThreshold_Range", "\"WorkloadThreshold\" BETWEEN 1 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.ProjectMember", b =>
