@@ -37,6 +37,7 @@ namespace TaskTracker.API.Domain.Entities
 
         public ICollection<TaskAssignee> Assignees { get; set; } = [];
         public ICollection<TaskItem> Subtasks { get; set; } = [];
+        public ICollection<TaskComment> Comments { get; set; } = [];
 
         private TaskItem()
         {
@@ -121,6 +122,13 @@ namespace TaskTracker.API.Domain.Entities
 
             Assignees.Remove(assignee);
             return true;
+        }
+
+        public TaskComment AddComment(Guid authorId, string body)
+        {
+            var comment = new TaskComment(Id, authorId, body);
+            Comments.Add(comment);
+            return comment;
         }
 
         public void MoveTo(Guid columnId, string position)

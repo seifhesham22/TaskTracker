@@ -15,6 +15,7 @@ namespace TaskTracker.API.Data
         public DbSet<TaskDependency> taskDependencies => Set<TaskDependency>();
         public DbSet<Sprint> sprints => Set<Sprint>();
         public DbSet<SprintTaskResult> sprintTaskResults => Set<SprintTaskResult>();
+        public DbSet<TaskComment> taskComments => Set<TaskComment>();
         public DbSet<RevokedToken> revokedTokens => Set<RevokedToken>();
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {

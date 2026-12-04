@@ -25,12 +25,14 @@ using TaskTracker.API.Features.Sprints.CreateSprint;
 using TaskTracker.API.Features.Sprints.DeleteSprint;
 using TaskTracker.API.Features.Sprints.RemoveTasksFromSprint;
 using TaskTracker.API.Features.Sprints.StartSprint;
+using TaskTracker.API.Features.Tasks.AddTaskComment;
 using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
+using TaskTracker.API.Features.Tasks.GetTaskComments;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.MoveTask;
 using TaskTracker.API.Features.Tasks.RankTask;
@@ -114,6 +116,7 @@ builder.Services.AddScoped<ITaskBlockerGuard, TaskBlockerGuard>();
 builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<GetBacklogHandler>();
+builder.Services.AddScoped<GetTaskCommentsHandler>();
 builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
@@ -133,6 +136,7 @@ builder.Services.AddScoped<RankTaskHandler>();
 builder.Services.AddScoped<UpdateTaskHandler>();
 builder.Services.AddScoped<DeleteSubtaskHandler>();
 builder.Services.AddScoped<AddTaskDependencyHandler>();
+builder.Services.AddScoped<AddTaskCommentHandler>();
 builder.Services.AddScoped<AssignTaskHandler>();
 builder.Services.AddScoped<UnassignTaskHandler>();
 builder.Services.AddScoped<RegisterHandler>();
@@ -160,6 +164,7 @@ builder.Services
     .ModifyCostOptions(o => o.Filtering.VariableMultiplier = 1)
     .AddType<GetTasksQuery>()
     .AddType<GetBacklogQuery>()
+    .AddType<GetTaskCommentsQuery>()
     .AddType<GetProjectsQuery>()
     .AddType<GetWorkloadQuery>()
     .AddType<GetScheduleQuery>()
@@ -180,6 +185,7 @@ builder.Services
     .AddType<UpdateTaskMutation>()
     .AddType<DeleteSubtaskMutation>()
     .AddType<AddTaskDependencyMutation>()
+    .AddType<AddTaskCommentMutation>()
     .AddType<AssignTaskMutation>()
     .AddType<UnassignTaskMutation>()
     .AddType<RegisterMutation>()

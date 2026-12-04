@@ -458,6 +458,40 @@ namespace TaskTracker.API.Data.Migrations
                     b.ToTable("task_assignee", (string)null);
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("TaskId", "CreatedAt", "Id");
+
+                    b.ToTable("task_comments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_task_comments_Body_NotEmpty", "\"Body\" ~ '\\S'");
+                        });
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskDependency", b =>
                 {
                     b.Property<Guid>("BlockingTaskId")
@@ -820,6 +854,25 @@ namespace TaskTracker.API.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskComment", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.TaskItem", "Task")
+                        .WithMany("Comments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskDependency", b =>
                 {
                     b.HasOne("TaskTracker.API.Domain.Entities.TaskItem", "BlockedTask")
@@ -921,6 +974,8 @@ namespace TaskTracker.API.Data.Migrations
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskItem", b =>
                 {
                     b.Navigation("Assignees");
+
+                    b.Navigation("Comments");
 
                     b.Navigation("Subtasks");
                 });
