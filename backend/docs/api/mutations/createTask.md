@@ -18,8 +18,8 @@ Creates a task in a column of a board. The task's status is the category of that
 | `description`  | `String`       | no       | |
 | `assigneeId`   | `UUID`         | no       | Must be a member of the board's project |
 | `priority`     | [`TaskPriority`](../types.md#taskpriority) | no | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
-| `startDate`    | `DateTime`     | no       | ISO 8601, e.g. `2026-11-02T00:00:00Z` |
-| `dueDate`      | `DateTime`     | no       | ISO 8601, e.g. `2026-11-05T00:00:00Z`. Not before `startDate` |
+| `startDate`    | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. See [Task dates](../task-dates.md) |
+| `dueDate`      | `DateTime`     | no       | A day, e.g. `2026-11-05T00:00:00Z`. Not before the start day; the same day is fine. See [Task dates](../task-dates.md) |
 | `parentTaskId` | `UUID`         | no       | Makes the task a subtask. The parent must be in the same project (it can be on another board of that project) |
 
 ## Returns

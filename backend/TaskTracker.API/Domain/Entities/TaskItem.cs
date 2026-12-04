@@ -75,12 +75,15 @@ namespace TaskTracker.API.Domain.Entities
         public string? GetDescription() =>
             DescriptionJson is null ? null : JsonSerializer.Deserialize<string>(DescriptionJson);
 
-        public void SetStartDate(DateTimeOffset? startDate) => SetDates(startDate?.UtcDateTime, DueDate);
+        public void SetStartDate(DateTimeOffset? startDate) => SetDates(DayOf(startDate), DueDate);
 
-        public void SetDueDate(DateTimeOffset? dueDate) => SetDates(StartDate, dueDate?.UtcDateTime);
+        public void SetDueDate(DateTimeOffset? dueDate) => SetDates(StartDate, DayOf(dueDate));
 
         public void Reschedule(DateTimeOffset? startDate, DateTimeOffset? dueDate) =>
-            SetDates(startDate?.UtcDateTime, dueDate?.UtcDateTime);
+            SetDates(DayOf(startDate), DayOf(dueDate));
+
+        private static DateTime? DayOf(DateTimeOffset? date) =>
+            date is DateTimeOffset value ? DateTime.SpecifyKind(value.Date, DateTimeKind.Utc) : null;
 
         private void SetDates(DateTime? startDate, DateTime? dueDate)
         {

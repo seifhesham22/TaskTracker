@@ -866,6 +866,124 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task Dates_are_saved_as_the_day_written_whatever_the_time_and_offset()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+
+        var created = (await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { createTask(input: { boardId: "{{project.BoardId}}", title: "Offsets", startDate: "2026-12-05T00:00:00+07:00", dueDate: "2026-12-07T21:30:00-08:00" }) { id startDate dueDate } }
+            """)).GetProperty("data").GetProperty("createTask");
+        var taskId = created.GetProperty("id").GetString();
+        var updated = (await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", startDate: "2026-12-10T23:59:00+12:00", dueDate: "2026-12-10T00:30:00-08:00" }) { startDate dueDate } }
+            """)).GetProperty("data").GetProperty("updateTask");
+
+        Assert.Equal(("2026-12-05T00:00:00Z", "2026-12-07T00:00:00Z"), Dates(created));
+        Assert.Equal(("2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z"), Dates(updated));
+        var tasks = await PostGraphQLAsMemberAsync(project, $$"""
+            query { tasks(boardId: "{{project.BoardId}}") { startDate dueDate } }
+            """);
+        Assert.Equal(("2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z"),
+            Dates(Assert.Single(tasks.GetProperty("data").GetProperty("tasks").EnumerateArray())));
+    }
+
+    [Fact]
+    public async Task UpdateTask_with_a_due_date_before_the_start_date_comes_back_with_BAD_USER_INPUT_and_saves_nothing()
+    {
+        var (boardId, taskId) = await GivenTaskThroughTheApiAsync();
+
+        var json = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", title: "Not saved", priority: CRITICAL, startDate: "2026-12-09T00:00:00Z", dueDate: "2026-12-02T00:00:00Z" }) { id } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("The due date cannot be before the start date.", error.GetProperty("message").GetString());
+        var tasks = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            query { tasks(boardId: "{{boardId}}") { title priority startDate dueDate } }
+            """);
+        var task = Assert.Single(tasks.GetProperty("data").GetProperty("tasks").EnumerateArray());
+        Assert.Equal("Original title", task.GetProperty("title").GetString());
+        Assert.Equal("LOW", task.GetProperty("priority").GetString());
+        Assert.Equal(JsonValueKind.Null, task.GetProperty("startDate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, task.GetProperty("dueDate").ValueKind);
+    }
+
+    [Fact]
+    public async Task UpdateTask_with_only_a_due_date_before_the_saved_start_date_is_refused_and_keeps_both_dates()
+    {
+        var (boardId, taskId) = await GivenTaskThroughTheApiAsync();
+        var scheduled = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", startDate: "2026-12-05T00:00:00Z", dueDate: "2026-12-09T00:00:00Z" }) { id } }
+            """);
+        Assert.False(scheduled.TryGetProperty("errors", out var scheduleErrors), scheduleErrors.ToString());
+
+        var json = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", dueDate: "2026-12-04T00:00:00Z" }) { id } }
+            """);
+
+        Assert.Equal("BAD_USER_INPUT", ErrorCode(json));
+        var tasks = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            query { tasks(boardId: "{{boardId}}") { startDate dueDate } }
+            """);
+        Assert.Equal(("2026-12-05T00:00:00Z", "2026-12-09T00:00:00Z"),
+            Dates(Assert.Single(tasks.GetProperty("data").GetProperty("tasks").EnumerateArray())));
+    }
+
+    [Fact]
+    public async Task UpdateTask_clears_a_date_sent_as_null_and_keeps_the_other_one()
+    {
+        var (boardId, taskId) = await GivenTaskThroughTheApiAsync();
+        var scheduled = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", startDate: "2026-12-05T00:00:00Z", dueDate: "2026-12-09T00:00:00Z" }) { id } }
+            """);
+        Assert.False(scheduled.TryGetProperty("errors", out var scheduleErrors), scheduleErrors.ToString());
+
+        var json = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", startDate: null }) { startDate dueDate } }
+            """);
+
+        var updated = json.GetProperty("data").GetProperty("updateTask");
+        Assert.Equal(JsonValueKind.Null, updated.GetProperty("startDate").ValueKind);
+        Assert.Equal("2026-12-09T00:00:00Z", updated.GetProperty("dueDate").GetString());
+    }
+
+    [Fact]
+    public async Task Dates_saved_by_updateTask_are_the_same_in_tasks_backlog_and_workload()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (taskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Scheduled");
+        var assigned = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { assignTask(input: { taskId: "{{taskId}}", userId: "{{project.MemberId}}" }) { id } }
+            """);
+        Assert.False(assigned.TryGetProperty("errors", out var assignErrors), assignErrors.ToString());
+
+        var updated = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", startDate: "2026-12-05T00:00:00Z", dueDate: "2026-12-09T00:00:00Z" }) { startDate dueDate } }
+            """);
+
+        var expected = ("2026-12-05T00:00:00Z", "2026-12-09T00:00:00Z");
+        Assert.Equal(expected, Dates(updated.GetProperty("data").GetProperty("updateTask")));
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            query {
+              tasks(boardId: "{{project.BoardId}}") { startDate dueDate }
+              backlog(projectId: "{{project.ProjectId}}") { items { startDate dueDate } }
+              workload(projectId: "{{project.ProjectId}}") { members { openTasks { startDate dueDate } } }
+            }
+            """);
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var data = json.GetProperty("data");
+        Assert.Equal(expected, Dates(Assert.Single(data.GetProperty("tasks").EnumerateArray())));
+        Assert.Equal(expected, Dates(Assert.Single(data.GetProperty("backlog").GetProperty("items").EnumerateArray())));
+        var member = Assert.Single(data.GetProperty("workload").GetProperty("members").EnumerateArray());
+        Assert.Equal(expected, Dates(Assert.Single(member.GetProperty("openTasks").EnumerateArray())));
+    }
+
+    [Fact]
     public async Task UpdateTask_without_a_task_id_is_refused_by_the_schema()
     {
         var json = await PostGraphQLAsync("""
@@ -2076,6 +2194,9 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
 
     private static string[] ReadableIds(JsonElement tasks) =>
         tasks.EnumerateArray().Select(t => t.GetProperty("readableId").GetString()!).ToArray();
+
+    private static (string? StartDate, string? DueDate) Dates(JsonElement task) =>
+        (task.GetProperty("startDate").GetString(), task.GetProperty("dueDate").GetString());
 
     private async Task<(TestProject Project, string TaskId, string OtherTaskId)> GivenProjectWithTwoTasksAsync()
     {

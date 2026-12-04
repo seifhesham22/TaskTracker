@@ -65,11 +65,14 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
                 column.Name,
                 task.Priority,
                 task.Assignees.Select(a => a.UserId).ToList(),
-                input.DueDate,
+                AsUtc(task.DueDate),
                 task.CreatedAt,
                 task.ParentTaskId,
-                input.StartDate);
+                AsUtc(task.StartDate));
         }
+
+        private static DateTimeOffset? AsUtc(DateTime? date) =>
+            date is DateTime value ? new DateTimeOffset(value, TimeSpan.Zero) : null;
 
         private async Task<BoardInfo> GetBoardAsync(Guid boardId, Guid? columnId, CancellationToken ct) =>
             await db.boards

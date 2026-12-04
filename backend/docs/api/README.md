@@ -27,7 +27,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`assignTask`](mutations/assignTask.md) | mutation | yes | Adds a project member to a task's assignees; a task can have several |
 | [`unassignTask`](mutations/unassignTask.md) | mutation | yes | Removes one assignee from a task; the others stay |
 
-Every type these operations return is described once in [types.md](types.md).
+Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md).
 
 ## Authentication
 
