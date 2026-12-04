@@ -32,7 +32,7 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
         var sprint = await AddAsync(sprintId, project.MemberId, first.Id, second.Id);
 
         Assert.Equal(sprintId, sprint.Id);
-        Assert.Equal(SprintStatus.Open, sprint.Status);
+        Assert.Equal(SprintStatus.Planned, sprint.Status);
         var after = await SavedTasksAsync(project);
         Assert.Equal(sprintId, after[first.Id].SprintId);
         Assert.Equal(sprintId, after[second.Id].SprintId);
@@ -143,7 +143,7 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
         var sprintId = await GivenSprintAsync(project);
         var finished = await CreateTaskAsync(project, "Finished", project.DoneColumnId);
         await AddAsync(closedSprintId, project.MemberId, finished.Id);
-        await CloseAsync(closedSprintId, project.MemberId);
+        await StartAndCloseAsync(closedSprintId, project.MemberId);
 
         await AddAsync(sprintId, project.MemberId, finished.Id);
 
@@ -155,12 +155,27 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Tasks_can_be_added_to_an_active_sprint()
+    {
+        var project = await GivenProjectAsync();
+        var sprintId = await GivenSprintAsync(project);
+        var task = await CreateTaskAsync(project, "Task");
+        await using (var db = database.CreateDbContext())
+            await TestData.StartSprintAsync(db, sprintId);
+
+        var sprint = await AddAsync(sprintId, project.MemberId, task.Id);
+
+        Assert.Equal(SprintStatus.Active, sprint.Status);
+        Assert.Equal(sprintId, (await SavedTasksAsync(project))[task.Id].SprintId);
+    }
+
+    [Fact]
     public async Task Tasks_cannot_be_added_to_a_closed_sprint()
     {
         var project = await GivenProjectAsync();
         var sprintId = await GivenSprintAsync(project);
         var task = await CreateTaskAsync(project, "Task");
-        await CloseAsync(sprintId, project.MemberId);
+        await StartAndCloseAsync(sprintId, project.MemberId);
 
         var error = await Assert.ThrowsAsync<DomainException>(() => AddAsync(sprintId, project.MemberId, task.Id));
 
@@ -360,7 +375,7 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
         var task = await CreateTaskAsync(project, "Task");
         await using var db = database.CreateDbContext(new RunOnceAfterQuery(
             sql => sql.Contains("FROM tasks"),
-            () => CloseAsync(sprintId, project.MemberId)));
+            () => StartAndCloseAsync(sprintId, project.MemberId)));
 
         var error = await Assert.ThrowsAsync<DomainException>(() => AddAsync(db, sprintId, project.MemberId, task.Id));
 
@@ -417,9 +432,10 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
         new AddTasksToSprintHandler(db, new SprintTaskLookupService(db, new ProjectMembershipService(database)))
             .HandleAsync(new AddTasksToSprintInput(sprintId, taskIds), userId, CancellationToken.None);
 
-    private async Task CloseAsync(Guid sprintId, Guid userId)
+    private async Task StartAndCloseAsync(Guid sprintId, Guid userId)
     {
         await using var db = database.CreateDbContext();
+        await TestData.StartSprintAsync(db, sprintId);
         await new CloseSprintHandler(db, new ProjectMembershipService(database))
             .HandleAsync(new CloseSprintInput(sprintId), userId, CancellationToken.None);
     }

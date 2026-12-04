@@ -14,7 +14,7 @@ How planning works from start to end is in [`addTasksToSprint`](addTasksToSprint
 
 ## Rules
 
-- **Open sprints only.** The tasks of a closed sprint can't change: its finished tasks stay with it.
+- **Planned and active sprints only.** The tasks of a closed sprint can't change: its finished tasks stay with it.
 - **A task that isn't in this sprint is left alone**, with no error. That includes a task in another sprint: it stays there.
 - **Same board.** Every task must be on the sprint's board.
 - **All or nothing.** Every task is checked before anything is saved. If one task is refused, none is removed.
@@ -25,7 +25,7 @@ How planning works from start to end is in [`addTasksToSprint`](addTasksToSprint
 
 | Field      | Type        | Required | Notes |
 | ---------- | ----------- | -------- | ----- |
-| `sprintId` | `UUID!`     | yes      | An open sprint |
+| `sprintId` | `UUID!`     | yes      | A planned or active sprint |
 | `taskIds`  | `[UUID!]!`  | yes      | 1 to 100 ids of tasks on the sprint's board |
 
 ## Returns

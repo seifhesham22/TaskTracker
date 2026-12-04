@@ -27,7 +27,7 @@ public class CloseSprintHandlerTests(PostgresFixture database)
     {
         var project = await GivenProjectAsync();
         var sprintId = await GivenSprintAsync(project);
-        var otherSprintId = await GivenSprintAsync(project, "Sprint 2");
+        var otherSprintId = await GivenSprintAsync(project, "Sprint 2", started: false);
         var done = await CreateTaskAsync(project, "Done", project.DoneColumnId, sprintId);
         var started = await CreateTaskAsync(project, "Started", project.InProgressColumnId, sprintId);
         var waiting = await CreateTaskAsync(project, "Waiting", project.BacklogColumnId, sprintId);
@@ -54,7 +54,7 @@ public class CloseSprintHandlerTests(PostgresFixture database)
             new[] { (done.Id, true), (started.Id, false), (waiting.Id, false) }.Order(),
             (await SavedResultsAsync(sprintId)).Order());
         Assert.Empty(await SavedResultsAsync(otherSprintId));
-        Assert.False((await SavedSprintAsync(otherSprintId)).IsClosed);
+        Assert.Equal(SprintStatus.Planned, (await SavedSprintAsync(otherSprintId)).Status);
     }
 
     [Fact]
@@ -102,6 +102,20 @@ public class CloseSprintHandlerTests(PostgresFixture database)
         await using var db = database.CreateDbContext();
         var saved = await db.Set<TaskItem>().IgnoreQueryFilters().SingleAsync(t => t.Id == deleted.Id);
         Assert.Equal(sprintId, saved.SprintId);
+    }
+
+    [Fact]
+    public async Task Closing_a_planned_sprint_is_refused_and_changes_nothing()
+    {
+        var project = await GivenProjectAsync();
+        var sprintId = await GivenSprintAsync(project, started: false);
+        var started = await CreateTaskAsync(project, "Started", project.InProgressColumnId, sprintId);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => CloseAsync(sprintId, project.MemberId));
+
+        Assert.Equal("Sprint 'Sprint 1' hasn't started yet, so it can't be closed. Start it or delete it.", error.Message);
+        Assert.Equal(SprintStatus.Planned, (await SavedSprintAsync(sprintId)).Status);
+        await AssertStillOpenAsync(project, sprintId, started.Id);
     }
 
     [Fact]
@@ -260,10 +274,10 @@ public class CloseSprintHandlerTests(PostgresFixture database)
         return await TestData.CreateProjectAsync(db);
     }
 
-    private async Task<Guid> GivenSprintAsync(TestProject project, string name = "Sprint 1")
+    private async Task<Guid> GivenSprintAsync(TestProject project, string name = "Sprint 1", bool started = true)
     {
         await using var db = database.CreateDbContext();
-        return await TestData.CreateSprintAsync(db, project.ProjectId, name);
+        return await TestData.CreateSprintAsync(db, project.ProjectId, name, started: started);
     }
 
     private async Task<TaskDto> CreateTaskAsync(

@@ -22,7 +22,9 @@ using TaskTracker.API.Features.Projects.RemoveProjectMember;
 using TaskTracker.API.Features.Sprints.AddTasksToSprint;
 using TaskTracker.API.Features.Sprints.CloseSprint;
 using TaskTracker.API.Features.Sprints.CreateSprint;
+using TaskTracker.API.Features.Sprints.DeleteSprint;
 using TaskTracker.API.Features.Sprints.RemoveTasksFromSprint;
+using TaskTracker.API.Features.Sprints.StartSprint;
 using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
@@ -121,7 +123,9 @@ builder.Services.AddScoped<RemoveProjectMemberHandler>();
 builder.Services.AddScoped<GetBoardHandler>();
 builder.Services.AddScoped<CreateBoardHandler>();
 builder.Services.AddScoped<CreateSprintHandler>();
+builder.Services.AddScoped<StartSprintHandler>();
 builder.Services.AddScoped<CloseSprintHandler>();
+builder.Services.AddScoped<DeleteSprintHandler>();
 builder.Services.AddScoped<AddTasksToSprintHandler>();
 builder.Services.AddScoped<RemoveTasksFromSprintHandler>();
 builder.Services.AddScoped<MoveTaskHandler>();
@@ -165,7 +169,9 @@ builder.Services
     .AddType<GetBoardQuery>()
     .AddType<CreateBoardMutation>()
     .AddType<CreateSprintMutation>()
+    .AddType<StartSprintMutation>()
     .AddType<CloseSprintMutation>()
+    .AddType<DeleteSprintMutation>()
     .AddType<AddTasksToSprintMutation>()
     .AddType<RemoveTasksFromSprintMutation>()
     .AddType<CreateTaskMutation>()

@@ -17,10 +17,12 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members |
 | [`createProject`](mutations/createProject.md) | mutation | yes | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](mutations/createBoard.md) | mutation | yes | Adds a board with the default columns to a project; owner only |
-| [`createSprint`](mutations/createSprint.md) | mutation | yes | Adds a sprint with a name and a start and end day to a board; owner only |
-| [`closeSprint`](mutations/closeSprint.md) | mutation | yes | Closes a sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
-| [`addTasksToSprint`](mutations/addTasksToSprint.md) | mutation | yes | Puts backlog tasks into an open sprint (sprint planning); returns the sprint's tasks and story points total |
-| [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md) | mutation | yes | Takes tasks out of an open sprint, back to the backlog |
+| [`createSprint`](mutations/createSprint.md) | mutation | yes | Adds a planned sprint with a name and a number of days (1 to 30) to a board; owner only |
+| [`startSprint`](mutations/startSprint.md) | mutation | yes | Starts a planned sprint from today for its days; one active sprint per board; owner only |
+| [`closeSprint`](mutations/closeSprint.md) | mutation | yes | Closes the active sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
+| [`deleteSprint`](mutations/deleteSprint.md) | mutation | yes | Deletes a planned or active sprint; all its tasks go back to the backlog; owner only |
+| [`addTasksToSprint`](mutations/addTasksToSprint.md) | mutation | yes | Puts backlog tasks into a planned or active sprint (sprint planning); returns the sprint's tasks and story points total |
+| [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md) | mutation | yes | Takes tasks out of a planned or active sprint, back to the backlog |
 | [`addProjectMember`](mutations/addProjectMember.md) | mutation | yes | Adds an existing account to a project by email, as a reader or writer |
 | [`removeProjectMember`](mutations/removeProjectMember.md) | mutation | yes | Removes a reader or writer from a project; the owner can't be removed |
 | [`board`](queries/board.md) | query | yes | One board with its columns |
@@ -60,7 +62,7 @@ Everything about a project, its boards and its tasks is for the project's member
 | --- | --- | --- | --- |
 | Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
 | Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addTasksToSprint`](mutations/addTasksToSprint.md), [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
-| Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`closeSprint`](mutations/closeSprint.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
+| Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`startSprint`](mutations/startSprint.md), [`closeSprint`](mutations/closeSprint.md), [`deleteSprint`](mutations/deleteSprint.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
 - A non-member gets exactly the same `NOT_FOUND` as for an id that doesn't exist, so nobody can find out which projects, boards or tasks exist by trying ids.
 - Fields inside a result (`Project.boards`, `Board.columns`, `Task.assignees`, `Task.blocks`, …) always belong to the same project, so the check on the operation covers them.

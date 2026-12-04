@@ -2,7 +2,8 @@ namespace TaskTracker.API.Domain.Enums
 {
     public enum SprintStatus
     {
-        Open,
+        Planned,
+        Active,
         Closed
     }
 }

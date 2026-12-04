@@ -75,13 +75,28 @@ public class RemoveTasksFromSprintHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Tasks_can_be_removed_from_an_active_sprint()
+    {
+        var project = await GivenProjectAsync();
+        var sprintId = await GivenSprintAsync(project);
+        var task = await CreateTaskAsync(project, "Task");
+        await AddAsync(sprintId, project.MemberId, task.Id);
+        await using (var db = database.CreateDbContext())
+            await TestData.StartSprintAsync(db, sprintId);
+
+        await RemoveAsync(sprintId, project.MemberId, task.Id);
+
+        Assert.Null((await SavedTasksAsync(project))[task.Id].SprintId);
+    }
+
+    [Fact]
     public async Task Tasks_cannot_be_removed_from_a_closed_sprint()
     {
         var project = await GivenProjectAsync();
         var sprintId = await GivenSprintAsync(project);
         var finished = await CreateTaskAsync(project, "Finished", project.DoneColumnId);
         await AddAsync(sprintId, project.MemberId, finished.Id);
-        await CloseAsync(sprintId, project.MemberId);
+        await StartAndCloseAsync(sprintId, project.MemberId);
 
         var error = await Assert.ThrowsAsync<DomainException>(() => RemoveAsync(sprintId, project.MemberId, finished.Id));
 
@@ -214,7 +229,7 @@ public class RemoveTasksFromSprintHandlerTests(PostgresFixture database)
         await AddAsync(sprintId, project.MemberId, finished.Id);
         await using var db = database.CreateDbContext(new RunOnceAfterQuery(
             sql => sql.Contains("FROM tasks"),
-            () => CloseAsync(sprintId, project.MemberId)));
+            () => StartAndCloseAsync(sprintId, project.MemberId)));
 
         var error = await Assert.ThrowsAsync<DomainException>(() => RemoveAsync(db, sprintId, project.MemberId, finished.Id));
 
@@ -270,9 +285,10 @@ public class RemoveTasksFromSprintHandlerTests(PostgresFixture database)
         new RemoveTasksFromSprintHandler(db, new SprintTaskLookupService(db, new ProjectMembershipService(database)))
             .HandleAsync(new RemoveTasksFromSprintInput(sprintId, taskIds), userId, CancellationToken.None);
 
-    private async Task CloseAsync(Guid sprintId, Guid userId)
+    private async Task StartAndCloseAsync(Guid sprintId, Guid userId)
     {
         await using var db = database.CreateDbContext();
+        await TestData.StartSprintAsync(db, sprintId);
         await new CloseSprintHandler(db, new ProjectMembershipService(database))
             .HandleAsync(new CloseSprintInput(sprintId), userId, CancellationToken.None);
     }

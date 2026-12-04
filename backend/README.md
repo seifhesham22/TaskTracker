@@ -73,10 +73,12 @@ Every query and mutation has its own page in [docs/api](docs/api/README.md):
 | [`projects`](docs/api/queries/projects.md) | query | The projects of the logged-in user, with their boards and members |
 | [`createProject`](docs/api/mutations/createProject.md) | mutation | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](docs/api/mutations/createBoard.md) | mutation | Adds a board with the default columns to a project; owner only |
-| [`createSprint`](docs/api/mutations/createSprint.md) | mutation | Adds a sprint with a name and a start and end day to a board; owner only |
-| [`closeSprint`](docs/api/mutations/closeSprint.md) | mutation | Closes a sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
-| [`addTasksToSprint`](docs/api/mutations/addTasksToSprint.md) | mutation | Puts backlog tasks into an open sprint (sprint planning); returns the sprint's tasks and story points total |
-| [`removeTasksFromSprint`](docs/api/mutations/removeTasksFromSprint.md) | mutation | Takes tasks out of an open sprint, back to the backlog |
+| [`createSprint`](docs/api/mutations/createSprint.md) | mutation | Adds a planned sprint with a name and a number of days (1 to 30) to a board; owner only |
+| [`startSprint`](docs/api/mutations/startSprint.md) | mutation | Starts a planned sprint from today for its days; one active sprint per board; owner only |
+| [`closeSprint`](docs/api/mutations/closeSprint.md) | mutation | Closes the active sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
+| [`deleteSprint`](docs/api/mutations/deleteSprint.md) | mutation | Deletes a planned or active sprint; all its tasks go back to the backlog; owner only |
+| [`addTasksToSprint`](docs/api/mutations/addTasksToSprint.md) | mutation | Puts backlog tasks into a planned or active sprint (sprint planning); returns the sprint's tasks and story points total |
+| [`removeTasksFromSprint`](docs/api/mutations/removeTasksFromSprint.md) | mutation | Takes tasks out of a planned or active sprint, back to the backlog |
 | [`addProjectMember`](docs/api/mutations/addProjectMember.md) | mutation | Adds an existing account to a project by email, as a reader or writer |
 | [`removeProjectMember`](docs/api/mutations/removeProjectMember.md) | mutation | Removes a reader or writer from a project; the owner can't be removed |
 | [`board`](docs/api/queries/board.md) | query | One board with its columns |

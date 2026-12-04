@@ -1,6 +1,6 @@
 # Task dates
 
-How `startDate` and `dueDate` work, for every client: task details, the board, the backlog and the Gantt chart. The rules are the same in [`createTask`](mutations/createTask.md), [`updateTask`](mutations/updateTask.md) and every query that returns a task. A sprint's `startDate` and `endDate` (see [`createSprint`](mutations/createSprint.md)) are days in exactly the same way.
+How `startDate` and `dueDate` work, for every client: task details, the board, the backlog and the Gantt chart. The rules are the same in [`createTask`](mutations/createTask.md), [`updateTask`](mutations/updateTask.md) and every query that returns a task. A sprint's `startDate` and `endDate` (set when it starts, see [`startSprint`](mutations/startSprint.md)) are days in exactly the same way.
 
 [Back to the API index](README.md)
 

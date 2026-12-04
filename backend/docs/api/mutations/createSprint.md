@@ -1,6 +1,6 @@
 # createSprint
 
-Adds a sprint to a board: a name and a period from a start day to an end day. A new sprint is `OPEN`. A sprint belongs to one board, and only that board's tasks can be planned into it.
+Adds a sprint to a board: a name and how many days it lasts (7 for one week, 14 for two weeks, and so on). A new sprint is `PLANNED` and has no dates yet. It gets them when the owner starts it with [`startSprint`](startSprint.md): it starts that day and ends after its days. A sprint belongs to one board, and only that board's tasks can be planned into it.
 
 The new sprint appears in the board's `sprints` (in [`board`](../queries/board.md), and in `boards` in [`projects`](../queries/projects.md)), and in the project's `sprints`, for every member.
 
@@ -12,30 +12,29 @@ The response is the saved [`Sprint`](../types.md#sprint).
 
 The apps can show the "Create sprint" button only when the project's `role` is `OWNER` (from [`projects`](../queries/projects.md)). The API refuses everyone else anyway.
 
+How a sprint goes from planned to closed is in [A sprint's life](addTasksToSprint.md#a-sprints-life).
+
 [Back to the API index](../README.md)
 
 ## Rules
 
 - **The name** is required. Spaces around it are removed, and it has 1 to 100 characters. No two sprints of a board have the same name, in any case (`Sprint 3` and `sprint 3` are the same), and that includes closed sprints. Two boards can each have a `Sprint 1`.
-- **The dates are days**, exactly like a task's dates: they are saved and returned as midnight UTC, and the day is the same for every user in every time zone. See [Task dates](../task-dates.md).
-- **The end day can't be before the start day.** The same day is fine: that sprint lasts one day. Both days count, so a sprint from December 7 to December 20 lasts 14 days.
-- Sprints of a board may overlap; the API doesn't refuse it.
+- **The length** is a whole number of days from 1 to 30. The app can offer "1 week", "2 weeks", "3 weeks", "4 weeks" and send 7, 14, 21 or 28.
+- **No dates yet.** `startDate` and `endDate` are `null` until the sprint is started.
+- A board can have several planned sprints, also while one of its sprints is active: the next sprint can be planned before the current one ends.
 - A refused request saves nothing.
-
-Whether an open sprint is upcoming, running or past its end is for the app to show from the dates and the user's own today, the same way as [overdue tasks](../task-dates.md#today-and-overdue).
 
 ## Input
 
-| Field       | Type        | Required | Notes |
-| ----------- | ----------- | -------- | ----- |
-| `boardId`   | `UUID!`     | yes      | The board the sprint belongs to |
-| `name`      | `String!`   | yes      | 1 to 100 characters, unique on the board in any case |
-| `startDate` | `DateTime!` | yes      | A day, e.g. `2026-12-07T00:00:00Z` |
-| `endDate`   | `DateTime!` | yes      | A day, not before `startDate` |
+| Field          | Type      | Required | Notes |
+| -------------- | --------- | -------- | ----- |
+| `boardId`      | `UUID!`   | yes      | The board the sprint belongs to |
+| `name`         | `String!` | yes      | 1 to 100 characters, unique on the board in any case |
+| `durationDays` | `Int!`    | yes      | How many days the sprint lasts, 1 to 30 |
 
 ## Returns
 
-The new [`Sprint`](../types.md#sprint), with `status: OPEN`.
+The new [`Sprint`](../types.md#sprint), with `status: PLANNED`.
 
 ## Example
 
@@ -45,13 +44,13 @@ mutation {
     input: {
       boardId: "01a18766-48b5-7fb8-a04c-13e1bf648def"
       name: "Sprint 3"
-      startDate: "2026-12-07T00:00:00Z"
-      endDate: "2026-12-20T00:00:00Z"
+      durationDays: 14
     }
   ) {
     id
     boardId
     name
+    durationDays
     startDate
     endDate
     status
@@ -68,9 +67,10 @@ mutation {
       "id": "01a24a10-6c2e-7d41-9b8f-3e5a7c9d1f20",
       "boardId": "01a18766-48b5-7fb8-a04c-13e1bf648def",
       "name": "Sprint 3",
-      "startDate": "2026-12-07T00:00:00Z",
-      "endDate": "2026-12-20T00:00:00Z",
-      "status": "OPEN"
+      "durationDays": 14,
+      "startDate": null,
+      "endDate": null,
+      "status": "PLANNED"
     }
   }
 }
@@ -85,11 +85,11 @@ mutation {
 | The name is empty or only spaces | `BAD_USER_INPUT` | Sprint name cannot be empty or only spaces. |
 | The name is longer than 100 characters | `BAD_USER_INPUT` | Sprint name cannot be longer than 100 characters. |
 | The board already has a sprint with that name | `BAD_USER_INPUT` | A sprint named 'Sprint 3' already exists on this board. |
-| The end day is before the start day | `BAD_USER_INPUT` | The end date cannot be before the start date. |
-| A field is missing, or a date isn't a valid date | (none) | Refused by the schema |
+| `durationDays` is under 1 or over 30 | `BAD_USER_INPUT` | A sprint must last from 1 to 30 days. |
+| A field is missing, or `durationDays` isn't a whole number | (none) | Refused by the schema |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
 ## Notes
 
 - Two requests with the same name on the same board at the same moment can't both succeed: one creates the sprint, the other gets the name error.
-- Plan the sprint with [`addTasksToSprint`](addTasksToSprint.md), and close it with [`closeSprint`](closeSprint.md).
+- Plan the sprint with [`addTasksToSprint`](addTasksToSprint.md), start it with [`startSprint`](startSprint.md), and close it with [`closeSprint`](closeSprint.md). A sprint that isn't needed any more is removed with [`deleteSprint`](deleteSprint.md).

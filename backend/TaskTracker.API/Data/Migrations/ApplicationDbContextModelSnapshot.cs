@@ -377,7 +377,10 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("EndDate")
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EndDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
@@ -388,7 +391,7 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("StartDate")
+                    b.Property<DateTime?>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -404,8 +407,18 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.HasIndex("ProjectId", "StartDate");
 
+                    b.HasIndex(new[] { "BoardId" }, "IX_sprints_BoardId_Active")
+                        .IsUnique()
+                        .HasFilter("\"StartDate\" IS NOT NULL AND \"ClosedAt\" IS NULL");
+
                     b.ToTable("sprints", null, t =>
                         {
+                            t.HasCheckConstraint("CK_sprints_Closed_OnlyAfterStart", "\"ClosedAt\" IS NULL OR \"StartDate\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_sprints_Dates_SetTogether", "(\"StartDate\" IS NULL) = (\"EndDate\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_sprints_DurationDays_Range", "\"DurationDays\" BETWEEN 1 AND 30");
+
                             t.HasCheckConstraint("CK_sprints_EndDate_NotBeforeStartDate", "\"EndDate\" >= \"StartDate\"");
 
                             t.HasCheckConstraint("CK_sprints_Name_NotEmpty", "length(trim(\"Name\")) > 0");

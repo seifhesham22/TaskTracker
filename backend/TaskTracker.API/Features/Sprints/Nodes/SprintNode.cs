@@ -12,9 +12,10 @@ namespace TaskTracker.API.Features.Sprints.Nodes
         public Guid ProjectId => sprint.ProjectId;
         public Guid BoardId => sprint.BoardId;
         public string Name => sprint.Name;
-        public DateTime StartDate => sprint.StartDate;
-        public DateTime EndDate => sprint.EndDate;
-        public SprintStatus Status => sprint.IsClosed ? SprintStatus.Closed : SprintStatus.Open;
+        public int DurationDays => sprint.DurationDays;
+        public DateTime? StartDate => sprint.StartDate;
+        public DateTime? EndDate => sprint.EndDate;
+        public SprintStatus Status => sprint.Status;
         public DateTime? ClosedAt => sprint.ClosedAt;
 
         public async Task<TaskNode[]> GetTasksAsync(TasksBySprintIdDataLoader loader, CancellationToken ct)

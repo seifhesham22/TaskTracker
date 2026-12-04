@@ -6,9 +6,6 @@ namespace TaskTracker.API.Tests.Domain;
 
 public class SprintPlanningTests
 {
-    private static readonly DateTimeOffset December7 = new(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset December20 = new(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);
-
     private readonly Project _project = new("Test project", "TES");
     private readonly Guid _boardId = Guid.NewGuid();
 
@@ -58,6 +55,7 @@ public class SprintPlanningTests
         var sprint = NewSprint();
         var task = NewTask(ColumnCategory.Done);
         closed.AddTask(task, null);
+        closed.Start(null);
         closed.Close(Guid.NewGuid(), [task]);
 
         var added = sprint.AddTask(task, closed);
@@ -124,12 +122,31 @@ public class SprintPlanningTests
     }
 
     [Fact]
+    public void Tasks_can_still_be_added_and_removed_after_the_sprint_starts()
+    {
+        var sprint = NewSprint();
+        var first = NewTask();
+        var second = NewTask();
+        sprint.AddTask(first, null);
+        sprint.Start(null);
+
+        var added = sprint.AddTask(second, null);
+        var removed = sprint.RemoveTask(first);
+
+        Assert.True(added);
+        Assert.True(removed);
+        Assert.Equal(sprint.Id, second.SprintId);
+        Assert.Null(first.SprintId);
+    }
+
+    [Fact]
     public void The_tasks_of_a_closed_sprint_cannot_change()
     {
         var sprint = NewSprint();
         var finished = NewTask(ColumnCategory.Done);
         var waiting = NewTask();
         sprint.AddTask(finished, null);
+        sprint.Start(null);
         sprint.Close(Guid.NewGuid(), [finished]);
 
         var added = Assert.Throws<DomainException>(() => sprint.AddTask(waiting, null));
@@ -141,7 +158,7 @@ public class SprintPlanningTests
         Assert.Equal(sprint.Id, finished.SprintId);
     }
 
-    private Sprint NewSprint(string name = "Sprint 1") => new(_project.Id, _boardId, name, December7, December20);
+    private Sprint NewSprint(string name = "Sprint 1") => new(_project.Id, _boardId, name, 14);
 
     private TaskItem NewTask(ColumnCategory category = ColumnCategory.Backlog) =>
         new(_project.Id, _boardId, Guid.NewGuid(), "Task", "V")

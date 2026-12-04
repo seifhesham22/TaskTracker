@@ -843,8 +843,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { addProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", email: \"a@b.c\" }) { userId } }")]
     [InlineData("mutation { removeProjectMember(input: { projectId: \"00000000-0000-0000-0000-000000000001\", userId: \"00000000-0000-0000-0000-000000000002\" }) { userId } }")]
     [InlineData("mutation { deleteSubtask(input: { taskId: \"00000000-0000-0000-0000-000000000001\" }) { deletedTaskId } }")]
-    [InlineData("mutation { createSprint(input: { boardId: \"00000000-0000-0000-0000-000000000001\", name: \"No token\", startDate: \"2026-12-07T00:00:00Z\", endDate: \"2026-12-20T00:00:00Z\" }) { id } }")]
+    [InlineData("mutation { createSprint(input: { boardId: \"00000000-0000-0000-0000-000000000001\", name: \"No token\", durationDays: 14 }) { id } }")]
+    [InlineData("mutation { startSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\" }) { id } }")]
     [InlineData("mutation { closeSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\" }) { id } }")]
+    [InlineData("mutation { deleteSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\" }) { deletedSprintId } }")]
     [InlineData("mutation { addTasksToSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\", taskIds: [\"00000000-0000-0000-0000-000000000002\"] }) { id } }")]
     [InlineData("mutation { removeTasksFromSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\", taskIds: [\"00000000-0000-0000-0000-000000000002\"] }) { id } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
@@ -1707,8 +1709,12 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("deleteSubtask", true)]
     [InlineData("createSprint", false)]
     [InlineData("createSprint", true)]
+    [InlineData("startSprint", false)]
+    [InlineData("startSprint", true)]
     [InlineData("closeSprint", false)]
     [InlineData("closeSprint", true)]
+    [InlineData("deleteSprint", false)]
+    [InlineData("deleteSprint", true)]
     [InlineData("addTasksToSprint", false)]
     [InlineData("addTasksToSprint", true)]
     [InlineData("removeTasksFromSprint", false)]
@@ -1739,6 +1745,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
         await AssertTasksUnchangedAsync(project);
         await AssertMembersBoardsAndSprintsUnchangedAsync(project);
+        Assert.NotNull(await SavedSprintStateAsync(sprintId));
     }
 
     [Theory]
@@ -1759,7 +1766,9 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("schedule")]
     [InlineData("deleteSubtask")]
     [InlineData("createSprint")]
+    [InlineData("startSprint")]
     [InlineData("closeSprint")]
+    [InlineData("deleteSprint")]
     [InlineData("addTasksToSprint")]
     [InlineData("removeTasksFromSprint")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
@@ -1781,6 +1790,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Empty(projects.GetProperty("data").GetProperty("projects").EnumerateArray());
         await AssertTasksUnchangedAsync(project);
         await AssertMembersBoardsAndSprintsUnchangedAsync(project);
+        Assert.NotNull(await SavedSprintStateAsync(sprintId));
     }
 
     [Theory]
@@ -1979,7 +1989,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
-    public async Task CreateSprint_returns_the_open_sprint_and_the_board_and_projects_list_the_sprints_in_date_order_for_every_member()
+    public async Task CreateSprint_returns_the_planned_sprint_and_the_board_and_projects_list_the_sprints_for_every_member()
     {
         TestProject project;
         Guid readerId;
@@ -1989,13 +1999,13 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
             readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
         }
         await PostGraphQLAsMemberAsync(project, $$"""
-            mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 4", startDate: "2026-12-21T00:00:00Z", endDate: "2027-01-03T00:00:00Z" }) { id } }
+            mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 3", durationDays: 7 }) { id } }
             """);
 
         var json = await PostGraphQLAsMemberAsync(project, $$"""
             mutation {
-              createSprint(input: { boardId: "{{project.BoardId}}", name: " Sprint 3 ", startDate: "2026-12-07T00:00:00+03:00", endDate: "2026-12-20T00:00:00Z" }) {
-                id projectId boardId name startDate endDate status closedAt finishedTasks { id } unfinishedTasks { id }
+              createSprint(input: { boardId: "{{project.BoardId}}", name: " Sprint 4 ", durationDays: 14 }) {
+                id projectId boardId name durationDays startDate endDate status closedAt finishedTasks { id } unfinishedTasks { id }
               }
             }
             """);
@@ -2005,20 +2015,21 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.True(Guid.TryParse(sprint.GetProperty("id").GetString(), out _));
         Assert.Equal(project.ProjectId.ToString(), sprint.GetProperty("projectId").GetString());
         Assert.Equal(project.BoardId.ToString(), sprint.GetProperty("boardId").GetString());
-        Assert.Equal("Sprint 3", sprint.GetProperty("name").GetString());
-        Assert.Equal("2026-12-07T00:00:00Z", sprint.GetProperty("startDate").GetString());
-        Assert.Equal("2026-12-20T00:00:00Z", sprint.GetProperty("endDate").GetString());
-        Assert.Equal("OPEN", sprint.GetProperty("status").GetString());
+        Assert.Equal("Sprint 4", sprint.GetProperty("name").GetString());
+        Assert.Equal(14, sprint.GetProperty("durationDays").GetInt32());
+        Assert.Equal(JsonValueKind.Null, sprint.GetProperty("startDate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, sprint.GetProperty("endDate").ValueKind);
+        Assert.Equal("PLANNED", sprint.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, sprint.GetProperty("closedAt").ValueKind);
         Assert.Empty(sprint.GetProperty("finishedTasks").EnumerateArray());
         Assert.Empty(sprint.GetProperty("unfinishedTasks").EnumerateArray());
-        var projects = await SendGraphQLAsync("query { projects { id sprints { name startDate status } } }", TokenFor(readerId));
+        var projects = await SendGraphQLAsync("query { projects { id sprints { name durationDays status } } }", TokenFor(readerId));
         var sprints = projects.GetProperty("data").GetProperty("projects").EnumerateArray()
             .Single(p => p.GetProperty("id").GetString() == project.ProjectId.ToString())
             .GetProperty("sprints").EnumerateArray().ToList();
         Assert.Equal(new[] { "Sprint 3", "Sprint 4" }, sprints.Select(s => s.GetProperty("name").GetString()));
-        Assert.Equal(new[] { "2026-12-07T00:00:00Z", "2026-12-21T00:00:00Z" }, sprints.Select(s => s.GetProperty("startDate").GetString()));
-        Assert.All(sprints, s => Assert.Equal("OPEN", s.GetProperty("status").GetString()));
+        Assert.Equal(new[] { 7, 14 }, sprints.Select(s => s.GetProperty("durationDays").GetInt32()));
+        Assert.All(sprints, s => Assert.Equal("PLANNED", s.GetProperty("status").GetString()));
         var board = await SendGraphQLAsync(
             $$"""query { board(id: "{{project.BoardId}}") { sprints { name boardId } } }""", TokenFor(readerId));
         var onBoard = board.GetProperty("data").GetProperty("board").GetProperty("sprints").EnumerateArray().ToList();
@@ -2027,11 +2038,12 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Theory]
-    [InlineData("Sprint 3", "2026-12-20T00:00:00Z", "2026-12-07T00:00:00Z", "The end date cannot be before the start date.")]
-    [InlineData("sprint 1", "2026-12-07T00:00:00Z", "2026-12-20T00:00:00Z", "A sprint named 'sprint 1' already exists on this board.")]
-    [InlineData("   ", "2026-12-07T00:00:00Z", "2026-12-20T00:00:00Z", "Sprint name cannot be empty or only spaces.")]
+    [InlineData("Sprint 3", 0, "A sprint must last from 1 to 30 days.")]
+    [InlineData("Sprint 3", 31, "A sprint must last from 1 to 30 days.")]
+    [InlineData("sprint 1", 14, "A sprint named 'sprint 1' already exists on this board.")]
+    [InlineData("   ", 14, "Sprint name cannot be empty or only spaces.")]
     public async Task CreateSprint_that_breaks_a_rule_comes_back_with_BAD_USER_INPUT_and_saves_nothing(
-        string name, string startDate, string endDate, string message)
+        string name, int durationDays, string message)
     {
         TestProject project;
         await using (var db = database.CreateDbContext())
@@ -2041,7 +2053,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         }
 
         var json = await PostGraphQLAsMemberAsync(project, $$"""
-            mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "{{name}}", startDate: "{{startDate}}", endDate: "{{endDate}}" }) { id } }
+            mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "{{name}}", durationDays: {{durationDays}} }) { id } }
             """);
 
         var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
@@ -2058,7 +2070,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         await using (var db = database.CreateDbContext())
         {
             project = await TestData.CreateProjectAsync(db);
-            sprintId = await TestData.CreateSprintAsync(db, project.ProjectId);
+            sprintId = await TestData.CreateSprintAsync(db, project.ProjectId, started: true);
         }
         var (doneId, doneReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login API");
         var (openId, openReadableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
@@ -2120,9 +2132,13 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [Theory]
     [InlineData("createSprint", ProjectRole.Writer, "Only the owner of the project can create sprints.")]
     [InlineData("createSprint", ProjectRole.Reader, "Only the owner of the project can create sprints.")]
+    [InlineData("startSprint", ProjectRole.Writer, "Only the owner of the project can start sprints.")]
+    [InlineData("startSprint", ProjectRole.Reader, "Only the owner of the project can start sprints.")]
     [InlineData("closeSprint", ProjectRole.Writer, "Only the owner of the project can close sprints.")]
     [InlineData("closeSprint", ProjectRole.Reader, "Only the owner of the project can close sprints.")]
-    public async Task Creating_or_closing_a_sprint_by_a_writer_or_reader_comes_back_with_AUTH_NOT_AUTHORIZED(
+    [InlineData("deleteSprint", ProjectRole.Writer, "Only the owner of the project can delete sprints.")]
+    [InlineData("deleteSprint", ProjectRole.Reader, "Only the owner of the project can delete sprints.")]
+    public async Task Managing_sprints_as_a_writer_or_reader_comes_back_with_AUTH_NOT_AUTHORIZED(
         string operation, ProjectRole role, string message)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -2136,6 +2152,172 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal("AUTH_NOT_AUTHORIZED", error.GetProperty("extensions").GetProperty("code").GetString());
         Assert.Equal(message, error.GetProperty("message").GetString());
         await AssertSprintsUnchangedAsync(project);
+        Assert.NotNull(await SavedSprintStateAsync(sprintId));
+    }
+
+    [Fact]
+    public async Task StartSprint_makes_a_planned_sprint_active_for_its_days_and_the_board_screen_can_load_its_tasks()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var created = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation {
+              later: createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 2", durationDays: 14 }) { id }
+              now: createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 1", durationDays: 7 }) { id }
+            }
+            """);
+        Assert.False(created.TryGetProperty("errors", out var createErrors), createErrors.ToString());
+        var sprintId = created.GetProperty("data").GetProperty("now").GetProperty("id").GetString();
+        var (loginId, login) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        await CreateTaskThroughTheApiAsync(project.BoardId, "Not planned");
+        await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addTasksToSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{loginId}}"] }) { id } }
+            """);
+        var dayBefore = DateTime.UtcNow.Date;
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { startSprint(input: { sprintId: "{{sprintId}}" }) { id status durationDays startDate endDate closedAt tasks { readableId } } }
+            """);
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var sprint = json.GetProperty("data").GetProperty("startSprint");
+        Assert.Equal(sprintId, sprint.GetProperty("id").GetString());
+        Assert.Equal("ACTIVE", sprint.GetProperty("status").GetString());
+        Assert.Equal(7, sprint.GetProperty("durationDays").GetInt32());
+        var startDate = DateTimeOffset.Parse(sprint.GetProperty("startDate").GetString()!).UtcDateTime;
+        var endDate = DateTimeOffset.Parse(sprint.GetProperty("endDate").GetString()!).UtcDateTime;
+        Assert.InRange(startDate, dayBefore, DateTime.UtcNow.Date);
+        Assert.Equal(startDate.AddDays(6), endDate);
+        Assert.Equal(JsonValueKind.Null, sprint.GetProperty("closedAt").ValueKind);
+        Assert.Equal(new[] { login }, ReadableIds(sprint.GetProperty("tasks")));
+        var board = await PostGraphQLAsMemberAsync(project, $$"""
+            query { board(id: "{{project.BoardId}}") { sprints { name status } } }
+            """);
+        var sprints = board.GetProperty("data").GetProperty("board").GetProperty("sprints").EnumerateArray().ToList();
+        Assert.Equal(new[] { "Sprint 1", "Sprint 2" }, sprints.Select(s => s.GetProperty("name").GetString()));
+        Assert.Equal(new[] { "ACTIVE", "PLANNED" }, sprints.Select(s => s.GetProperty("status").GetString()));
+        var onBoard = await PostGraphQLAsMemberAsync(project, $$"""
+            query { tasks(boardId: "{{project.BoardId}}", where: { sprintId: { eq: "{{sprintId}}" } }) { readableId } }
+            """);
+        Assert.Equal(new[] { login }, ReadableIds(onBoard.GetProperty("data").GetProperty("tasks")));
+    }
+
+    [Theory]
+    [InlineData("already started", "Sprint 'Sprint 1' has already started.")]
+    [InlineData("closed", "Sprint 'Sprint 1' is closed, so it can't start again.")]
+    [InlineData("another active sprint", "Sprint 'Sprint 2' is already active on this board. Close it before you start another one.")]
+    public async Task StartSprint_that_breaks_a_rule_comes_back_with_BAD_USER_INPUT_and_changes_nothing(string rule, string message)
+    {
+        TestProject project;
+        Guid sprintId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            sprintId = await TestData.CreateSprintAsync(db, project.ProjectId, started: rule != "another active sprint");
+            if (rule == "another active sprint")
+                await TestData.CreateSprintAsync(db, project.ProjectId, "Sprint 2", started: true);
+        }
+        if (rule == "closed")
+            await PostGraphQLAsMemberAsync(project, $$"""mutation { closeSprint(input: { sprintId: "{{sprintId}}" }) { id } }""");
+        var before = await SavedSprintStateAsync(sprintId);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { startSprint(input: { sprintId: "{{sprintId}}" }) { id } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal(message, error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        Assert.Equal(before, await SavedSprintStateAsync(sprintId));
+    }
+
+    [Fact]
+    public async Task CloseSprint_on_a_planned_sprint_comes_back_with_BAD_USER_INPUT_and_changes_nothing()
+    {
+        var (project, taskId, _, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addTasksToSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id } }
+            """);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { closeSprint(input: { sprintId: "{{sprintId}}" }) { id } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Sprint 'Sprint 1' hasn't started yet, so it can't be closed. Start it or delete it.", error.GetProperty("message").GetString());
+        await AssertSprintsUnchangedAsync(project);
+        await using var db = database.CreateDbContext();
+        Assert.Equal(sprintId, await db.Set<TaskItem>().Where(t => t.Id == Guid.Parse(taskId)).Select(t => t.SprintId).SingleAsync());
+    }
+
+    [Fact]
+    public async Task DeleteSprint_sends_its_tasks_back_to_the_backlog_and_the_sprint_is_gone()
+    {
+        TestProject project;
+        Guid sprintId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            sprintId = await TestData.CreateSprintAsync(db, project.ProjectId, started: true);
+        }
+        var (loginId, login) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        var (signupId, signup) = await CreateTaskThroughTheApiAsync(project.BoardId, "Signup page");
+        var (_, later) = await CreateTaskThroughTheApiAsync(project.BoardId, "Later");
+        await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { addTasksToSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{signupId}}", "{{loginId}}"] }) { id } }
+            """);
+        var deleteSprint = $$"""
+            mutation { deleteSprint(input: { sprintId: "{{sprintId}}" }) { deletedSprintId tasksMovedToBacklog { readableId sprintId } } }
+            """;
+
+        var json = await PostGraphQLAsMemberAsync(project, deleteSprint);
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var deleted = json.GetProperty("data").GetProperty("deleteSprint");
+        Assert.Equal(sprintId.ToString(), deleted.GetProperty("deletedSprintId").GetString());
+        Assert.Equal(new[] { login, signup }, ReadableIds(deleted.GetProperty("tasksMovedToBacklog")));
+        Assert.All(deleted.GetProperty("tasksMovedToBacklog").EnumerateArray(),
+            t => Assert.Equal(JsonValueKind.Null, t.GetProperty("sprintId").ValueKind));
+        var backlog = await PostGraphQLAsMemberAsync(project, $$"""
+            query { backlog(projectId: "{{project.ProjectId}}", where: { boardId: { eq: "{{project.BoardId}}" }, sprintId: { eq: null } }) { items { readableId } } }
+            """);
+        Assert.Equal(new[] { login, signup, later }, ReadableIds(backlog.GetProperty("data").GetProperty("backlog").GetProperty("items")));
+        var board = await PostGraphQLAsMemberAsync(project, $$"""
+            query { board(id: "{{project.BoardId}}") { sprints { id } } }
+            """);
+        Assert.Empty(board.GetProperty("data").GetProperty("board").GetProperty("sprints").EnumerateArray());
+
+        var again = await PostGraphQLAsMemberAsync(project, deleteSprint);
+
+        var error = Assert.Single(again.GetProperty("errors").EnumerateArray());
+        Assert.Equal("NOT_FOUND", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal($"Sprint '{sprintId}' was not found.", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task DeleteSprint_on_a_closed_sprint_comes_back_with_BAD_USER_INPUT_and_keeps_it()
+    {
+        TestProject project;
+        Guid sprintId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            sprintId = await TestData.CreateSprintAsync(db, project.ProjectId, started: true);
+        }
+        await PostGraphQLAsMemberAsync(project, $$"""mutation { closeSprint(input: { sprintId: "{{sprintId}}" }) { id } }""");
+        var before = await SavedSprintStateAsync(sprintId);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { deleteSprint(input: { sprintId: "{{sprintId}}" }) { deletedSprintId } }
+            """);
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Sprint 'Sprint 1' is closed, so it can't be deleted. A closed sprint keeps its results.", error.GetProperty("message").GetString());
+        Assert.Equal(before, await SavedSprintStateAsync(sprintId));
     }
 
     [Fact]
@@ -2172,7 +2354,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
         var sprint = json.GetProperty("data").GetProperty("addTasksToSprint");
         Assert.Equal(sprintId.ToString(), sprint.GetProperty("id").GetString());
-        Assert.Equal("OPEN", sprint.GetProperty("status").GetString());
+        Assert.Equal("PLANNED", sprint.GetProperty("status").GetString());
         Assert.Equal(8, sprint.GetProperty("totalStoryPoints").GetInt32());
         Assert.Equal(new[] { login, signup }, ReadableIds(sprint.GetProperty("tasks")));
         Assert.All(sprint.GetProperty("tasks").EnumerateArray(),
@@ -2229,7 +2411,15 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
             """);
         Assert.False(setup.TryGetProperty("errors", out var setupErrors), setupErrors.ToString());
         if (rule == "closed sprint")
-            await PostGraphQLAsMemberAsync(project, $$"""mutation { closeSprint(input: { sprintId: "{{sprintId}}" }) { id } }""");
+        {
+            var closed = await PostGraphQLAsMemberAsync(project, $$"""
+                mutation {
+                  started: startSprint(input: { sprintId: "{{sprintId}}" }) { id }
+                  closed: closeSprint(input: { sprintId: "{{sprintId}}" }) { id }
+                }
+                """);
+            Assert.False(closed.TryGetProperty("errors", out var closeErrors), closeErrors.ToString());
+        }
         var (taskIds, message) = rule switch
         {
             "task on another board" => ($"\"{storyId}\", \"{elsewhereId}\"",
@@ -2743,8 +2933,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "removeProjectMember" => $$"""mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{project.MemberId}}" }) { userId } }""",
         "schedule" => $$"""query { schedule(projectId: "{{project.ProjectId}}") { tasks { id title startDate dueDate } dependencies { blockingTaskId blockedTaskId } } }""",
         "deleteSubtask" => $$"""mutation { deleteSubtask(input: { taskId: "{{otherTaskId}}" }) { deletedTaskId parentTask { id } } }""",
-        "createSprint" => $$"""mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 3", startDate: "2026-12-07T00:00:00Z", endDate: "2026-12-20T00:00:00Z" }) { id } }""",
+        "createSprint" => $$"""mutation { createSprint(input: { boardId: "{{project.BoardId}}", name: "Sprint 3", durationDays: 14 }) { id } }""",
+        "startSprint" => $$"""mutation { startSprint(input: { sprintId: "{{sprintId}}" }) { id status } }""",
         "closeSprint" => $$"""mutation { closeSprint(input: { sprintId: "{{sprintId}}" }) { id status } }""",
+        "deleteSprint" => $$"""mutation { deleteSprint(input: { sprintId: "{{sprintId}}" }) { deletedSprintId tasksMovedToBacklog { id } } }""",
         "addTasksToSprint" => $$"""mutation { addTasksToSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
         "removeTasksFromSprint" => $$"""mutation { removeTasksFromSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
@@ -2755,7 +2947,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "tasks" or "board" or "createTask" or "createSprint" => $"Board '{project.BoardId}' was not found.",
         "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" => $"Project '{project.ProjectId}' was not found.",
         "deleteSubtask" => $"Task '{otherTaskId}' was not found.",
-        "closeSprint" or "addTasksToSprint" or "removeTasksFromSprint" => $"Sprint '{sprintId}' was not found.",
+        "startSprint" or "closeSprint" or "deleteSprint" or "addTasksToSprint" or "removeTasksFromSprint" => $"Sprint '{sprintId}' was not found.",
         _ => $"Task '{taskId}' was not found."
     };
 
@@ -2775,17 +2967,25 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         await AssertSprintsUnchangedAsync(project);
     }
 
+    private async Task<(DateTime? StartDate, DateTime? EndDate, DateTime? ClosedAt)?> SavedSprintStateAsync(Guid sprintId)
+    {
+        await using var db = database.CreateDbContext();
+        var sprint = await db.sprints.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(s => s.Id == sprintId);
+        return sprint is null ? null : (sprint.StartDate, sprint.EndDate, sprint.ClosedAt);
+    }
+
     private async Task AssertSprintsUnchangedAsync(TestProject project)
     {
         await using var db = database.CreateDbContext();
         var sprints = await db.sprints
             .IgnoreQueryFilters()
             .Where(s => s.ProjectId == project.ProjectId)
-            .Select(s => new { s.Name, s.ClosedAt })
+            .Select(s => new { s.Name, s.StartDate, s.ClosedAt })
             .ToListAsync();
         Assert.All(sprints, s =>
         {
             Assert.Equal("Sprint 1", s.Name);
+            Assert.Null(s.StartDate);
             Assert.Null(s.ClosedAt);
         });
     }
