@@ -15,20 +15,22 @@ namespace TaskTracker.API.Features.Sprints.CreateSprint
 
         private async Task<SprintNode> CreateAsync(CreateSprintInput input, Guid userId, CancellationToken ct)
         {
-            var project = await db.projects.FirstOrDefaultAsync(p => p.Id == input.ProjectId, ct);
-            var role = project is null ? null : await membership.GetRoleAsync(input.ProjectId, userId, ct);
+            var board = await db.boards
+                .Include(b => b.Project)
+                .FirstOrDefaultAsync(b => b.Id == input.BoardId && !b.IsDeleted, ct);
+            var role = board is null ? null : await membership.GetRoleAsync(board.ProjectId, userId, ct);
 
-            role.EnsureCanRead($"Project '{input.ProjectId}' was not found.")
+            role.EnsureCanRead($"Board '{input.BoardId}' was not found.")
                 .EnsureIsOwner("Only the owner of the project can create sprints.");
 
-            var sprint = new Sprint(input.ProjectId, input.Name, input.StartDate, input.EndDate);
+            var sprint = new Sprint(board!.ProjectId, board.Id, input.Name, input.StartDate, input.EndDate);
             var lowerName = sprint.Name.ToLower();
 
-            if (await db.sprints.AnyAsync(s => s.ProjectId == input.ProjectId && s.Name.ToLower() == lowerName, ct))
-                throw new BadUserInputException($"A sprint named '{sprint.Name}' already exists in this project.");
+            if (await db.sprints.AnyAsync(s => s.BoardId == board.Id && s.Name.ToLower() == lowerName, ct))
+                throw new BadUserInputException($"A sprint named '{sprint.Name}' already exists on this board.");
 
             db.sprints.Add(sprint);
-            project!.Touch();
+            board.Project.Touch();
             await db.SaveChangesAsync(ct);
 
             return new SprintNode(sprint);

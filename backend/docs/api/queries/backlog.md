@@ -40,6 +40,7 @@ Tasks on deleted boards are not listed. Tasks of other projects never are.
 | `priority`     | `eq`, `neq`, `in`, `nin` with [`TaskPriority`](../types.md#taskpriority) values, or `null` | `{ priority: { in: [HIGH, CRITICAL] } }` |
 | `boardId`      | `eq`, `neq`, `in`, `nin` | `{ boardId: { eq: "01a1…" } }` |
 | `parentTaskId` | `eq`, `neq`, `in`, `nin` | `{ parentTaskId: { eq: null } }` for tasks that aren't subtasks |
+| `sprintId`     | `eq`, `neq`, `in`, `nin` | `{ sprintId: { eq: null } }` for tasks in no sprint; `{ sprintId: { eq: "01a2…" } }` for the tasks of one sprint |
 | `assignees`    | `some`, `none`, `all` with `{ userId: { eq / neq / in / nin } }`, or `any: true / false` | `{ assignees: { some: { userId: { eq: "01a1…" } } } }` for the tasks of one member; `{ assignees: { any: false } }` for unassigned tasks |
 | `and`, `or`    | a list of filters      | `{ or: [{ status: { eq: BACKLOG } }, { priority: { eq: CRITICAL } }] }` |
 
@@ -161,3 +162,4 @@ query {
 - Get a project id from the [`projects`](projects.md) query, or `SELECT "Id", "Key" FROM projects;`. To try it in Nitro, [`login`](../mutations/login.md) as a member of that project and use that token. The seeded users are members of the seeded `TES` project (see [Seed data](../../../README.md#seed-data)).
 - Page, page size and search are checked before membership, so a wrong value comes back as `BAD_USER_INPUT` for anyone. That tells nothing about the project.
 - The [`tasks`](tasks.md) query stays as it is for the board screen: a board needs all of its tasks at once, not pages.
+- For sprint planning, `where: { boardId: { eq: "<board id>" }, sprintId: { eq: null } }` lists the board's tasks that can go into its sprint. See [Planning a sprint](../mutations/addTasksToSprint.md#planning-a-sprint).

@@ -28,6 +28,9 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
             else if (input.DueDate.HasValue)
                 task.SetDueDate(input.DueDate.Value);
 
+            if (input.StoryPoints.HasValue)
+                task.SetStoryPoints(input.StoryPoints.Value);
+
             await db.SaveChangesAsync(ct);
 
             return new TaskNode(task, task.Project.Key);

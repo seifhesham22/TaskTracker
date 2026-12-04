@@ -13,10 +13,12 @@ public class SprintTests
     public void A_new_sprint_is_open_with_a_trimmed_name_and_its_days()
     {
         var projectId = Guid.NewGuid();
+        var boardId = Guid.NewGuid();
 
-        var sprint = new Sprint(projectId, "  Sprint 3  ", December7, December20);
+        var sprint = new Sprint(projectId, boardId, "  Sprint 3  ", December7, December20);
 
         Assert.Equal(projectId, sprint.ProjectId);
+        Assert.Equal(boardId, sprint.BoardId);
         Assert.Equal("Sprint 3", sprint.Name);
         Assert.Equal(December7.UtcDateTime, sprint.StartDate);
         Assert.Equal(December20.UtcDateTime, sprint.EndDate);
@@ -30,6 +32,7 @@ public class SprintTests
     {
         var sprint = new Sprint(
             Guid.NewGuid(),
+            Guid.NewGuid(),
             "Sprint 3",
             new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.FromHours(7)),
             new DateTimeOffset(2026, 12, 20, 21, 30, 0, TimeSpan.FromHours(-8)));
@@ -42,7 +45,7 @@ public class SprintTests
     [Fact]
     public void A_sprint_can_start_and_end_on_the_same_day()
     {
-        var sprint = new Sprint(Guid.NewGuid(), "One day", December7, December7.AddHours(23));
+        var sprint = new Sprint(Guid.NewGuid(), Guid.NewGuid(), "One day", December7, December7.AddHours(23));
 
         Assert.Equal(sprint.StartDate, sprint.EndDate);
     }
@@ -50,7 +53,7 @@ public class SprintTests
     [Fact]
     public void Refuses_an_end_date_before_the_start_date()
     {
-        var error = Assert.Throws<DomainException>(() => new Sprint(Guid.NewGuid(), "Sprint 3", December20, December7));
+        var error = Assert.Throws<DomainException>(() => new Sprint(Guid.NewGuid(), Guid.NewGuid(), "Sprint 3", December20, December7));
 
         Assert.Equal("The end date cannot be before the start date.", error.Message);
     }
@@ -60,7 +63,7 @@ public class SprintTests
     [InlineData("   ")]
     public void Refuses_an_empty_name(string name)
     {
-        var error = Assert.Throws<DomainException>(() => new Sprint(Guid.NewGuid(), name, December7, December20));
+        var error = Assert.Throws<DomainException>(() => new Sprint(Guid.NewGuid(), Guid.NewGuid(), name, December7, December20));
 
         Assert.Equal("Sprint name cannot be empty or only spaces.", error.Message);
     }
@@ -69,7 +72,7 @@ public class SprintTests
     public void Refuses_a_name_longer_than_100_characters()
     {
         var error = Assert.Throws<DomainException>(() =>
-            new Sprint(Guid.NewGuid(), new string('x', Sprint.NameMaxLength + 1), December7, December20));
+            new Sprint(Guid.NewGuid(), Guid.NewGuid(), new string('x', Sprint.NameMaxLength + 1), December7, December20));
 
         Assert.Equal("Sprint name cannot be longer than 100 characters.", error.Message);
     }
@@ -77,7 +80,7 @@ public class SprintTests
     [Fact]
     public void Closing_keeps_finished_tasks_in_the_sprint_and_takes_the_others_out()
     {
-        var sprint = new Sprint(Guid.NewGuid(), "Sprint 3", December7, December20);
+        var sprint = new Sprint(Guid.NewGuid(), Guid.NewGuid(), "Sprint 3", December7, December20);
         var done = TaskIn(ColumnCategory.Done);
         var inProgress = TaskIn(ColumnCategory.InProgress);
         var cancelled = TaskIn(ColumnCategory.Cancelled);
@@ -99,7 +102,7 @@ public class SprintTests
     [Fact]
     public void An_empty_sprint_can_be_closed()
     {
-        var sprint = new Sprint(Guid.NewGuid(), "Sprint 3", December7, December20);
+        var sprint = new Sprint(Guid.NewGuid(), Guid.NewGuid(), "Sprint 3", December7, December20);
 
         sprint.Close(Guid.NewGuid(), []);
 
@@ -110,7 +113,7 @@ public class SprintTests
     [Fact]
     public void A_closed_sprint_cannot_be_closed_again()
     {
-        var sprint = new Sprint(Guid.NewGuid(), "Sprint 3", December7, December20);
+        var sprint = new Sprint(Guid.NewGuid(), Guid.NewGuid(), "Sprint 3", December7, December20);
         var firstUser = Guid.NewGuid();
         sprint.Close(firstUser, []);
         var closedAt = sprint.ClosedAt;

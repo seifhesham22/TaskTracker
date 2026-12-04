@@ -17,15 +17,17 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members |
 | [`createProject`](mutations/createProject.md) | mutation | yes | Creates a project with a default board; the logged-in user becomes its owner |
 | [`createBoard`](mutations/createBoard.md) | mutation | yes | Adds a board with the default columns to a project; owner only |
-| [`createSprint`](mutations/createSprint.md) | mutation | yes | Adds a sprint with a name and a start and end day to a project; owner only |
+| [`createSprint`](mutations/createSprint.md) | mutation | yes | Adds a sprint with a name and a start and end day to a board; owner only |
 | [`closeSprint`](mutations/closeSprint.md) | mutation | yes | Closes a sprint and saves its finished and unfinished tasks; unfinished ones go back to the backlog; owner only |
+| [`addTasksToSprint`](mutations/addTasksToSprint.md) | mutation | yes | Puts backlog tasks into an open sprint (sprint planning); returns the sprint's tasks and story points total |
+| [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md) | mutation | yes | Takes tasks out of an open sprint, back to the backlog |
 | [`addProjectMember`](mutations/addProjectMember.md) | mutation | yes | Adds an existing account to a project by email, as a reader or writer |
 | [`removeProjectMember`](mutations/removeProjectMember.md) | mutation | yes | Removes a reader or writer from a project; the owner can't be removed |
 | [`board`](queries/board.md) | query | yes | One board with its columns |
 | [`createTask`](mutations/createTask.md) | mutation | yes | Creates a task, or a subtask, in a column of a board |
 | [`moveTask`](mutations/moveTask.md) | mutation | yes | Moves a task to another column, which changes its status |
 | [`rankTask`](mutations/rankTask.md) | mutation | yes | Changes the place of a task in the project's backlog order |
-| [`updateTask`](mutations/updateTask.md) | mutation | yes | Changes a task's title, description, priority and dates |
+| [`updateTask`](mutations/updateTask.md) | mutation | yes | Changes a task's title, description, priority, dates and story points |
 | [`addTaskDependency`](mutations/addTaskDependency.md) | mutation | yes | Says that one task blocks another in the same project, refusing cycles |
 | [`assignTask`](mutations/assignTask.md) | mutation | yes | Adds a project member to a task's assignees; a task can have several |
 | [`unassignTask`](mutations/unassignTask.md) | mutation | yes | Removes one assignee from a task; the others stay |
@@ -57,7 +59,7 @@ Everything about a project, its boards and its tasks is for the project's member
 | Kind | Operations | Who can | Everyone else |
 | --- | --- | --- | --- |
 | Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
-| Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
+| Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addTasksToSprint`](mutations/addTasksToSprint.md), [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 | Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`closeSprint`](mutations/closeSprint.md), [`workload`](queries/workload.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
 - A non-member gets exactly the same `NOT_FOUND` as for an id that doesn't exist, so nobody can find out which projects, boards or tasks exist by trying ids.
@@ -74,8 +76,10 @@ Queries are the entry points. From what they return, a request follows fields to
 ```
 me ──► User
 projects ─────────► Project ──► boards ──► Board ──► columns ──► Column
-                              └──► sprints ──► Sprint ──► finishedTasks, unfinishedTasks ──► Task
+                              │                  └──► sprints ──► Sprint ──► tasks, finishedTasks, unfinishedTasks ──► Task
+                              └──► sprints ──► Sprint
 board(id) ────────────────────────────────► Board ──► columns ──► Column
+                                                 └──► sprints ──► Sprint
 tasks(boardId, search, where) ──► Task ──► column, status, assignees, blocks, blockedBy
 backlog(projectId, search, where, page, pageSize) ──► BacklogPage ──► items ──► Task
 workload(projectId) ──► ProjectWorkload ──► members ──► MemberWorkload ──► openTasks ──► Task
@@ -85,7 +89,7 @@ schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
 
 The `Board` reached through `projects { boards }` and the one from `board(id)` is the same type, so its fields work the same either way.
 
-Related fields (`Task.column`, `Task.assignees`, `Task.blocks`, `Task.blockedBy`, `Project.boards`, `Project.sprints`, `Board.columns`, …) are loaded with DataLoaders: one SQL query for all the items in the response, and only when the request asks for that field.
+Related fields (`Task.column`, `Task.assignees`, `Task.blocks`, `Task.blockedBy`, `Project.boards`, `Project.sprints`, `Board.columns`, `Board.sprints`, …) are loaded with DataLoaders: one SQL query for all the items in the response, and only when the request asks for that field.
 
 ## Errors
 

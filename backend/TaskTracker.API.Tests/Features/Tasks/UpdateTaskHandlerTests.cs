@@ -195,6 +195,58 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Saves_the_story_points_and_returns_them()
+    {
+        var task = await GivenTaskAsync();
+
+        var updated = await UpdateAsync(new UpdateTaskInput(task.Id, StoryPoints: 8));
+
+        Assert.Equal(8, updated.StoryPoints);
+        Assert.Equal(8, (await SavedAsync(task.Id)).StoryPoints);
+    }
+
+    [Fact]
+    public async Task Keeps_the_story_points_when_they_are_not_sent_and_clears_them_with_null()
+    {
+        var task = await GivenTaskAsync();
+        await UpdateAsync(new UpdateTaskInput(task.Id, StoryPoints: 5));
+
+        await UpdateAsync(new UpdateTaskInput(task.Id, Title: "Renamed"));
+        var kept = (await SavedAsync(task.Id)).StoryPoints;
+        await UpdateAsync(new UpdateTaskInput(task.Id, StoryPoints: new Optional<int?>(null)));
+
+        Assert.Equal(5, kept);
+        Assert.Null((await SavedAsync(task.Id)).StoryPoints);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public async Task Refuses_story_points_outside_0_to_100_and_changes_nothing(int storyPoints)
+    {
+        var task = await GivenTaskAsync();
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            UpdateAsync(new UpdateTaskInput(task.Id, Title: "Should not be saved", StoryPoints: storyPoints)));
+
+        Assert.Equal("Story points must be between 0 and 100.", error.Message);
+        await AssertUnchangedAsync(task.Id);
+        Assert.Null((await SavedAsync(task.Id)).StoryPoints);
+    }
+
+    [Fact]
+    public async Task Saves_story_points_on_a_subtask_like_on_any_task()
+    {
+        var parent = await GivenTaskAsync();
+        var subtask = await GivenSubtaskOfAsync(parent);
+
+        await UpdateAsync(new UpdateTaskInput(subtask.Id, StoryPoints: 3));
+
+        Assert.Equal(3, (await SavedAsync(subtask.Id)).StoryPoints);
+        Assert.Null((await SavedAsync(parent.Id)).StoryPoints);
+    }
+
+    [Fact]
     public async Task Returns_not_found_for_a_task_that_does_not_exist()
     {
         var taskId = Guid.NewGuid();

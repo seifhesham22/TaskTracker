@@ -9,6 +9,8 @@ namespace TaskTracker.API.Domain.Entities
 
         public Guid ProjectId { get; private set; }
         public Project Project { get; private set; } = null!;
+        public Guid BoardId { get; private set; }
+        public Board Board { get; private set; } = null!;
         public string Name { get; private set; } = string.Empty;
         public DateTime StartDate { get; private set; }
         public DateTime EndDate { get; private set; }
@@ -23,7 +25,7 @@ namespace TaskTracker.API.Domain.Entities
         {
         }
 
-        public Sprint(Guid projectId, string name, DateTimeOffset startDate, DateTimeOffset endDate)
+        public Sprint(Guid projectId, Guid boardId, string name, DateTimeOffset startDate, DateTimeOffset endDate)
         {
             var trimmed = name.Trim();
 
@@ -39,9 +41,44 @@ namespace TaskTracker.API.Domain.Entities
                 throw new DomainException("The end date cannot be before the start date.");
 
             ProjectId = projectId;
+            BoardId = boardId;
             Name = trimmed;
             StartDate = start;
             EndDate = end;
+        }
+
+        public void EnsureOpen()
+        {
+            if (IsClosed)
+                throw new DomainException($"Sprint '{Name}' is closed, so its tasks can't change.");
+        }
+
+        public bool AddTask(TaskItem task, Sprint? currentSprint)
+        {
+            EnsureOpen();
+            EnsureSameBoard(task);
+
+            if (task.SprintId == Id)
+                return false;
+
+            if (currentSprint is { IsClosed: false })
+                throw new DomainException(
+                    $"{ReadableId(task)} is already in sprint '{currentSprint.Name}'. Remove it from that sprint first.");
+
+            task.JoinSprint(Id);
+            return true;
+        }
+
+        public bool RemoveTask(TaskItem task)
+        {
+            EnsureOpen();
+            EnsureSameBoard(task);
+
+            if (task.SprintId != Id)
+                return false;
+
+            task.LeaveSprint();
+            return true;
         }
 
         public void Close(Guid closedById, IEnumerable<TaskItem> tasks)
@@ -61,5 +98,14 @@ namespace TaskTracker.API.Domain.Entities
             ClosedAt = DateTime.UtcNow;
             ClosedById = closedById;
         }
+
+        private void EnsureSameBoard(TaskItem task)
+        {
+            if (task.BoardId != BoardId)
+                throw new DomainException(
+                    $"{ReadableId(task)} is on another board. A sprint can only have tasks of its own board.");
+        }
+
+        private static string ReadableId(TaskItem task) => TaskItem.ReadableId(task.Project.Key, task.Number);
     }
 }

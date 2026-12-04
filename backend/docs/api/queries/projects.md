@@ -37,6 +37,7 @@ query {
       startDate
       endDate
       status
+      totalStoryPoints
     }
     projectMembers {
       userName
@@ -64,7 +65,8 @@ query {
             "name": "Sprint 3",
             "startDate": "2026-12-07T00:00:00Z",
             "endDate": "2026-12-20T00:00:00Z",
-            "status": "OPEN"
+            "status": "OPEN",
+            "totalStoryPoints": 8
           }
         ],
         "projectMembers": [
@@ -96,10 +98,11 @@ The project's `id` and the `id`s of its `boards` are what the project's pages se
 | Backlog | [`backlog(projectId)`](backlog.md) | Any member |
 | A board | [`board(id)`](board.md) and [`tasks(boardId)`](tasks.md), with a board `id` from `boards` | Any member |
 | Members | `projectMembers` from this query | Any member |
-| Sprints | `sprints` from this query, with `finishedTasks` and `unfinishedTasks` for a closed sprint | Any member |
+| Sprints | `sprints` of each board in `boards` (or all the project's sprints in `sprints`, each with its `boardId`): `tasks` and `totalStoryPoints` for the plan, `finishedTasks` and `unfinishedTasks` for a closed sprint | Any member |
 | Workload | [`workload(projectId)`](workload.md) | The `OWNER` |
 | New board | [`createBoard`](../mutations/createBoard.md) | The `OWNER` |
 | New sprint, close a sprint | [`createSprint`](../mutations/createSprint.md), [`closeSprint`](../mutations/closeSprint.md) | The `OWNER` |
+| Plan a sprint | [`addTasksToSprint`](../mutations/addTasksToSprint.md), [`removeTasksFromSprint`](../mutations/removeTasksFromSprint.md) | A `WRITER` or the `OWNER` |
 
 `key` is for showing: it starts every task's `readableId`, for example `TES-12`. Requests always take the `id`.
 

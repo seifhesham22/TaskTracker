@@ -1,6 +1,6 @@
 # board
 
-Returns one board with its columns. This is what the board screen asks for when it opens, also from a link or after a refresh. The same [`Board`](../types.md#board) type comes back from `projects { boards }`, so `columns` works there too.
+Returns one board with its columns and its sprints. This is what the board screen asks for when it opens, also from a link or after a refresh. The same [`Board`](../types.md#board) type comes back from `projects { boards }`, so `columns` and `sprints` work there too.
 
 **Needs a token**: send `Authorization: Bearer <accessToken>` (see [Authentication](../README.md#authentication)).
 

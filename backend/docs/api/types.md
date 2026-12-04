@@ -37,11 +37,12 @@ A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/
 | `priority`     | [`TaskPriority`](#taskpriority) | `null` when not set |
 | `startDate`    | `DateTime`           | `null` when not set |
 | `dueDate`      | `DateTime`           | `null` when not set |
+| `storyPoints`  | `Int`                | From 0 to 100. `null` when not estimated. Set with [`updateTask`](mutations/updateTask.md) |
 | `boardId`      | `UUID!`              | |
 | `columnId`     | `UUID!`              | |
 | `position`     | `String!`            | Order of the task inside its column |
 | `parentTaskId` | `UUID`               | The parent's id for a subtask, `null` for a task without a parent |
-| `sprintId`     | `UUID`               | The [`Sprint`](#sprint) the task is in, `null` for a task in the backlog (in no sprint). A finished task keeps the id of its closed sprint |
+| `sprintId`     | `UUID`               | The [`Sprint`](#sprint) the task is in, `null` for a task in the backlog (in no sprint). Always a sprint of the task's board. Changed with [`addTasksToSprint`](mutations/addTasksToSprint.md) and [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md). A finished task keeps the id of its closed sprint |
 | `status`       | [`ColumnCategory!`](#columncategory) | The category of the task's column |
 | `column`       | [`Column!`](#column) | The column the task is in. `status` is the same as `column.category` |
 | `assignees`    | [`[Assignee!]!`](#assignee) | Everyone assigned to the task; several people can work on it. An empty list when nobody is assigned. Changed with [`assignTask`](mutations/assignTask.md) and [`unassignTask`](mutations/unassignTask.md) |
@@ -155,8 +156,9 @@ Returned by [`board`](queries/board.md) and [`createBoard`](mutations/createBoar
 | `projectId` | `UUID!`                | |
 | `name`      | `String!`              | Unique in its project, in any case |
 | `columns`   | [`[Column!]!`](#column) | In board order. An empty list when the board has no columns |
+| `sprints`   | [`[Sprint!]!`](#sprint) | The board's sprints, by start day. An empty list when it has none. See [`createSprint`](mutations/createSprint.md) |
 
-`columns` is loaded with a DataLoader.
+`columns` and `sprints` are loaded with DataLoaders.
 
 ## Column
 
@@ -171,21 +173,26 @@ A column of a board. Its category is the status of every task in it.
 
 ## Sprint
 
-A period of work in a project. Returned by [`createSprint`](mutations/createSprint.md) and [`closeSprint`](mutations/closeSprint.md), and by `Project.sprints` in [`projects`](queries/projects.md).
+A period of work in a project. Returned by [`createSprint`](mutations/createSprint.md), [`addTasksToSprint`](mutations/addTasksToSprint.md), [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md) and [`closeSprint`](mutations/closeSprint.md), and by `Board.sprints` (in [`board`](queries/board.md) and `projects { boards }`) and `Project.sprints` in [`projects`](queries/projects.md).
 
 | Field             | Type                 | Notes |
 | ----------------- | -------------------- | ----- |
 | `id`              | `UUID!`              | |
 | `projectId`       | `UUID!`              | |
-| `name`            | `String!`            | Unique in its project, in any case |
+| `boardId`         | `UUID!`              | The board the sprint belongs to. Only that board's tasks can be in it |
+| `name`            | `String!`            | Unique on its board, in any case |
 | `startDate`       | `DateTime!`          | The first day, at midnight UTC. See [Task dates](task-dates.md): sprint dates are days in the same way |
 | `endDate`         | `DateTime!`          | The last day, at midnight UTC. Never before `startDate` |
 | `status`          | [`SprintStatus!`](#sprintstatus) | `OPEN` until [`closeSprint`](mutations/closeSprint.md), then `CLOSED` |
 | `closedAt`        | `DateTime`           | When it was closed. `null` while it is open |
+| `tasks`           | [`[Task!]!`](#task)  | The tasks in the sprint now (their `sprintId` is this sprint), in backlog order. For a closed sprint, the finished tasks that are still in it |
+| `totalStoryPoints` | `Int!`              | The sum of the `storyPoints` of `tasks`, from the saved story points; a task without story points counts as 0. See [Story points total](mutations/addTasksToSprint.md#story-points-total) |
 | `finishedTasks`   | [`[Task!]!`](#task)  | The tasks that were done when the sprint was closed, in backlog order. Empty while it is open |
 | `unfinishedTasks` | [`[Task!]!`](#task)  | The tasks that weren't done when the sprint was closed; they left the sprint. Empty while it is open |
 
 `finishedTasks` and `unfinishedTasks` are what was saved when the sprint was closed: they don't change when those tasks change later. Their `Task` fields (`status`, `title`, …) are the tasks as they are now. Deleted tasks are left out. Both are loaded with one DataLoader.
+
+`tasks` and `totalStoryPoints` share another DataLoader: one SQL query for all the sprints in the response, and only when the request asks for one of them.
 
 ## Project
 

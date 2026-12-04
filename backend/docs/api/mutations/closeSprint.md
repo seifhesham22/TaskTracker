@@ -14,7 +14,7 @@ The response is the closed [`Sprint`](../types.md#sprint), with `status: CLOSED`
 
 ## What closing does
 
-The tasks in the sprint are the tasks whose `sprintId` is the sprint's `id`.
+The tasks in the sprint are the tasks whose `sprintId` is the sprint's `id`: the sprint's `tasks`, put there with [`addTasksToSprint`](addTasksToSprint.md).
 
 | A task in the sprint that is… | Counts as | After closing |
 | ----------------------------- | --------- | ------------- |
@@ -92,7 +92,7 @@ mutation {
 
 | Case | `extensions.code` | Message |
 | ---- | ----------------- | ------- |
-| The sprint doesn't exist, its project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
+| The sprint doesn't exist, its board or project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can close sprints. |
 | The sprint is already closed | `BAD_USER_INPUT` | Sprint 'Sprint 3' is already closed. |
 | `sprintId` is missing | (none) | Refused by the schema: the field is required |
