@@ -13,6 +13,8 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [TaskCommentPage](#taskcommentpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
+- [ProjectSummary](#projectsummary)
+- [StatusCount](#statuscount)
 - [ProjectSchedule](#projectschedule)
 - [ScheduleDependency](#scheduledependency)
 - [TaskDto](#taskdto)
@@ -142,6 +144,28 @@ One member in [`ProjectWorkload`](#projectworkload).
 | `role`          | [`ProjectRole!`](#projectrole) | |
 | `openTaskCount` | `Int!`                         | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS` assigned to this member |
 | `openTasks`     | [`[Task!]!`](#task)            | Those tasks, in backlog order |
+
+## ProjectSummary
+
+Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks are spread over the statuses. What counts is explained on that page.
+
+| Field          | Type                                  | Notes |
+| -------------- | ------------------------------------- | ----- |
+| `projectId`    | `UUID!`                               | |
+| `totalCount`   | `Int!`                                | Tasks counted, subtasks included. The same as `backlog`'s `totalCount` without search or filters |
+| `subtaskCount` | `Int!`                                | How many of those tasks are subtasks |
+| `statuses`     | [`[StatusCount!]!`](#statuscount)     | Always all five statuses, in [`ColumnCategory`](#columncategory) order, also the ones with `0` |
+
+## StatusCount
+
+One status in [`ProjectSummary`](#projectsummary).
+
+| Field          | Type                                 | Notes |
+| -------------- | ------------------------------------ | ----- |
+| `status`       | [`ColumnCategory!`](#columncategory) | |
+| `count`        | `Int!`                               | Tasks whose column has this category, subtasks included |
+| `subtaskCount` | `Int!`                               | How many of `count` are subtasks |
+| `percent`      | `Float!`                             | `count` as a share of `totalCount`, from 0 to 100, rounded to 2 decimals. `0` when the project has no tasks |
 
 ## ProjectSchedule
 

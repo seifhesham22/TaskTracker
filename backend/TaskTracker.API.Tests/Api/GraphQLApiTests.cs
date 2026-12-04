@@ -851,6 +851,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { removeTasksFromSprint(input: { sprintId: \"00000000-0000-0000-0000-000000000001\", taskIds: [\"00000000-0000-0000-0000-000000000002\"] }) { id } }")]
     [InlineData("query { taskComments(taskId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     [InlineData("mutation { addTaskComment(input: { taskId: \"00000000-0000-0000-0000-000000000001\", body: \"No token\" }) { id } }")]
+    [InlineData("query { projectSummary(projectId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1725,6 +1726,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("taskComments", true)]
     [InlineData("addTaskComment", false)]
     [InlineData("addTaskComment", true)]
+    [InlineData("projectSummary", false)]
+    [InlineData("projectSummary", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1779,6 +1782,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("removeTasksFromSprint")]
     [InlineData("taskComments")]
     [InlineData("addTaskComment")]
+    [InlineData("projectSummary")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1807,6 +1811,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("backlog")]
     [InlineData("schedule")]
     [InlineData("taskComments")]
+    [InlineData("projectSummary")]
     public async Task A_reader_can_read_the_project(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -2552,6 +2557,76 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal("Page size must be between 1 and 100.", error.GetProperty("message").GetString());
     }
 
+    [Fact]
+    public async Task ProjectSummary_counts_the_same_tasks_as_the_backlog_and_the_board_and_follows_moveTask()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (parentId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        await CreateTaskThroughTheApiAsync(project.BoardId, "Login tests", parentId);
+        await CreateTaskThroughTheApiAsync(project.BoardId, "Write docs");
+        var moved = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { moveTask(input: { taskId: "{{parentId}}", columnId: "{{project.InProgressColumnId}}" }) { status } }
+            """);
+        Assert.False(moved.TryGetProperty("errors", out var moveErrors), moveErrors.ToString());
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            query {
+              projectSummary(projectId: "{{project.ProjectId}}") { projectId totalCount subtaskCount statuses { status count subtaskCount percent } }
+              backlog(projectId: "{{project.ProjectId}}", pageSize: 1) { totalCount items { title } }
+              inProgress: backlog(projectId: "{{project.ProjectId}}", where: { status: { eq: IN_PROGRESS } }) { totalCount }
+              tasks(boardId: "{{project.BoardId}}") { status }
+            }
+            """);
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var data = json.GetProperty("data");
+        var summary = data.GetProperty("projectSummary");
+        Assert.Equal(project.ProjectId.ToString(), summary.GetProperty("projectId").GetString());
+        Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, summary.GetProperty("subtaskCount").GetInt32());
+        Assert.Equal(data.GetProperty("backlog").GetProperty("totalCount").GetInt32(), summary.GetProperty("totalCount").GetInt32());
+        Assert.Single(data.GetProperty("backlog").GetProperty("items").EnumerateArray());
+        var statuses = summary.GetProperty("statuses").EnumerateArray().ToList();
+        Assert.Equal(
+            new[] { "BACKLOG", "TO_DO", "IN_PROGRESS", "DONE", "CANCELLED" },
+            statuses.Select(s => s.GetProperty("status").GetString()));
+        Assert.Equal(new[] { 2, 0, 1, 0, 0 }, statuses.Select(s => s.GetProperty("count").GetInt32()));
+        Assert.Equal(new[] { 1, 0, 0, 0, 0 }, statuses.Select(s => s.GetProperty("subtaskCount").GetInt32()));
+        Assert.Equal(new[] { 66.67, 0, 33.33, 0, 0 }, statuses.Select(s => s.GetProperty("percent").GetDouble()));
+        Assert.Equal(data.GetProperty("inProgress").GetProperty("totalCount").GetInt32(), statuses[2].GetProperty("count").GetInt32());
+        var boardStatuses = data.GetProperty("tasks").EnumerateArray().Select(t => t.GetProperty("status").GetString()).ToList();
+        Assert.All(statuses, s => Assert.Equal(
+            boardStatuses.Count(b => b == s.GetProperty("status").GetString()),
+            s.GetProperty("count").GetInt32()));
+    }
+
+    [Fact]
+    public async Task ProjectSummary_of_a_project_without_tasks_lists_every_status_with_zero()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+
+        var json = await PostGraphQLAsMemberAsync(project, $$"""
+            query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } } }
+            """);
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var summary = json.GetProperty("data").GetProperty("projectSummary");
+        Assert.Equal(0, summary.GetProperty("totalCount").GetInt32());
+        Assert.Equal(0, summary.GetProperty("subtaskCount").GetInt32());
+        var statuses = summary.GetProperty("statuses").EnumerateArray().ToList();
+        Assert.Equal(5, statuses.Count);
+        Assert.All(statuses, s =>
+        {
+            Assert.Equal(0, s.GetProperty("count").GetInt32());
+            Assert.Equal(0, s.GetProperty("subtaskCount").GetInt32());
+            Assert.Equal(0, s.GetProperty("percent").GetDouble());
+        });
+    }
+
     [Theory]
     [InlineData(101)]
     [InlineData(-1)]
@@ -3047,13 +3122,14 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "removeTasksFromSprint" => $$"""mutation { removeTasksFromSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
         "taskComments" => $$"""query { taskComments(taskId: "{{taskId}}") { totalCount items { body createdAt author { email } } } }""",
         "addTaskComment" => $$"""mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Looks good" }) { id body } }""",
+        "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
     private static string NotFoundMessage(string operation, TestProject project, string taskId, string otherTaskId, Guid sprintId) => operation switch
     {
         "tasks" or "board" or "createTask" or "createSprint" => $"Board '{project.BoardId}' was not found.",
-        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" => $"Project '{project.ProjectId}' was not found.",
+        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" or "projectSummary" => $"Project '{project.ProjectId}' was not found.",
         "deleteSubtask" => $"Task '{otherTaskId}' was not found.",
         "startSprint" or "closeSprint" or "deleteSprint" or "addTasksToSprint" or "removeTasksFromSprint" => $"Sprint '{sprintId}' was not found.",
         _ => $"Task '{taskId}' was not found."

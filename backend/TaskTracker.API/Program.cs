@@ -16,6 +16,7 @@ using TaskTracker.API.Features.Boards.GetBoard;
 using TaskTracker.API.Features.Projects.AddProjectMember;
 using TaskTracker.API.Features.Projects.CreateProject;
 using TaskTracker.API.Features.Projects.GetProjects;
+using TaskTracker.API.Features.Projects.GetProjectSummary;
 using TaskTracker.API.Features.Projects.GetSchedule;
 using TaskTracker.API.Features.Projects.GetWorkload;
 using TaskTracker.API.Features.Projects.RemoveProjectMember;
@@ -120,6 +121,7 @@ builder.Services.AddScoped<GetTaskCommentsHandler>();
 builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
+builder.Services.AddScoped<GetProjectSummaryHandler>();
 builder.Services.AddScoped<CreateProjectHandler>();
 builder.Services.AddScoped<AddProjectMemberHandler>();
 builder.Services.AddScoped<RemoveProjectMemberHandler>();
@@ -168,6 +170,7 @@ builder.Services
     .AddType<GetProjectsQuery>()
     .AddType<GetWorkloadQuery>()
     .AddType<GetScheduleQuery>()
+    .AddType<GetProjectSummaryQuery>()
     .AddType<CreateProjectMutation>()
     .AddType<AddProjectMemberMutation>()
     .AddType<RemoveProjectMemberMutation>()
