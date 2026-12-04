@@ -64,6 +64,44 @@ query {
 }
 ```
 
+## Which projects are listed
+
+- Only the projects the user is a member of, with any role. Other projects never come back, not even their names.
+- Membership is checked on every request; the token holds no projects or roles. A member removed with [`removeProjectMember`](../mutations/removeProjectMember.md) no longer gets the project from their next request, and all its data answers `NOT_FOUND` (see [Opening a project](#opening-a-project)). They don't need to log in again, and the same token keeps working for their other projects.
+- A removed member who is added back with [`addProjectMember`](../mutations/addProjectMember.md) gets the project again, with the new role, with the same token.
+- A deleted project is not listed for anyone, and all its data answers `NOT_FOUND`.
+
+## Opening a project
+
+The project's `id` and the `id`s of its `boards` are what the project's pages send:
+
+| Page | Request | Who can |
+| ---- | ------- | ------- |
+| Backlog | [`backlog(projectId)`](backlog.md) | Any member |
+| A board | [`board(id)`](board.md) and [`tasks(boardId)`](tasks.md), with a board `id` from `boards` | Any member |
+| Members | `projectMembers` from this query | Any member |
+| Workload | [`workload(projectId)`](workload.md) | The `OWNER` |
+| New board | [`createBoard`](../mutations/createBoard.md) | The `OWNER` |
+
+`key` is for showing: it starts every task's `readableId`, for example `TES-12`. Requests always take the `id`.
+
+A page opened with the id of a project the user isn't a member of (or no longer is), or of a deleted project, gets `NOT_FOUND`, the same as for an id that doesn't exist. The client can then go back to the projects list:
+
+```json
+{
+  "errors": [
+    {
+      "message": "Project '01a182a9-9195-783d-baa3-8ffde80a5072' was not found.",
+      "path": ["backlog"],
+      "extensions": { "code": "NOT_FOUND" }
+    }
+  ],
+  "data": null
+}
+```
+
+A board id of such a project gets `Board '…' was not found.` in the same way.
+
 ## Errors
 
 | Case                | `extensions.code` | Message |

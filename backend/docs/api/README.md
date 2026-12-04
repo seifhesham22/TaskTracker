@@ -58,7 +58,9 @@ Everything about a project, its boards and its tasks is for the project's member
 
 - A non-member gets exactly the same `NOT_FOUND` as for an id that doesn't exist, so nobody can find out which projects, boards or tasks exist by trying ids.
 - Fields inside a result (`Project.boards`, `Board.columns`, `Task.assignees`, `Task.blocks`, …) always belong to the same project, so the check on the operation covers them.
-- A removed member loses access with their next request.
+- Membership is checked on every request; the token holds no projects or roles. A removed member loses access with their next request, without logging in again. Added back, they get access again with the new role.
+- A deleted project is gone for everyone: [`projects`](queries/projects.md) doesn't list it, and its boards and tasks answer `NOT_FOUND`.
+- How a client opens a project from the [`projects`](queries/projects.md) list: see [Opening a project](queries/projects.md#opening-a-project).
 - [`createProject`](mutations/createProject.md) is open to every logged-in user, who becomes the owner. [`me`](queries/me.md), [`register`](mutations/register.md), [`login`](mutations/login.md) and [`logout`](mutations/logout.md) aren't about projects.
 
 ## How the schema fits together
