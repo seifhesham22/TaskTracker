@@ -1,0 +1,98 @@
+# projectSummary
+
+How the tasks of a project are spread over the statuses: for each status, how many tasks are in it and what share of all the tasks that is. It is made for a project summary screen, for example a bar or pie chart with the numbers next to it.
+
+The numbers are counted from the saved tasks each time the query runs, with the same rules as the [backlog](backlog.md) and the boards ([`tasks`](tasks.md)), so they always agree with them. Nothing is stored for it.
+
+**Needs a token**: send `Authorization: Bearer <accessToken>` (see [Authentication](../README.md#authentication)).
+
+**Any member**: a `READER`, `WRITER` or the `OWNER` of the project can read it. For anyone who isn't a member, the project doesn't seem to exist (`NOT_FOUND`). See [Project access](../README.md#project-access).
+
+[Back to the API index](../README.md)
+
+## What counts
+
+| Rule | Meaning |
+| ---- | ------- |
+| Status | A task's status is the category of the column it is in: the same `status` the [`tasks`](tasks.md) and [`backlog`](backlog.md) queries return for it. Columns with the same category are added together, also when they are on different boards |
+| Whole project | Every board of the project counts, not one board |
+| Subtasks | A subtask is a task of its own: it counts once, under its own status. A parent counts under its own status, whatever the status of its subtasks. `subtaskCount` says how many of a count are subtasks, so `count - subtaskCount` is the number of tasks that are not subtasks |
+| Cancelled | Tasks in a `CANCELLED` column count under `CANCELLED` and are part of `totalCount` |
+| Not counted | Deleted tasks (also deleted subtasks), tasks on deleted boards, and tasks of other projects |
+| Same as the backlog | `totalCount` is the `totalCount` of `backlog(projectId)` without search or filters, and each status's `count` is the `totalCount` of `backlog` filtered on that status. The database counts everything in one go, never by adding up pages, so no task is counted twice or missed |
+
+## Zero totals
+
+- `statuses` always has all five statuses, in this order: `BACKLOG`, `TO_DO`, `IN_PROGRESS`, `DONE`, `CANCELLED`. A status without tasks is there with `count: 0` and `percent: 0`.
+- A project without tasks is not an error: `totalCount` is `0`, and every `count`, `subtaskCount` and `percent` is `0`.
+
+## Percent
+
+`percent` is `count / totalCount × 100`, rounded to 2 decimals. Because of the rounding, the percents can add up to a little more or less than 100, for example `33.33 + 33.33 + 33.33 = 99.99`. To size a chart exactly, use `count` and `totalCount`.
+
+## When the numbers change
+
+- Every request counts the saved tasks again. Nothing is cached, and there is no live update: the screen sees changes when it sends the query again.
+- The next query shows a change at once after [`createTask`](../mutations/createTask.md) (a new task or subtask), [`moveTask`](../mutations/moveTask.md) (a new status) and [`deleteSubtask`](../mutations/deleteSubtask.md) (one task less).
+- Changes that don't touch the status, like [`updateTask`](../mutations/updateTask.md), [`assignTask`](../mutations/assignTask.md) or putting a task in a sprint, leave the numbers as they are.
+- A change that fails is not saved, so it doesn't change the numbers either.
+- Send the query again after the screen's own changes, and when the screen is opened or comes back into view. Changes made by other members show up at the next query.
+
+## Arguments
+
+| Argument    | Type    | Required | Notes |
+| ----------- | ------- | -------- | ----- |
+| `projectId` | `UUID!` | yes      | |
+
+## Returns
+
+A [`ProjectSummary`](../types.md#projectsummary):
+
+- `projectId`: the project.
+- `totalCount`: the number of tasks counted, subtasks included.
+- `subtaskCount`: how many of them are subtasks.
+- `statuses`: one [`StatusCount`](../types.md#statuscount) per status, with its `count`, `subtaskCount` and `percent`.
+
+## Example
+
+```graphql
+query {
+  projectSummary(projectId: "01a182a9-9195-783d-baa3-8ffde80a5072") {
+    totalCount
+    subtaskCount
+    statuses { status count subtaskCount percent }
+  }
+}
+```
+
+## Response
+
+```json
+{
+  "data": {
+    "projectSummary": {
+      "totalCount": 12,
+      "subtaskCount": 3,
+      "statuses": [
+        { "status": "BACKLOG", "count": 4, "subtaskCount": 1, "percent": 33.33 },
+        { "status": "TO_DO", "count": 3, "subtaskCount": 1, "percent": 25 },
+        { "status": "IN_PROGRESS", "count": 2, "subtaskCount": 0, "percent": 16.67 },
+        { "status": "DONE", "count": 3, "subtaskCount": 1, "percent": 25 },
+        { "status": "CANCELLED", "count": 0, "subtaskCount": 0, "percent": 0 }
+      ]
+    }
+  }
+}
+```
+
+## Errors
+
+| Case | `extensions.code` | Message |
+| ---- | ----------------- | ------- |
+| The project doesn't exist or was deleted, or the user isn't a member of it | `NOT_FOUND` | Project '…' was not found. |
+| No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
+
+## Notes
+
+- To list the tasks behind a number, use [`backlog`](backlog.md) with `where: { status: { eq: IN_PROGRESS } }`: its `totalCount` is the same as that status's `count`.
+- To show only tasks that are not subtasks, use `count - subtaskCount`. [`backlog`](backlog.md) with `where: { parentTaskId: { eq: null } }` lists those tasks.
