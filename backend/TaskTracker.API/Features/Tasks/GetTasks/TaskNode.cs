@@ -21,6 +21,7 @@ namespace TaskTracker.API.Features.Tasks.GetTasks
         public Guid ColumnId => task.ColumnId;
         public string Position => task.Position;
         public Guid? ParentTaskId => task.ParentTaskId;
+        public Guid? SprintId => task.SprintId;
         public int? StoryPoints => task.StoryPoints;
 
         public async Task<ColumnNode> GetColumnAsync(ColumnByIdDataLoader loader, CancellationToken ct)

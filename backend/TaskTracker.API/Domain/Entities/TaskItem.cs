@@ -19,6 +19,7 @@ namespace TaskTracker.API.Domain.Entities
         //public TaskType TaskType { get; set; } = null!;
         public Guid? ParentTaskId { get; set; }
         public TaskItem? ParentTask { get; set; }
+        public Guid? SprintId { get; private set; }
         public string Title { get; private set; } = string.Empty;
         public string? DescriptionJson { get; private set; }
         public TaskPriority? Priority { get; set; }
@@ -83,7 +84,7 @@ namespace TaskTracker.API.Domain.Entities
             SetDates(DayOf(startDate), DayOf(dueDate));
 
         private static DateTime? DayOf(DateTimeOffset? date) =>
-            date is DateTimeOffset value ? DateTime.SpecifyKind(value.Date, DateTimeKind.Utc) : null;
+            date is DateTimeOffset value ? CalendarDay.Of(value) : null;
 
         private void SetDates(DateTime? startDate, DateTime? dueDate)
         {
@@ -132,6 +133,8 @@ namespace TaskTracker.API.Domain.Entities
             MarkDeleted();
             DeletedById = deletedById;
         }
+
+        public void LeaveSprint() => SprintId = null;
 
         public static string ReadableId(string projectKey, int number) => $"{projectKey}-{number}";
     }

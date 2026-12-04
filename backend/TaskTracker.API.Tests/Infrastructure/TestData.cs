@@ -93,6 +93,23 @@ public static class TestData
         return board.Id;
     }
 
+    public static async Task<Guid> CreateSprintAsync(ApplicationDbContext db, Guid projectId, string name = "Sprint 1")
+    {
+        var sprint = new Sprint(
+            projectId,
+            name,
+            new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero));
+        db.sprints.Add(sprint);
+        await db.SaveChangesAsync();
+        return sprint.Id;
+    }
+
+    public static Task PutInSprintAsync(ApplicationDbContext db, Guid taskId, Guid sprintId) =>
+        db.Set<TaskItem>()
+            .Where(t => t.Id == taskId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.SprintId, (Guid?)sprintId));
+
     private static string NewProjectKey() => "T" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
     public static Task<Guid> OwnerOfBoardAsync(ApplicationDbContext db, Guid boardId) =>

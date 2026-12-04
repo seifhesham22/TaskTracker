@@ -41,6 +41,9 @@ namespace TaskTracker.API.Data.SchemaConfigurations
             builder.HasOne(x => x.ParentTask).WithMany(x => x.Subtasks)
                 .HasForeignKey(x => x.ParentTaskId).OnDelete(DeleteBehavior.NoAction);
 
+            builder.HasOne<Sprint>().WithMany()
+                .HasForeignKey(x => x.SprintId).OnDelete(DeleteBehavior.SetNull);
+
             builder.HasOne(x => x.CreatedBy).WithMany()
                 .HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
 
