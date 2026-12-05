@@ -280,7 +280,7 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         var ownerId = await TestData.OwnerOfTaskAsync(db, input.TaskId);
-        return await new UpdateTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database))).HandleAsync(input, ownerId, CancellationToken.None);
+        return await new UpdateTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskNotifier(db)).HandleAsync(input, ownerId, CancellationToken.None);
     }
 
     private async Task<TaskItem> SavedAsync(Guid taskId)

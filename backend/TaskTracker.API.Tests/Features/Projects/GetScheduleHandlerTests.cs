@@ -152,7 +152,7 @@ public class GetScheduleHandlerTests(PostgresFixture database)
         var task = await CreateTaskAsync(project, "Moving", start: November2, due: November5);
 
         await using (var db = database.CreateDbContext())
-            await new UpdateTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)))
+            await new UpdateTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskNotifier(db))
                 .HandleAsync(new UpdateTaskInput(task.Id, StartDate: November5, DueDate: November9), project.MemberId, CancellationToken.None);
 
         var saved = Assert.Single((await ScheduleAsync(project)).Tasks);

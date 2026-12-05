@@ -31,7 +31,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`createTask`](mutations/createTask.md) | mutation | yes | Creates a task, or a subtask, in a column of a board |
 | [`moveTask`](mutations/moveTask.md) | mutation | yes | Moves a task to another column, which changes its status |
 | [`rankTask`](mutations/rankTask.md) | mutation | yes | Changes the place of a task in the project's backlog order |
-| [`updateTask`](mutations/updateTask.md) | mutation | yes | Changes a task's title, description, priority, dates and story points |
+| [`updateTask`](mutations/updateTask.md) | mutation | yes | Changes a task's title, description, priority, dates and story points; a new day notifies the task's other assignees |
 | [`addTaskDependency`](mutations/addTaskDependency.md) | mutation | yes | Says that one task blocks another in the same project, refusing cycles |
 | [`assignTask`](mutations/assignTask.md) | mutation | yes | Adds a project member to a task's assignees; a task can have several |
 | [`unassignTask`](mutations/unassignTask.md) | mutation | yes | Removes one assignee from a task; the others stay |
@@ -96,7 +96,8 @@ schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
 projectSummary(projectId) ──► ProjectSummary ──► statuses ──► StatusCount
 taskComments(taskId, page, pageSize) ──► TaskCommentPage ──► items ──► TaskComment ──► author ──► User
 notifications(page, pageSize) ──► NotificationPage ──► items ──► Notification ──► actor ──► User
-                                                                              └──► task ──► NotificationTask
+                                                                              ├──► task ──► NotificationTask
+                                                                              └──► dateChanges ──► NotificationDateChange
 ```
 
 The `Board` reached through `projects { boards }` and the one from `board(id)` is the same type, so its fields work the same either way.

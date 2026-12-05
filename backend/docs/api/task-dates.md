@@ -57,6 +57,7 @@ The drawing is the designer's choice; the meaning of the data is the same for ev
   - in `updateTask` with only one date, which is checked against the saved other one.
 - **A refused request saves nothing**, not even the other fields sent with it, such as a new title.
 - In `updateTask`, a date that is **left out keeps its saved value**, and a date **sent as `null` is cleared**. See [`updateTask`](mutations/updateTask.md).
+- **A new saved day notifies the task's other assignees.** The same day with another time or offset is not a change. See [Date changes](notifications.md#date-changes).
 
 ## Today and overdue
 

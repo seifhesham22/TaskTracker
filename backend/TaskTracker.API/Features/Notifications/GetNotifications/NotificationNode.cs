@@ -9,5 +9,6 @@ namespace TaskTracker.API.Features.Notifications.GetNotifications
         NotificationType Type,
         DateTime CreatedAt,
         UserNode? Actor,
-        NotificationTaskNode? Task);
+        NotificationTaskNode? Task,
+        IReadOnlyList<NotificationDateChangeNode> DateChanges);
 }

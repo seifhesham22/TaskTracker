@@ -13,6 +13,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [TaskCommentPage](#taskcommentpage)
 - [Notification](#notification)
 - [NotificationTask](#notificationtask)
+- [NotificationDateChange](#notificationdatechange)
 - [NotificationPage](#notificationpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
@@ -29,7 +30,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield)
 
 ## Task
 
@@ -137,6 +138,7 @@ One entry in the user's inbox. Returned inside a [`NotificationPage`](#notificat
 | `createdAt` | `DateTime!`                                 | When it happened, from the server's clock, in UTC with the time of day |
 | `actor`     | [`User`](#user)                             | Who made the change. `null` when the user isn't a member of the project any more, the project was deleted, or that account was deleted |
 | `task`      | [`NotificationTask`](#notificationtask)     | The task it is about, as it is now. `null` when the user can't open it any more: see [Access to the task](queries/notifications.md#access-to-the-task) |
+| `dateChanges` | [`[NotificationDateChange!]!`](#notificationdatechange) | For `TASK_DATES_CHANGED`: the dates the edit changed, `START_DATE` first. Empty for every other type, and whenever `task` is `null` |
 
 ## NotificationTask
 
@@ -148,7 +150,20 @@ The task a [`Notification`](#notification) is about, with what the app needs to 
 | `readableId` | `String!` | Like `TES-4` |
 | `title`      | `String!` | The current title |
 | `projectId`  | `UUID!`   | The project of the task |
+| `projectName` | `String!` | The name of that project, as it is now |
 | `boardId`    | `UUID!`   | The board the task is on |
+
+## NotificationDateChange
+
+One date changed by an edit, inside a [`Notification`](#notification) of type `TASK_DATES_CHANGED`.
+
+| Field     | Type                               | Notes |
+| --------- | ---------------------------------- | ----- |
+| `field`   | [`TaskDateField!`](#taskdatefield) | Which date changed |
+| `oldDate` | `DateTime`                         | The day before the edit. `null` when the date wasn't set: show "Not set" |
+| `newDate` | `DateTime`                         | The day after the edit. `null` when the edit cleared it: show "Not set" |
+
+Both are days at midnight UTC, read like a task's dates: see [Task dates](task-dates.md#reading-a-date). They are never the same day, and they are the days of that edit, not the task's dates now.
 
 ## NotificationPage
 
@@ -368,7 +383,11 @@ Returned by [`login`](mutations/login.md).
 
 ### NotificationType
 
-`TASK_ASSIGNED`, `TASK_UNASSIGNED`, `BLOCKING_TASK_DONE`, `BLOCKING_TASK_REOPENED`. Which change makes each one, and who gets it: see [What notifies whom](notifications.md#what-notifies-whom).
+`TASK_ASSIGNED`, `TASK_UNASSIGNED`, `BLOCKING_TASK_DONE`, `BLOCKING_TASK_REOPENED`, `TASK_DATES_CHANGED`. Which change makes each one, and who gets it: see [What notifies whom](notifications.md#what-notifies-whom).
+
+### TaskDateField
+
+`START_DATE`, `DUE_DATE`: a task's `startDate` and `dueDate`.
 
 ### SprintStatus
 

@@ -3025,6 +3025,62 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task UpdateTask_dates_notify_the_other_assignees_once_with_the_old_and_new_days()
+    {
+        TestProject project;
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+        }
+        var (taskId, readableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        foreach (var mutation in new[]
+        {
+            $$"""mutation { assignTask(input: { taskId: "{{taskId}}", userId: "{{writerId}}" }) { id } }""",
+            $$"""mutation { assignTask(input: { taskId: "{{taskId}}", userId: "{{project.MemberId}}" }) { id } }""",
+            $$"""mutation { updateTask(input: { taskId: "{{taskId}}", dueDate: "2026-12-05T00:00:00Z" }) { id } }""",
+            $$"""mutation { updateTask(input: { taskId: "{{taskId}}", dueDate: "2026-12-05T18:00:00-05:00" }) { id } }""",
+            $$"""mutation { updateTask(input: { taskId: "{{taskId}}", title: "Login and signup page", priority: HIGH }) { id } }""",
+            $$"""mutation { updateTask(input: { taskId: "{{taskId}}", startDate: "2026-12-01T00:00:00Z", dueDate: null }) { id } }"""
+        })
+        {
+            var json = await PostGraphQLAsMemberAsync(project, mutation);
+            Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        }
+        const string inbox = "query { notifications { totalCount items { type actor { id } task { id readableId title projectName } dateChanges { field oldDate newDate } } } }";
+
+        var writerInbox = await SendGraphQLAsync(inbox, TokenFor(writerId));
+        var ownerInbox = await SendGraphQLAsync(inbox, TokenFor(project.MemberId));
+
+        Assert.False(writerInbox.TryGetProperty("errors", out var readErrors), readErrors.ToString());
+        var items = writerInbox.GetProperty("data").GetProperty("notifications").GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(new[] { "TASK_DATES_CHANGED", "TASK_DATES_CHANGED", "TASK_ASSIGNED" }, items.Select(i => i.GetProperty("type").GetString()));
+        Assert.All(items, i =>
+        {
+            Assert.Equal(project.MemberId.ToString(), i.GetProperty("actor").GetProperty("id").GetString());
+            Assert.Equal(taskId, i.GetProperty("task").GetProperty("id").GetString());
+            Assert.Equal(readableId, i.GetProperty("task").GetProperty("readableId").GetString());
+            Assert.Equal("Login and signup page", i.GetProperty("task").GetProperty("title").GetString());
+            Assert.Equal("Test project", i.GetProperty("task").GetProperty("projectName").GetString());
+        });
+        Assert.Equal(
+            new[] { ("START_DATE", (DateTimeOffset?)null, (DateTimeOffset?)Day(1)), ("DUE_DATE", Day(5), null) },
+            DateChanges(items[0]));
+        Assert.Equal(new[] { ("DUE_DATE", (DateTimeOffset?)null, (DateTimeOffset?)Day(5)) }, DateChanges(items[1]));
+        Assert.Empty(items[2].GetProperty("dateChanges").EnumerateArray());
+        Assert.Equal(0, ownerInbox.GetProperty("data").GetProperty("notifications").GetProperty("totalCount").GetInt32());
+
+        static DateTimeOffset Day(int day) => new(2026, 12, day, 0, 0, 0, TimeSpan.Zero);
+
+        static IEnumerable<(string, DateTimeOffset?, DateTimeOffset?)> DateChanges(JsonElement item) =>
+            item.GetProperty("dateChanges").EnumerateArray().Select(c => (
+                c.GetProperty("field").GetString()!,
+                c.GetProperty("oldDate").ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : DateTimeOffset.Parse(c.GetProperty("oldDate").GetString()!),
+                c.GetProperty("newDate").ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : DateTimeOffset.Parse(c.GetProperty("newDate").GetString()!)));
+    }
+
+    [Fact]
     public async Task Notifications_with_a_page_size_over_100_comes_back_with_BAD_USER_INPUT()
     {
         TestProject project;

@@ -34,10 +34,7 @@ namespace TaskTracker.API.Shared.Membership
         {
             await using var db = await _db.CreateDbContextAsync(ct);
 
-            return await db.projects
-                .Where(p => p.ProjectMembers.Any(m => m.UserId == userId))
-                .Select(p => p.Id)
-                .ToListAsync(ct);
+            return await db.ProjectIdsOpenTo(userId).ToListAsync(ct);
         }
     }
 }

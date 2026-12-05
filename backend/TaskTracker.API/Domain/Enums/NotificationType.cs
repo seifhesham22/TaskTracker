@@ -5,6 +5,7 @@ namespace TaskTracker.API.Domain.Enums
         TaskAssigned,
         TaskUnassigned,
         BlockingTaskDone,
-        BlockingTaskReopened
+        BlockingTaskReopened,
+        TaskDatesChanged
     }
 }
