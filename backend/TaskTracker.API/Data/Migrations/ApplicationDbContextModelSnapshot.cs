@@ -277,6 +277,39 @@ namespace TaskTracker.API.Data.Migrations
                     b.ToTable("notifications", (string)null);
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.NotificationDateChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("NewDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("OldDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId", "Field")
+                        .IsUnique();
+
+                    b.ToTable("notification_date_changes", (string)null);
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.NotificationEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -851,6 +884,17 @@ namespace TaskTracker.API.Data.Migrations
                     b.Navigation("Recipient");
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.NotificationDateChange", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.NotificationEvent", "Event")
+                        .WithMany("DateChanges")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.NotificationEvent", b =>
                 {
                     b.HasOne("TaskTracker.API.Domain.Entities.User", "Actor")
@@ -1071,6 +1115,8 @@ namespace TaskTracker.API.Data.Migrations
 
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.NotificationEvent", b =>
                 {
+                    b.Navigation("DateChanges");
+
                     b.Navigation("Notifications");
                 });
 

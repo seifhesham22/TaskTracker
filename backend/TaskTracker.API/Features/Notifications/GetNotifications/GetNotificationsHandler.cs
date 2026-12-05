@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Features.Users.Nodes;
+using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Shared.Pagination;
 
 namespace TaskTracker.API.Features.Notifications.GetNotifications
@@ -23,49 +24,45 @@ namespace TaskTracker.API.Features.Notifications.GetNotifications
             if (skip >= totalCount)
                 return new NotificationPage([], totalCount, page, pageSize);
 
+            var openProjectIds = db.ProjectIdsOpenTo(userId);
+            var visibleTasks = db.Set<TaskItem>().Where(t => !t.Board.IsDeleted);
+
             var rows = await notifications
-                .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
+                .LeftJoin(
+                    visibleTasks,
+                    n => new { n.Event.TaskId, n.Event.ProjectId },
+                    t => new { TaskId = t.Id, t.ProjectId },
+                    (n, t) => new { n, t })
+                .OrderByDescending(x => x.n.CreatedAt).ThenByDescending(x => x.n.Id)
                 .Skip((int)skip)
                 .Take(pageSize)
-                .Select(n => new
+                .Select(x => new
                 {
-                    n.Id,
-                    n.Event.Type,
-                    n.CreatedAt,
-                    n.Event.ProjectId,
-                    n.Event.TaskId,
-                    Actor = n.Event.Actor == null ? null : new UserNode(n.Event.Actor.Id, n.Event.Actor.Email!)
+                    x.n.Id,
+                    x.n.Event.Type,
+                    x.n.CreatedAt,
+                    CanOpenProject = openProjectIds.Contains(x.n.Event.ProjectId),
+                    Actor = x.n.Event.Actor == null ? null : new UserNode(x.n.Event.Actor.Id, x.n.Event.Actor.Email!),
+                    Task = x.t == null
+                        ? null
+                        : new { x.t.Id, x.t.Project.Key, x.t.Number, x.t.Title, x.t.ProjectId, ProjectName = x.t.Project.Name, x.t.BoardId },
+                    DateChanges = x.n.Event.DateChanges
+                        .Select(c => new NotificationDateChangeNode(c.Field, c.OldDate, c.NewDate))
+                        .ToList()
                 })
                 .ToListAsync(ct);
 
-            var eventProjectIds = rows.Select(r => r.ProjectId).Distinct().ToList();
-            var openProjectIds = await db.projects
-                .Where(p => eventProjectIds.Contains(p.Id) && !p.IsDeleted && p.ProjectMembers.Any(m => m.UserId == userId))
-                .Select(p => p.Id)
-                .ToListAsync(ct);
-
-            var taskIds = rows
-                .Where(r => openProjectIds.Contains(r.ProjectId))
-                .Select(r => r.TaskId)
-                .Distinct()
-                .ToList();
-
-            var tasks = await db.Set<TaskItem>()
-                .AsNoTracking()
-                .Where(t => taskIds.Contains(t.Id)
-                    && openProjectIds.Contains(t.ProjectId)
-                    && !t.IsDeleted
-                    && !t.Board.IsDeleted)
-                .Select(t => new { t.Id, t.Project.Key, t.Number, t.Title, t.ProjectId, t.BoardId })
-                .ToDictionaryAsync(
-                    t => t.Id,
-                    t => new NotificationTaskNode(t.Id, TaskItem.ReadableId(t.Key, t.Number), t.Title, t.ProjectId, t.BoardId),
-                    ct);
-
             var items = rows
-                .Select(r => openProjectIds.Contains(r.ProjectId)
-                    ? new NotificationNode(r.Id, r.Type, r.CreatedAt, r.Actor, tasks.GetValueOrDefault(r.TaskId))
-                    : new NotificationNode(r.Id, r.Type, r.CreatedAt, null, null))
+                .Select(r => r.CanOpenProject && r.Task is { } task
+                    ? new NotificationNode(
+                        r.Id,
+                        r.Type,
+                        r.CreatedAt,
+                        r.Actor,
+                        new NotificationTaskNode(
+                            task.Id, TaskItem.ReadableId(task.Key, task.Number), task.Title, task.ProjectId, task.ProjectName, task.BoardId),
+                        r.DateChanges.OrderBy(c => c.Field).ToList())
+                    : new NotificationNode(r.Id, r.Type, r.CreatedAt, r.CanOpenProject ? r.Actor : null, null, []))
                 .ToList();
 
             return new NotificationPage(items, totalCount, page, pageSize);

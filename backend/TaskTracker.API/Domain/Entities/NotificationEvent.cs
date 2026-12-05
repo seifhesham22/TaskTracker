@@ -10,6 +10,7 @@ namespace TaskTracker.API.Domain.Entities
         public Guid? ActorId { get; private set; }
         public User? Actor { get; private set; }
         public ICollection<Notification> Notifications { get; private set; } = [];
+        public ICollection<NotificationDateChange> DateChanges { get; private set; } = [];
 
         private NotificationEvent()
         {
@@ -29,6 +30,15 @@ namespace TaskTracker.API.Domain.Entities
                 return false;
 
             Notifications.Add(new Notification(Id, recipientId));
+            return true;
+        }
+
+        public bool RecordDateChange(TaskDateField field, DateTime? oldDate, DateTime? newDate)
+        {
+            if (oldDate == newDate || DateChanges.Any(c => c.Field == field))
+                return false;
+
+            DateChanges.Add(new NotificationDateChange(Id, field, oldDate, newDate));
             return true;
         }
     }

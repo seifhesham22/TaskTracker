@@ -1,13 +1,18 @@
 using TaskTracker.API.Data;
 using TaskTracker.API.Features.Tasks.GetTasks;
+using TaskTracker.API.Shared.Concurrency;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Tasks;
 
 namespace TaskTracker.API.Features.Tasks.UpdateTask
 {
-    public class UpdateTaskHandler(ApplicationDbContext db, ITaskLookupService tasks)
+    public class UpdateTaskHandler(ApplicationDbContext db, ITaskLookupService tasks, ITaskNotifier notifier)
     {
-        public async Task<TaskNode> HandleAsync(UpdateTaskInput input, Guid userId, CancellationToken ct)
+        public Task<TaskNode> HandleAsync(UpdateTaskInput input, Guid userId, CancellationToken ct) =>
+            db.RetryOnConflictAsync(() => UpdateAsync(input, userId, ct));
+
+        private async Task<TaskNode> UpdateAsync(UpdateTaskInput input, Guid userId, CancellationToken ct)
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can edit tasks.");
@@ -21,6 +26,9 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
             if (input.Priority.HasValue)
                 task.Priority = input.Priority.Value;
 
+            var oldStartDate = task.StartDate;
+            var oldDueDate = task.DueDate;
+
             if (input.StartDate.HasValue && input.DueDate.HasValue)
                 task.Reschedule(input.StartDate.Value, input.DueDate.Value);
             else if (input.StartDate.HasValue)
@@ -30,6 +38,12 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
 
             if (input.StoryPoints.HasValue)
                 task.SetStoryPoints(input.StoryPoints.Value);
+
+            if (task.StartDate != oldStartDate || task.DueDate != oldDueDate)
+            {
+                await notifier.TaskDatesChangedAsync(task, oldStartDate, oldDueDate, userId, ct);
+                task.Project.Touch();
+            }
 
             await db.SaveChangesAsync(ct);
 

@@ -1,3 +1,4 @@
+using HotChocolate;
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
@@ -10,6 +11,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.MoveTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
+using TaskTracker.API.Features.Tasks.UpdateTask;
 using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
@@ -49,7 +51,9 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
         Assert.All(page.Items, n =>
         {
             Assert.Equal(project.ProjectId, n.Task!.ProjectId);
+            Assert.Equal("Test project", n.Task.ProjectName);
             Assert.Equal(project.BoardId, n.Task.BoardId);
+            Assert.Empty(n.DateChanges);
             Assert.Equal(project.MemberId, n.Actor!.Id);
             Assert.False(string.IsNullOrEmpty(n.Actor.Email));
         });
@@ -325,6 +329,73 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_date_change_shows_which_dates_changed_from_which_day_to_which_day()
+    {
+        var project = await GivenProjectAsync();
+        var writerId = await GivenMemberAsync(project, ProjectRole.Writer);
+        var task = await CreateTaskAsync(project, "Login page", writerId);
+        await UpdateAsync(new UpdateTaskInput(task.Id, DueDate: December(5)), project.MemberId);
+
+        await UpdateAsync(new UpdateTaskInput(task.Id, StartDate: December(1), DueDate: new Optional<DateTimeOffset?>(null)), project.MemberId);
+
+        var page = await GetAsync(writerId);
+        Assert.Equal(
+            new[] { NotificationType.TaskDatesChanged, NotificationType.TaskDatesChanged, NotificationType.TaskAssigned },
+            page.Items.Select(n => n.Type));
+        Assert.Equal(
+            new[]
+            {
+                new NotificationDateChangeNode(TaskDateField.StartDate, null, December(1).UtcDateTime),
+                new NotificationDateChangeNode(TaskDateField.DueDate, December(5).UtcDateTime, null)
+            },
+            page.Items[0].DateChanges);
+        Assert.Equal(
+            new[] { new NotificationDateChangeNode(TaskDateField.DueDate, null, December(5).UtcDateTime) },
+            page.Items[1].DateChanges);
+        Assert.Empty(page.Items[2].DateChanges);
+        Assert.All(page.Items, n =>
+        {
+            Assert.Equal(task.Id, n.Task!.Id);
+            Assert.Equal(project.MemberId, n.Actor!.Id);
+        });
+    }
+
+    [Fact]
+    public async Task After_leaving_the_project_the_date_changes_are_hidden_with_the_task()
+    {
+        var project = await GivenProjectAsync();
+        var writerId = await GivenMemberAsync(project, ProjectRole.Writer);
+        var task = await CreateTaskAsync(project, "Secret launch plan", writerId);
+        await UpdateAsync(new UpdateTaskInput(task.Id, DueDate: December(5)), project.MemberId);
+
+        await RemoveMemberAsync(project, writerId);
+
+        var changed = (await GetAsync(writerId)).Items[0];
+        Assert.Equal(NotificationType.TaskDatesChanged, changed.Type);
+        Assert.Null(changed.Task);
+        Assert.Null(changed.Actor);
+        Assert.Empty(changed.DateChanges);
+    }
+
+    [Fact]
+    public async Task The_date_changes_of_a_deleted_subtask_are_hidden_with_it()
+    {
+        var project = await GivenProjectAsync();
+        var writerId = await GivenMemberAsync(project, ProjectRole.Writer);
+        var parent = await CreateTaskAsync(project, "Login page");
+        var subtask = await CreateTaskAsync(project, "Login tests", writerId, parent.Id);
+        await UpdateAsync(new UpdateTaskInput(subtask.Id, DueDate: December(5)), project.MemberId);
+
+        await DeleteSubtaskAsync(subtask.Id, project.MemberId);
+
+        var changed = (await GetAsync(writerId)).Items[0];
+        Assert.Equal(NotificationType.TaskDatesChanged, changed.Type);
+        Assert.Null(changed.Task);
+        Assert.Equal(project.MemberId, changed.Actor!.Id);
+        Assert.Empty(changed.DateChanges);
+    }
+
+    [Fact]
     public async Task A_notification_saved_while_the_page_is_read_is_counted_on_the_next_read_only()
     {
         var project = await GivenProjectAsync();
@@ -332,7 +403,7 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
         await CreateTaskAsync(project, "Login page", writerId);
         var factory = new ChangeAfterQuery(
             database,
-            sql => sql.Contains("count(*)") && sql.Contains("FROM notifications"),
+            IsTheCount,
             () => CreateTaskAsync(project, "Signup page", writerId));
 
         var during = await new GetNotificationsHandler(factory).HandleAsync(writerId, 1, 20, CancellationToken.None);
@@ -352,7 +423,7 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
         var task = await CreateTaskAsync(project, "Secret launch plan", writerId);
         var factory = new ChangeAfterQuery(
             database,
-            sql => sql.Contains("FROM notifications") && sql.Contains("LIMIT"),
+            IsTheCount,
             () => RemoveMemberAsync(project, writerId));
 
         var during = Assert.Single((await new GetNotificationsHandler(factory).HandleAsync(writerId, 1, 20, CancellationToken.None)).Items);
@@ -373,7 +444,7 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
         var subtask = await CreateTaskAsync(project, "Login tests", writerId, parent.Id);
         var factory = new ChangeAfterQuery(
             database,
-            sql => sql.Contains("FROM projects") && sql.Contains("project_members"),
+            IsTheCount,
             () => DeleteSubtaskAsync(subtask.Id, project.MemberId));
 
         var during = Assert.Single((await new GetNotificationsHandler(factory).HandleAsync(writerId, 1, 20, CancellationToken.None)).Items);
@@ -396,6 +467,8 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
 
         Assert.Equal(message, error.Message);
     }
+
+    private static bool IsTheCount(string sql) => sql.Contains("count(*)") && sql.Contains("FROM notifications");
 
     private sealed class ChangeAfterQuery(PostgresFixture database, Func<string, bool> matches, Func<Task> change)
         : IDbContextFactory<ApplicationDbContext>
@@ -469,6 +542,15 @@ public class GetNotificationsHandlerTests(PostgresFixture database)
                 new TaskNotifier(db))
             .HandleAsync(new MoveTaskInput(taskId, columnId), userId, CancellationToken.None);
     }
+
+    private async Task UpdateAsync(UpdateTaskInput input, Guid userId)
+    {
+        await using var db = database.CreateDbContext();
+        await new UpdateTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskNotifier(db))
+            .HandleAsync(input, userId, CancellationToken.None);
+    }
+
+    private static DateTimeOffset December(int day) => new(2026, 12, day, 0, 0, 0, TimeSpan.Zero);
 
     private async Task DeleteSubtaskAsync(Guid taskId, Guid userId)
     {

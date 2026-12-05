@@ -102,3 +102,8 @@ mutation {
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED`    | Only writers and owners of the project can edit tasks. |
 | `taskId` missing                      | (none)                   | Refused by the schema: the field is required and cannot be null. |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
+
+## Notes
+
+- Setting, changing or clearing `startDate` or `dueDate` notifies the other assignees of the task with `TASK_DATES_CHANGED`, with the old and new days. The same day sent again, with any time or offset, changes nothing and notifies nobody, and the other fields never notify. See [Date changes](../notifications.md#date-changes).
+- Two date edits of the same task at the same moment are saved one after the other: the later one is applied on top of the earlier one, and its notification shows the day the earlier one saved.

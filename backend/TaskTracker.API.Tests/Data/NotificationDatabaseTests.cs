@@ -68,6 +68,34 @@ public class NotificationDatabaseTests(PostgresFixture database)
         Assert.Equal(staying, await db.notifications.Where(n => n.EventId == eventId).Select(n => n.RecipientId).SingleAsync());
     }
 
+    [Fact]
+    public async Task Database_refuses_a_second_change_of_the_same_date_in_one_event()
+    {
+        await using var db = database.CreateDbContext();
+        var (project, taskId) = await GivenTaskAsync(db);
+        var eventId = await InsertEventAsync(db, project.ProjectId, taskId, project.MemberId);
+        await InsertDateChangeAsync(db, eventId, "DueDate");
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => InsertDateChangeAsync(db, eventId, "DueDate"));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, error.SqlState);
+        Assert.Equal("IX_notification_date_changes_EventId_Field", error.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Removing_an_event_removes_its_date_changes()
+    {
+        await using var db = database.CreateDbContext();
+        var (project, taskId) = await GivenTaskAsync(db);
+        var eventId = await InsertEventAsync(db, project.ProjectId, taskId, project.MemberId);
+        await InsertDateChangeAsync(db, eventId, "StartDate");
+        await InsertDateChangeAsync(db, eventId, "DueDate");
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM notification_events WHERE \"Id\" = {eventId}");
+
+        Assert.False(await db.notificationDateChanges.AnyAsync(c => c.EventId == eventId));
+    }
+
     private static async Task<(TestProject Project, Guid TaskId)> GivenTaskAsync(ApplicationDbContext db)
     {
         var project = await TestData.CreateProjectAsync(db);
@@ -88,6 +116,12 @@ public class NotificationDatabaseTests(PostgresFixture database)
             """);
         return eventId;
     }
+
+    private static Task<int> InsertDateChangeAsync(ApplicationDbContext db, Guid eventId, string field) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO notification_date_changes ("Id", "EventId", "Field", "OldDate", "NewDate", "CreatedAt")
+            VALUES ({Guid.NewGuid()}, {eventId}, {field}, NULL, '2026-12-05T00:00:00Z', now())
+            """);
 
     private static Task<int> InsertNotificationAsync(ApplicationDbContext db, Guid eventId, Guid recipientId) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""
