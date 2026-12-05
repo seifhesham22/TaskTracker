@@ -6,6 +6,7 @@ using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Shared.Exceptions;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Tests.Infrastructure;
@@ -350,7 +351,7 @@ public class GetBacklogHandlerTests(PostgresFixture database)
         Guid boardId, string title, Guid? columnId = null, TaskPriority? priority = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(boardId, columnId, title, null, null, priority, null),
             await TestData.OwnerOfBoardAsync(db, boardId),
             CancellationToken.None);

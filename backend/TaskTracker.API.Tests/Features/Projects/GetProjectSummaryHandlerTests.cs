@@ -15,6 +15,7 @@ using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -362,7 +363,7 @@ public class GetProjectSummaryHandlerTests(PostgresFixture database)
         TestProject project, string title, Guid? columnId = null, Guid? parentId = null, Guid? boardId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(boardId ?? project.BoardId, columnId, title, null, null, null, null, parentId),
             project.MemberId,
             CancellationToken.None);
@@ -376,7 +377,8 @@ public class GetProjectSummaryHandlerTests(PostgresFixture database)
                 new TaskLookupService(db, new ProjectMembershipService(database)),
                 new TaskPositionService(db),
                 new TaskCompletionGuard(db),
-                new TaskBlockerGuard(db))
+                new TaskBlockerGuard(db),
+                new TaskNotifier(db))
             .HandleAsync(new MoveTaskInput(taskId, columnId), project.MemberId, CancellationToken.None);
     }
 

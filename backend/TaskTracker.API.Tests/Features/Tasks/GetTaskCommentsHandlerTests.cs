@@ -7,6 +7,7 @@ using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetTaskComments;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -265,7 +266,7 @@ public class GetTaskCommentsHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project, string title, Guid? parentId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, project.BacklogColumnId, title, null, null, null, null, parentId),
             project.MemberId,
             CancellationToken.None);

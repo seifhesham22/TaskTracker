@@ -4,6 +4,7 @@ using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 
 namespace TaskTracker.API.Features.Tasks.CreateTask
@@ -11,7 +12,8 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
     public class CreateTaskHandler(
         ApplicationDbContext db,
         ITaskPositionService positions,
-        IProjectMembershipService membership)
+        IProjectMembershipService membership,
+        ITaskNotifier notifier)
     {
         private record ColumnInfo(Guid Id, string Name, ColumnCategory Category);
         private record BoardInfo(Guid Id, Guid ProjectId, string ProjectKey, ColumnInfo? Column);
@@ -48,7 +50,10 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
             task.ParentTaskId = input.ParentTaskId;
 
             if (input.AssigneeId is Guid newAssigneeId)
+            {
                 task.AssignTo(newAssigneeId);
+                await notifier.TaskAssignedAsync(task, newAssigneeId, userId, ct);
+            }
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
 

@@ -8,6 +8,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.UpdateTask;
 using TaskTracker.API.Shared.Exceptions;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Shared.Tasks;
@@ -260,7 +261,7 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         var project = await TestData.CreateProjectAsync(db);
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, null, "Original title", "Original description", null, TaskPriority.Low, November5),
             project.MemberId,
             CancellationToken.None);
@@ -269,7 +270,7 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     private async Task<TaskDto> GivenSubtaskOfAsync(TaskDto parent)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(parent.BoardId, null, "Subtask", null, null, null, null, parent.Id),
             await TestData.OwnerOfTaskAsync(db, parent.Id),
             CancellationToken.None);

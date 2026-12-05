@@ -3,11 +3,12 @@ using TaskTracker.API.Data;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Shared.Concurrency;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Tasks;
 
 namespace TaskTracker.API.Features.Tasks.UnassignTask
 {
-    public class UnassignTaskHandler(ApplicationDbContext db, ITaskLookupService tasks)
+    public class UnassignTaskHandler(ApplicationDbContext db, ITaskLookupService tasks, ITaskNotifier notifier)
     {
         public Task<TaskNode> HandleAsync(UnassignTaskInput input, Guid userId, CancellationToken ct) =>
             db.RetryOnConflictAsync(() => UnassignAsync(input, userId, ct));
@@ -21,6 +22,7 @@ namespace TaskTracker.API.Features.Tasks.UnassignTask
 
             if (task.Unassign(input.UserId))
             {
+                await notifier.TaskUnassignedAsync(task, input.UserId, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);
             }

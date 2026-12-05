@@ -7,6 +7,7 @@ using TaskTracker.API.Shared.Concurrency;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 
@@ -17,7 +18,8 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
         ITaskLookupService tasks,
         ITaskPositionService positions,
         ITaskCompletionGuard completion,
-        ITaskBlockerGuard blockers)
+        ITaskBlockerGuard blockers,
+        ITaskNotifier notifier)
     {
         public Task<TaskNode> HandleAsync(MoveTaskInput input, Guid userId, CancellationToken ct) =>
             db.RetryOnConflictAsync(() => MoveAsync(input, userId, ct));
@@ -41,7 +43,13 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
                 if (targetCategory == ColumnCategory.Done)
                     await completion.EnsureSubtasksAreDoneAsync(task, task.Project.Key, ct);
 
+                var currentCategory = await db.boardColumns
+                    .Where(c => c.Id == task.ColumnId)
+                    .Select(c => c.Category)
+                    .SingleAsync(ct);
+
                 task.MoveTo(input.ColumnId, await positions.GetNextPositionAsync(input.ColumnId, ct));
+                await notifier.TaskStatusChangedAsync(task, currentCategory, targetCategory, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);
             }

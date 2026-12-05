@@ -13,6 +13,7 @@ using TaskTracker.API.Features.Auth.Logout;
 using TaskTracker.API.Features.Auth.Register;
 using TaskTracker.API.Features.Boards.CreateBoard;
 using TaskTracker.API.Features.Boards.GetBoard;
+using TaskTracker.API.Features.Notifications.GetNotifications;
 using TaskTracker.API.Features.Projects.AddProjectMember;
 using TaskTracker.API.Features.Projects.CreateProject;
 using TaskTracker.API.Features.Projects.GetProjects;
@@ -45,6 +46,7 @@ using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.GraphQL;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Sprints;
 using TaskTracker.API.Shared.Tasks;
@@ -115,6 +117,7 @@ builder.Services.AddScoped<ITaskLookupService, TaskLookupService>();
 builder.Services.AddScoped<ISprintTaskLookupService, SprintTaskLookupService>();
 builder.Services.AddScoped<ITaskDependencyCycleGuard, TaskDependencyCycleGuard>();
 builder.Services.AddScoped<ITaskBlockerGuard, TaskBlockerGuard>();
+builder.Services.AddScoped<ITaskNotifier, TaskNotifier>();
 builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<GetBacklogHandler>();
@@ -147,6 +150,7 @@ builder.Services.AddScoped<RegisterHandler>();
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<GetMeHandler>();
+builder.Services.AddScoped<GetNotificationsHandler>();
 builder.Services.AddDataLoader<ColumnByIdDataLoader>();
 builder.Services.AddDataLoader<AssigneesByTaskIdDataLoader>();
 builder.Services.AddDataLoader<MembersByProjectIdDataLoader>();
@@ -198,6 +202,7 @@ builder.Services
     .AddType<LoginMutation>()
     .AddType<LogoutMutation>()
     .AddType<MeQuery>()
+    .AddType<GetNotificationsQuery>()
     .AddErrorFilter<DomainErrorFilter>()
     .ModifyRequestOptions(o => o.IncludeExceptionDetails = builder.Environment.IsDevelopment());
 

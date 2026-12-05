@@ -853,6 +853,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { addTaskComment(input: { taskId: \"00000000-0000-0000-0000-000000000001\", body: \"No token\" }) { id } }")]
     [InlineData("query { projectSummary(projectId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     [InlineData("mutation { setWorkloadThreshold(input: { projectId: \"00000000-0000-0000-0000-000000000001\", threshold: 3 }) { workloadThreshold } }")]
+    [InlineData("query { notifications { totalCount } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -2924,6 +2925,120 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task AssignTask_and_moveTask_save_notifications_only_for_the_members_they_affect()
+    {
+        TestProject project;
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+        }
+        var blocker = await CreateTaskThroughTheApiAsync(project.BoardId, "API");
+        var blocked = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        foreach (var mutation in new[]
+        {
+            $$"""mutation { assignTask(input: { taskId: "{{blocked.Id}}", userId: "{{writerId}}" }) { id } }""",
+            $$"""mutation { assignTask(input: { taskId: "{{blocker.Id}}", userId: "{{project.MemberId}}" }) { id } }""",
+            $$"""mutation { addTaskDependency(input: { blockingTaskId: "{{blocker.Id}}", blockedTaskId: "{{blocked.Id}}" }) { blockedTask { id } } }""",
+            $$"""mutation { moveTask(input: { taskId: "{{blocker.Id}}", columnId: "{{project.InProgressColumnId}}" }) { id } }""",
+            $$"""mutation { moveTask(input: { taskId: "{{blocker.Id}}", columnId: "{{project.DoneColumnId}}" }) { id } }"""
+        })
+        {
+            var json = await PostGraphQLAsMemberAsync(project, mutation);
+            Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        }
+
+        await using var check = database.CreateDbContext();
+        var saved = await check.notifications
+            .Where(n => n.Event.ProjectId == project.ProjectId)
+            .OrderBy(n => n.Event.CreatedAt)
+            .Select(n => new { n.Event.Type, n.Event.TaskId, n.RecipientId, n.Event.ActorId })
+            .ToListAsync();
+        Assert.Equal(
+            new[]
+            {
+                new { Type = NotificationType.TaskAssigned, TaskId = Guid.Parse(blocked.Id), RecipientId = writerId, ActorId = (Guid?)project.MemberId },
+                new { Type = NotificationType.BlockingTaskDone, TaskId = Guid.Parse(blocker.Id), RecipientId = writerId, ActorId = (Guid?)project.MemberId }
+            },
+            saved);
+    }
+
+    [Fact]
+    public async Task Notifications_show_each_member_only_their_own_and_the_task_only_while_they_can_open_it()
+    {
+        TestProject project;
+        Guid writerId;
+        string ownerEmail;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+            ownerEmail = await db.Users.Where(u => u.Id == project.MemberId).Select(u => u.Email!).SingleAsync();
+        }
+        var (taskId, readableId) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        var assigned = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { assignTask(input: { taskId: "{{taskId}}", userId: "{{writerId}}" }) { id } }
+            """);
+        Assert.False(assigned.TryGetProperty("errors", out var assignErrors), assignErrors.ToString());
+        const string inbox = "query { notifications { totalCount page pageSize totalPages hasNextPage hasPreviousPage items { id type createdAt actor { id email } task { id readableId title projectId boardId } } } }";
+
+        var writerInbox = await SendGraphQLAsync(inbox, TokenFor(writerId));
+        var ownerInbox = await SendGraphQLAsync(inbox, TokenFor(project.MemberId));
+
+        Assert.False(writerInbox.TryGetProperty("errors", out var errors), errors.ToString());
+        var page = writerInbox.GetProperty("data").GetProperty("notifications");
+        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, page.GetProperty("page").GetInt32());
+        Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
+        Assert.Equal(1, page.GetProperty("totalPages").GetInt32());
+        Assert.False(page.GetProperty("hasNextPage").GetBoolean());
+        Assert.False(page.GetProperty("hasPreviousPage").GetBoolean());
+        var notification = Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.Equal("TASK_ASSIGNED", notification.GetProperty("type").GetString());
+        Assert.Equal(project.MemberId.ToString(), notification.GetProperty("actor").GetProperty("id").GetString());
+        Assert.Equal(ownerEmail, notification.GetProperty("actor").GetProperty("email").GetString());
+        var task = notification.GetProperty("task");
+        Assert.Equal(taskId, task.GetProperty("id").GetString());
+        Assert.Equal(readableId, task.GetProperty("readableId").GetString());
+        Assert.Equal("Login page", task.GetProperty("title").GetString());
+        Assert.Equal(project.ProjectId.ToString(), task.GetProperty("projectId").GetString());
+        Assert.Equal(project.BoardId.ToString(), task.GetProperty("boardId").GetString());
+        Assert.False(ownerInbox.TryGetProperty("errors", out var ownerErrors), ownerErrors.ToString());
+        var ownerPage = ownerInbox.GetProperty("data").GetProperty("notifications");
+        Assert.Equal(0, ownerPage.GetProperty("totalCount").GetInt32());
+        Assert.Empty(ownerPage.GetProperty("items").EnumerateArray());
+
+        var removed = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{writerId}}" }) { userId } }
+            """);
+        Assert.False(removed.TryGetProperty("errors", out var removeErrors), removeErrors.ToString());
+        var afterLeaving = await SendGraphQLAsync(inbox, TokenFor(writerId));
+
+        Assert.False(afterLeaving.TryGetProperty("errors", out var leftErrors), leftErrors.ToString());
+        var kept = Assert.Single(afterLeaving.GetProperty("data").GetProperty("notifications").GetProperty("items").EnumerateArray());
+        Assert.Equal(notification.GetProperty("id").GetString(), kept.GetProperty("id").GetString());
+        Assert.Equal("TASK_ASSIGNED", kept.GetProperty("type").GetString());
+        Assert.Equal(notification.GetProperty("createdAt").GetString(), kept.GetProperty("createdAt").GetString());
+        Assert.Equal(JsonValueKind.Null, kept.GetProperty("task").ValueKind);
+        Assert.Equal(JsonValueKind.Null, kept.GetProperty("actor").ValueKind);
+    }
+
+    [Fact]
+    public async Task Notifications_with_a_page_size_over_100_comes_back_with_BAD_USER_INPUT()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+
+        var json = await PostGraphQLAsMemberAsync(project, "query { notifications(pageSize: 101) { totalCount } }");
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Page size must be between 1 and 100.", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task SetWorkloadThreshold_without_a_threshold_is_refused_by_the_schema()
     {
         TestProject project;
@@ -3309,6 +3424,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.False(await db.taskDependencies.AnyAsync(d => d.BlockingTask.ProjectId == project.ProjectId));
         Assert.False(await db.assignees.AnyAsync(a => a.Task.ProjectId == project.ProjectId));
         Assert.False(await db.taskComments.IgnoreQueryFilters().AnyAsync(c => c.Task.ProjectId == project.ProjectId));
+        Assert.False(await db.notificationEvents.AnyAsync(e => e.ProjectId == project.ProjectId));
     }
 
     private async Task<string[]> AssigneeIdsInTasksQueryAsync(TestProject project, string taskId)

@@ -118,3 +118,4 @@ When the task is blocked, the error lists the unfinished blockers in `extensions
 ## Notes
 
 - Get the columns of a board with the [`board`](../queries/board.md) query, or `SELECT "Id", "Name" FROM board_columns ORDER BY "Position";`.
+- Moving a task that blocks others into a `DONE` column, or out of one, notifies the assignees of the open tasks it blocks (`BLOCKING_TASK_DONE` or `BLOCKING_TASK_REOPENED`). Other moves notify nobody. See [Notifications](../notifications.md).

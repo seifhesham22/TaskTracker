@@ -7,6 +7,7 @@ using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.UnassignTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -209,7 +210,7 @@ public class TaskAssigneeHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project, Guid? assigneeId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, null, "Task", null, assigneeId, null, null),
             project.MemberId,
             CancellationToken.None);
@@ -219,14 +220,14 @@ public class TaskAssigneeHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         var membership = new ProjectMembershipService(database);
-        return await new AssignTaskHandler(db, new TaskLookupService(db, membership), membership)
+        return await new AssignTaskHandler(db, new TaskLookupService(db, membership), membership, new TaskNotifier(db))
             .HandleAsync(new AssignTaskInput(taskId, assigneeId), userId, CancellationToken.None);
     }
 
     private async Task UnassignAsync(Guid taskId, Guid assigneeId, Guid userId)
     {
         await using var db = database.CreateDbContext();
-        await new UnassignTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)))
+        await new UnassignTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskNotifier(db))
             .HandleAsync(new UnassignTaskInput(taskId, assigneeId), userId, CancellationToken.None);
     }
 
