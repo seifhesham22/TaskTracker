@@ -19,6 +19,9 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [MemberWorkload](#memberworkload)
 - [ProjectSummary](#projectsummary)
 - [StatusCount](#statuscount)
+- [ProjectForecast](#projectforecast)
+- [ForecastMissingDates](#forecastmissingdates)
+- [ForecastDelay](#forecastdelay)
 - [ProjectSchedule](#projectschedule)
 - [ScheduleDependency](#scheduledependency)
 - [TaskDto](#taskdto)
@@ -30,7 +33,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield), [ForecastStatus](#forecaststatus)
 
 ## Task
 
@@ -244,7 +247,7 @@ One member in [`ProjectWorkload`](#projectworkload).
 
 ## ProjectSummary
 
-Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks are spread over the statuses. What counts is explained on that page.
+Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks are spread over the statuses, and its forecast. What counts is explained on that page.
 
 | Field          | Type                                  | Notes |
 | -------------- | ------------------------------------- | ----- |
@@ -252,6 +255,7 @@ Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks
 | `totalCount`   | `Int!`                                | Tasks counted, subtasks included. The same as `backlog`'s `totalCount` without search or filters |
 | `subtaskCount` | `Int!`                                | How many of those tasks are subtasks |
 | `statuses`     | [`[StatusCount!]!`](#statuscount)     | Always all five statuses, in [`ColumnCategory`](#columncategory) order, also the ones with `0` |
+| `forecast`     | [`ProjectForecast!`](#projectforecast) | When the open tasks should be finished, or why it can't be calculated. Argument `today: DateTime`: the user's local day, used only for `overdueTasks`; the server's UTC day when left out. Calculated only when asked for. See [Forecast](forecast.md) |
 
 ## StatusCount
 
@@ -263,6 +267,40 @@ One status in [`ProjectSummary`](#projectsummary).
 | `count`        | `Int!`                               | Tasks whose column has this category, subtasks included |
 | `subtaskCount` | `Int!`                               | How many of `count` are subtasks |
 | `percent`      | `Float!`                             | `count` as a share of `totalCount`, from 0 to 100, rounded to 2 decimals. `0` when the project has no tasks |
+
+## ProjectForecast
+
+The `forecast` of a [`ProjectSummary`](#projectsummary): when the project's open tasks should be finished. How it is calculated: see [Forecast](forecast.md).
+
+| Field           | Type                                                | Notes |
+| --------------- | --------------------------------------------------- | ----- |
+| `status`        | [`ForecastStatus!`](#forecaststatus)                | Whether a finish could be calculated |
+| `finishDate`    | `DateTime`                                          | The day the last open task should end, after the moves from dependencies. A forecast, not a promise. `null` unless `status` is `CALCULATED` |
+| `finishTask`    | [`Task`](#task)                                     | The task that ends on `finishDate`; the first in backlog order when several do. `null` when `finishDate` is |
+| `openTaskCount` | `Int!`                                              | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS`, subtasks included |
+| `missingDates`  | [`[ForecastMissingDates!]!`](#forecastmissingdates) | Every open task without a `startDate` or `dueDate`, in backlog order. Not empty exactly when `status` is `INCOMPLETE` |
+| `overdueTasks`  | [`[Task!]!`](#task)                                 | Open tasks whose `dueDate` is before `today`, in backlog order. Flagged only: their dates aren't moved |
+| `delayedTasks`  | [`[ForecastDelay!]!`](#forecastdelay)               | Open tasks that their blockers push later than their saved dates, in backlog order |
+
+## ForecastMissingDates
+
+One task that keeps a [`ProjectForecast`](#projectforecast) from being calculated.
+
+| Field     | Type                                 | Notes |
+| --------- | ------------------------------------ | ----- |
+| `task`    | [`Task!`](#task)                     | The open task |
+| `missing` | [`[TaskDateField!]!`](#taskdatefield) | `START_DATE`, `DUE_DATE` or both, in that order. Never empty |
+
+## ForecastDelay
+
+One task that its blockers push later, in a [`ProjectForecast`](#projectforecast). The projected days are never saved: the task keeps its own dates.
+
+| Field                | Type             | Notes |
+| -------------------- | ---------------- | ----- |
+| `task`               | [`Task!`](#task) | The delayed task, with its saved `startDate` and `dueDate` |
+| `blockedBy`          | [`Task!`](#task) | The open blocker that sets the new start: the one that ends last, the first in backlog order on a tie |
+| `projectedStartDate` | `DateTime!`      | The day after `blockedBy` ends in the forecast |
+| `projectedDueDate`   | `DateTime!`      | `projectedStartDate` plus the task's length in days |
 
 ## ProjectSchedule
 
@@ -433,6 +471,10 @@ Returned by [`login`](mutations/login.md).
 ### TaskHistoryField
 
 `TITLE`, `DESCRIPTION`, `PRIORITY`, `STATUS`, `START_DATE`, `DUE_DATE`, `STORY_POINTS`, `ASSIGNEE_ADDED`, `ASSIGNEE_REMOVED`: what a [`TaskFieldChange`](#taskfieldchange) changed. Which change records each one: see [What is recorded](queries/taskHistory.md#what-is-recorded).
+
+### ForecastStatus
+
+`CALCULATED`, `INCOMPLETE`, `NO_OPEN_TASKS`: whether a [`ProjectForecast`](#projectforecast) has a finish date. See [Status](forecast.md#status).
 
 ### SprintStatus
 

@@ -15,7 +15,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`workload`](queries/workload.md) | query | yes | Each member's open tasks with counts, to compare workloads, and who is above the project's threshold; owner only |
 | [`setWorkloadThreshold`](mutations/setWorkloadThreshold.md) | mutation | yes | Saves the number of open tasks (1 to 100) above which the workload flags a member as overloaded; owner only |
 | [`schedule`](queries/schedule.md) | query | yes | Every task of a project with its dates, and the dependencies between them, for a timeline (Gantt chart) |
-| [`projectSummary`](queries/projectSummary.md) | query | yes | How many of a project's tasks are in each status and what share that is, counted like the board and the backlog |
+| [`projectSummary`](queries/projectSummary.md) | query | yes | How many of a project's tasks are in each status and what share that is, counted like the board and the backlog, and the forecast finish of its open tasks |
 | [`projects`](queries/projects.md) | query | yes | The projects of the logged-in user, with their boards and members: the active ones, or the archived ones with `archived: true` |
 | [`createProject`](mutations/createProject.md) | mutation | yes | Creates a project with a default board; the logged-in user becomes its owner |
 | [`archiveProject`](mutations/archiveProject.md) | mutation | yes | Takes a project out of active work without deleting anything; members can still read it, nobody can change it; owner only |
@@ -43,7 +43,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`taskHistory`](queries/taskHistory.md) | query | yes | The history of a task, newest first, in pages: who changed which field, when, from what to what; nobody can edit it, and it is kept for 90 days |
 | [`notifications`](queries/notifications.md) | query | yes | The logged-in user's own notifications, newest first, in pages: what happened, when, who did it and the task, shown only while they can still open it |
 
-Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members, and how each member reads their own, is in [notifications.md](notifications.md).
+Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). How the forecast finish of a project is calculated from them, and when it is incomplete, is in [forecast.md](forecast.md). Which changes notify which members, and how each member reads their own, is in [notifications.md](notifications.md).
 
 ## Authentication
 
@@ -127,6 +127,9 @@ workload(projectId) ──► ProjectWorkload ──► members ──► Member
 schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
                                        └──► dependencies ──► ScheduleDependency
 projectSummary(projectId) ──► ProjectSummary ──► statuses ──► StatusCount
+                                            └──► forecast(today) ──► ProjectForecast ──► finishTask, overdueTasks ──► Task
+                                                                                    ├──► missingDates ──► ForecastMissingDates ──► task ──► Task
+                                                                                    └──► delayedTasks ──► ForecastDelay ──► task, blockedBy ──► Task
 taskComments(taskId, page, pageSize) ──► TaskCommentPage ──► items ──► TaskComment ──► author ──► User
 taskHistory(taskId, page, pageSize) ──► TaskHistoryPage ──► items ──► TaskHistoryEntry ──► actor ──► User
                                                                                        └──► changes ──► TaskFieldChange ──► assignee ──► User

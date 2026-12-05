@@ -4,6 +4,8 @@ Returns everything a timeline (Gantt chart) of one project needs, in one request
 
 The dates are the saved ones. The API doesn't calculate or guess dates, and clients shouldn't either: a task is drawn at its `startDate` and `dueDate` as they are. How dates work (days, time zones, which dates a task can have) is in [Task dates](../task-dates.md).
 
+The [forecast](../forecast.md) of [`projectSummary`](projectSummary.md) calculates when the open tasks should finish, and which tasks their blockers would push later (`delayedTasks`). It never changes the saved dates, so the schedule always shows the saved ones. A timeline that wants to show a pushed task can take its projected days from `delayedTasks`.
+
 **Needs a token**: send `Authorization: Bearer <accessToken>` (see [Authentication](../README.md#authentication)).
 
 **Members only**: the user in the token must be a member of the project, with any role (`READER`, `WRITER` or `OWNER`). For anyone else the project doesn't seem to exist: they get the same `NOT_FOUND` as for an unknown id. See [Project access](../README.md#project-access).
