@@ -293,7 +293,7 @@ One dependency in a [`ProjectForecast`](#projectforecast) whose saved dates over
 | -------------- | ---------------- | ----- |
 | `blockingTask` | [`Task!`](#task) | The task that must be done first, with its saved `dueDate` |
 | `blockedTask`  | [`Task!`](#task) | The task that waits for it, with its saved `startDate`, which is on or before `blockingTask.dueDate` |
-| `overlapDays`  | `Int!`           | The days both are planned at once, both days included: `blockingTask.dueDate` − `blockedTask.startDate` + 1. At least 1 |
+| `overlapDays`  | `Int!`           | The days the blocked task is planned on or before `blockingTask.dueDate`, both days included: from `blockedTask.startDate` to the earlier of `blockingTask.dueDate` and `blockedTask.dueDate` (to `blockingTask.dueDate` when the blocked task has no due date). At least 1 |
 
 ## ProjectSchedule
 

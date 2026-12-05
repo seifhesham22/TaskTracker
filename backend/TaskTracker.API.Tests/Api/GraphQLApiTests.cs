@@ -3046,6 +3046,33 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task ProjectSummary_forecast_counts_only_the_overlapping_days_of_a_blocked_task_inside_its_blockers_dates()
+    {
+        TestProject project;
+        await using (var db = database.CreateDbContext())
+            project = await TestData.CreateProjectAsync(db);
+        var (blockingId, blockingKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "Long blocker");
+        var (blockedId, blockedKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "Short blocked task");
+        var planned = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation {
+              blocking: updateTask(input: { taskId: "{{blockingId}}", startDate: "2026-12-01T00:00:00Z", dueDate: "2026-12-20T00:00:00Z" }) { id }
+              blocked: updateTask(input: { taskId: "{{blockedId}}", startDate: "2026-12-10T00:00:00Z", dueDate: "2026-12-12T00:00:00Z" }) { id }
+            }
+            """);
+        Assert.False(planned.TryGetProperty("errors", out var planErrors), planErrors.ToString());
+        var linked = await AddTaskDependencyAsync(project, blockingId, blockedId);
+        Assert.False(linked.TryGetProperty("errors", out var linkErrors), linkErrors.ToString());
+
+        var forecast = await ForecastOfAsync(project);
+
+        Assert.Equal("2026-12-20T00:00:00Z", forecast.GetProperty("plannedFinishDate").GetString());
+        var conflict = Assert.Single(forecast.GetProperty("dependencyConflicts").EnumerateArray());
+        Assert.Equal(blockingKey, conflict.GetProperty("blockingTask").GetProperty("readableId").GetString());
+        Assert.Equal(blockedKey, conflict.GetProperty("blockedTask").GetProperty("readableId").GetString());
+        Assert.Equal(3, conflict.GetProperty("overlapDays").GetInt32());
+    }
+
+    [Fact]
     public async Task ProjectSummary_forecast_of_a_project_without_remaining_work_has_no_estimate()
     {
         TestProject project;

@@ -106,7 +106,10 @@ When `plannedFinishDate` is before today, every remaining task is overdue and th
 - A dependency (see [`addTaskDependency`](mutations/addTaskDependency.md)) **conflicts** when the blocked task is planned to start on or before the day its blocking task is due: `blockedTask.startDate` is on or before `blockingTask.dueDate`.
 - **Only when both dates are known.** Without the blocking task's `dueDate` or the blocked task's `startDate`, there is no conflict. A missing date or a missing link is never a missing input for the estimate.
 - **Only between remaining tasks.** A dependency with a done or cancelled task on either side is no conflict.
-- `overlapDays` is the number of days both tasks are planned at once, both days included: a blocking task due December 12 and a blocked task starting December 10 overlap 3 days (10, 11 and 12).
+- `overlapDays` is the number of days the blocked task is planned on or before its blocking task's due day, both days included: from the blocked task's `startDate` to the earlier of the two `dueDate`s, or to the blocking task's `dueDate` when the blocked task has none. The blocking task's `startDate` isn't used. For example:
+  - a blocking task due December 12 and a blocked task from December 10 to 16 overlap 3 days (10, 11 and 12);
+  - a blocking task from December 1 to 20 and a blocked task from December 10 to 12 overlap 3 days too: the blocked task's whole plan;
+  - a blocked task starting on its blocking task's due day overlaps 1 day.
 - Each conflict is listed once, in backlog order of the blocked task, then of the blocking task. The warning `DEPENDENCY_CONFLICTS` is set.
 - **It is only a warning.** No date is moved, neither the saved ones nor the estimate. A blocking task from December 1 to 12 and a blocked task from December 10 to 16 give the estimate December 16, with one conflict of 3 days.
 - It goes away when a `WRITER` or the `OWNER` changes the dates with [`updateTask`](mutations/updateTask.md), or when the blocking task is done.
@@ -148,7 +151,7 @@ The tasks and the dependencies are read at the same moment, so a change saved du
 
 - `PLANNED_FINISH_IN_PAST`: show the date with an "Overdue, needs replanning" warning.
 - `OVERDUE_TASKS`: flag the tasks in `overdueTasks`.
-- `DEPENDENCY_CONFLICTS`: show each conflict as a warning, for example "TES-4 starts 3 days before TES-2 is due".
+- `DEPENDENCY_CONFLICTS`: show each conflict as a warning, for example "TES-4 overlaps TES-2 by 3 days".
 - Read `plannedFinishDate` and the task dates as days: see [Reading a date](task-dates.md#reading-a-date).
 
 ## Response

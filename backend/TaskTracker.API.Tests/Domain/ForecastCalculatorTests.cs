@@ -226,6 +226,25 @@ public class ForecastCalculatorTests
             Assert.Equal(overlapDays, Assert.Single(conflicts).OverlapDays);
     }
 
+    [Theory]
+    [InlineData(1, 20, 10, 12, 3)]
+    [InlineData(1, 20, 10, 10, 1)]
+    [InlineData(1, 12, 10, 16, 3)]
+    [InlineData(1, 10, 10, 20, 1)]
+    [InlineData(null, 12, 10, 16, 3)]
+    [InlineData(1, 12, 10, null, 3)]
+    [InlineData(11, 12, 10, 10, 1)]
+    public void Overlap_days_run_from_the_blocked_start_to_the_earlier_due_day(
+        int? blockingStart, int blockingDue, int blockedStart, int? blockedDue, int overlapDays)
+    {
+        var blocking = Task(blockingStart is int start ? Day(start) : null, Day(blockingDue));
+        var blocked = Task(Day(blockedStart), blockedDue is int due ? Day(due) : null);
+
+        var conflict = Assert.Single(Calculate([blocking, blocked], (blocking, blocked)).DependencyConflicts);
+
+        Assert.Equal(overlapDays, conflict.OverlapDays);
+    }
+
     [Fact]
     public void A_dependency_is_only_checked_when_both_relevant_dates_are_known()
     {

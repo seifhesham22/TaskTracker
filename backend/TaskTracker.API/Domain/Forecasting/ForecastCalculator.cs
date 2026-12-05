@@ -59,8 +59,11 @@ namespace TaskTracker.API.Domain.Forecasting
                 if (blocking.task.DueDate is DateTime blockerDue
                     && blocked.task.StartDate is DateTime blockedStart
                     && blockedStart <= blockerDue)
+                {
+                    var overlapEnd = blocked.task.DueDate < blockerDue ? blocked.task.DueDate.Value : blockerDue;
                     conflicts.Add((blocked.index, blocking.index, new DependencyConflict(
-                        dependency.BlockingTaskId, dependency.BlockedTaskId, (blockerDue - blockedStart).Days + 1)));
+                        dependency.BlockingTaskId, dependency.BlockedTaskId, (overlapEnd - blockedStart).Days + 1)));
+                }
             }
 
             return conflicts
