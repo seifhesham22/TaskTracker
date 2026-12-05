@@ -103,6 +103,7 @@ export function TasksPage() {
   }, [board, setActiveProject]);
 
   const isCreated = searchParams.get('created') === 'true';
+  const initialSelectedTaskId = searchParams.get('taskId');
   const queryProjectName = searchParams.get('projectName');
   const targetProjectName = queryProjectName || board?.projectName || 'project';
   const createdBanner = isCreated
@@ -132,6 +133,7 @@ export function TasksPage() {
         onLogin={handleLogin}
         createdBanner={createdBanner}
         backToBoardsUrl={backToBoardsUrl}
+        initialSelectedTaskId={initialSelectedTaskId}
         isCreatingTask={isCreatingTask}
         createTaskError={createTaskError}
         savingTaskIds={savingTaskIds}

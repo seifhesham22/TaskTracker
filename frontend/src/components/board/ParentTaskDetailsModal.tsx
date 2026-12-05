@@ -36,6 +36,7 @@ export interface ParentTaskDetailsModalProps {
   readonly onMoveTask?: (taskId: string, targetColumnId: string) => Promise<boolean>;
   readonly onAddSubtask?: () => void;
   readonly onEdit?: () => void;
+  readonly onManageSchedule?: () => void;
   readonly onManageDependencies?: () => void;
   readonly onChangeAssignee?: () => void;
   readonly userRole?: string | null;
@@ -62,6 +63,7 @@ export function ParentTaskDetailsModal({
   onMoveTask,
   onAddSubtask,
   onEdit,
+  onManageSchedule,
   onManageDependencies,
   onChangeAssignee,
   userRole,
@@ -201,11 +203,10 @@ export function ParentTaskDetailsModal({
               <div className="parent-details-title-row">
                 <h3 className="parent-details-title">{focusedSubtask.title}</h3>
                 <span
-                  className={`parent-details-badge ${
-                    focusedSubtask.status === ColumnCategory.Done
+                  className={`parent-details-badge ${focusedSubtask.status === ColumnCategory.Done
                       ? 'parent-details-badge--done'
                       : 'parent-details-badge--inprogress'
-                  }`}
+                    }`}
                   data-testid="subtask-status-badge"
                 >
                   <StatusIcon category={focusedSubtask.status} />
@@ -253,13 +254,12 @@ export function ParentTaskDetailsModal({
                 {task.title}
               </h2>
               <span
-                className={`parent-details-badge ${
-                  isParentDone
+                className={`parent-details-badge ${isParentDone
                     ? 'parent-details-badge--done'
                     : task.status === ColumnCategory.InProgress
-                    ? 'parent-details-badge--inprogress'
-                    : 'parent-details-badge--default'
-                }`}
+                      ? 'parent-details-badge--inprogress'
+                      : 'parent-details-badge--default'
+                  }`}
                 data-testid="parent-status-badge"
               >
                 <StatusIcon category={task.status} />
@@ -348,16 +348,12 @@ export function ParentTaskDetailsModal({
                 <div className="task-details-row">
                   <span>Priority: {formatPriority(task.priority)}</span>
                 </div>
-                {task.startDate && (
-                  <div className="task-details-row">
-                    <span>Start date: {formatDisplayDate(task.startDate)}</span>
-                  </div>
-                )}
-                {task.dueDate && (
-                  <div className="task-details-row">
-                    <span>Due date: {formatDisplayDate(task.dueDate)}</span>
-                  </div>
-                )}
+                <div className="task-details-row" data-testid="task-details-start-date">
+                  <span>Start date: {formatDisplayDate(task.startDate)}</span>
+                </div>
+                <div className="task-details-row" data-testid="task-details-due-date">
+                  <span>Due date: {formatDisplayDate(task.dueDate)}</span>
+                </div>
                 <div className="task-details-row">
                   <span data-testid="task-details-assignee-name">Assignee: {assigneeNames || 'Unassigned'}</span>
                   {onChangeAssignee && userRole?.toUpperCase() !== 'READER' && (
@@ -377,59 +373,57 @@ export function ParentTaskDetailsModal({
             {/* Dependencies Section */}
             {Boolean(
               (task.blockedBy && task.blockedBy.length > 0) ||
-                (task.blocks && task.blocks.length > 0)
+              (task.blocks && task.blocks.length > 0)
             ) && (
-              <section
-                className="parent-details-dependencies-section"
-                aria-label="Dependencies"
-                data-testid="task-dependencies-section"
-              >
-                <div className="parent-details-subtasks-header">
-                  <h3 className="parent-details-subtasks-heading">Task dependencies</h3>
-                  <span className="parent-details-subtasks-count">
-                    {task.blockedBy && task.blockedBy.length > 0
-                      ? `Blocked by · ${task.blockedBy.length} ${
-                          task.blockedBy.length === 1 ? 'task' : 'tasks'
+                <section
+                  className="parent-details-dependencies-section"
+                  aria-label="Dependencies"
+                  data-testid="task-dependencies-section"
+                >
+                  <div className="parent-details-subtasks-header">
+                    <h3 className="parent-details-subtasks-heading">Task dependencies</h3>
+                    <span className="parent-details-subtasks-count">
+                      {task.blockedBy && task.blockedBy.length > 0
+                        ? `Blocked by · ${task.blockedBy.length} ${task.blockedBy.length === 1 ? 'task' : 'tasks'
                         }`
-                      : `Blocks · ${task.blocks?.length || 0} ${
-                          task.blocks?.length === 1 ? 'task' : 'tasks'
+                        : `Blocks · ${task.blocks?.length || 0} ${task.blocks?.length === 1 ? 'task' : 'tasks'
                         }`}
-                  </span>
-                </div>
-                <div className="parent-details-dependencies-list">
-                  {task.blockedBy?.map((dep) => (
-                    <div
-                      key={dep.id}
-                      className="dependency-preview-card"
-                      data-testid={`blocked-by-${dep.id}`}
-                    >
-                      <div className="dependency-preview-meta">
-                        <span className="dependency-preview-key">{dep.readableId}</span>
-                        <span className="dependency-preview-title">{dep.title}</span>
+                    </span>
+                  </div>
+                  <div className="parent-details-dependencies-list">
+                    {task.blockedBy?.map((dep) => (
+                      <div
+                        key={dep.id}
+                        className="dependency-preview-card"
+                        data-testid={`blocked-by-${dep.id}`}
+                      >
+                        <div className="dependency-preview-meta">
+                          <span className="dependency-preview-key">{dep.readableId}</span>
+                          <span className="dependency-preview-title">{dep.title}</span>
+                        </div>
+                        <div className="dependency-preview-direction">
+                          {dep.readableId} · {dep.title} ↓ must happen before {task.readableId}
+                        </div>
                       </div>
-                      <div className="dependency-preview-direction">
-                        {dep.readableId} · {dep.title} ↓ must happen before {task.readableId}
+                    ))}
+                    {task.blocks?.map((dep) => (
+                      <div
+                        key={dep.id}
+                        className="dependency-preview-card"
+                        data-testid={`blocks-${dep.id}`}
+                      >
+                        <div className="dependency-preview-meta">
+                          <span className="dependency-preview-key">{dep.readableId}</span>
+                          <span className="dependency-preview-title">{dep.title}</span>
+                        </div>
+                        <div className="dependency-preview-direction">
+                          {task.readableId} · {task.title} ↓ must happen before {dep.readableId}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  {task.blocks?.map((dep) => (
-                    <div
-                      key={dep.id}
-                      className="dependency-preview-card"
-                      data-testid={`blocks-${dep.id}`}
-                    >
-                      <div className="dependency-preview-meta">
-                        <span className="dependency-preview-key">{dep.readableId}</span>
-                        <span className="dependency-preview-title">{dep.title}</span>
-                      </div>
-                      <div className="dependency-preview-direction">
-                        {task.readableId} · {task.title} ↓ must happen before {dep.readableId}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+                    ))}
+                  </div>
+                </section>
+              )}
 
             {/* Subtasks Section */}
             <section className="parent-details-subtasks-section" aria-label="Subtasks">
@@ -439,9 +433,8 @@ export function ParentTaskDetailsModal({
                 </h3>
                 {!subtasksLoading && !subtasksUnavailable && (
                   <span
-                    className={`parent-details-subtasks-count ${
-                      isBlocked ? 'parent-details-subtasks-count--highlight' : ''
-                    }`}
+                    className={`parent-details-subtasks-count ${isBlocked ? 'parent-details-subtasks-count--highlight' : ''
+                      }`}
                     data-testid={isBlocked ? 'subtasks-count' : 'subtasks-completion-count'}
                   >
                     {isBlocked
@@ -472,20 +465,18 @@ export function ParentTaskDetailsModal({
                   </p>
                 ) : (
                   <ul
-                    className={`parent-details-subtasks-list ${
-                      isBlocked ? 'parent-details-subtasks-list--blocked' : ''
-                    }`}
+                    className={`parent-details-subtasks-list ${isBlocked ? 'parent-details-subtasks-list--blocked' : ''
+                      }`}
                     data-testid={isBlocked ? 'incomplete-subtasks-list' : 'subtasks-list'}
                     role="list"
                   >
                     {(isBlocked ? incompleteSubtasks : subtasks).map((st) => (
                       <li
                         key={st.id}
-                        className={`parent-details-subtask-item ${
-                          st.status !== ColumnCategory.Done
+                        className={`parent-details-subtask-item ${st.status !== ColumnCategory.Done
                             ? 'parent-details-subtask-item--incomplete'
                             : ''
-                        }`}
+                          }`}
                         data-testid={isBlocked ? `incomplete-subtask-${st.id}` : `subtask-item-${st.id}`}
                         onClick={() => handleToggleSubtask(st)}
                       >
@@ -567,6 +558,16 @@ export function ParentTaskDetailsModal({
                       Edit task
                     </button>
                   )}
+                  {onManageSchedule && (
+                    <button
+                      type="button"
+                      className="button button-outline task-details-btn-schedule"
+                      onClick={onManageSchedule}
+                      data-testid="open-task-schedule-btn"
+                    >
+                      {userRole?.toUpperCase() === 'READER' ? 'View schedule' : 'Task schedule'}
+                    </button>
+                  )}
                   {onManageDependencies && (
                     <button
                       type="button"
@@ -618,6 +619,16 @@ export function ParentTaskDetailsModal({
                       Edit task
                     </button>
                   )}
+                  {onManageSchedule && (
+                    <button
+                      type="button"
+                      className="button button-outline task-details-btn-schedule"
+                      onClick={onManageSchedule}
+                      data-testid="open-task-schedule-btn"
+                    >
+                      {userRole?.toUpperCase() === 'READER' ? 'View schedule' : 'Task schedule'}
+                    </button>
+                  )}
                   {onManageDependencies && (
                     <button
                       type="button"
@@ -640,9 +651,8 @@ export function ParentTaskDetailsModal({
                   )}
                   <button
                     type="button"
-                    className={`button button-dark ${
-                      localCompleting || isCompleting ? 'parent-details-btn-completing' : ''
-                    }`}
+                    className={`button button-dark ${localCompleting || isCompleting ? 'parent-details-btn-completing' : ''
+                      }`}
                     disabled={localCompleting || isCompleting}
                     onClick={handleCompleteParent}
                     data-testid="mark-complete-button"

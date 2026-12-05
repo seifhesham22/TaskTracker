@@ -13,6 +13,8 @@ import {
   type CreateTaskInput,
   type GetBoardTasksOptions,
   type MoveTaskInput,
+  type ProjectScheduleData,
+  type ScheduleDependency,
   type TaskFilterInput,
   type TaskItem,
   type UnassignTaskInput,
@@ -69,6 +71,33 @@ export const UPDATE_TASK_MUTATION = `
   mutation UpdateTask($input: UpdateTaskInput!) {
     updateTask(input: $input) {
       ${GRAPHQL_TASK_FIELDS}
+    }
+  }
+`;
+
+export const GET_SCHEDULE_QUERY = `
+  query GetSchedule($projectId: UUID!) {
+    schedule(projectId: $projectId) {
+      projectId
+      tasks {
+        id
+        readableId
+        number
+        title
+        status
+        startDate
+        dueDate
+        boardId
+        parentTaskId
+        assignees {
+          id
+          userName
+        }
+      }
+      dependencies {
+        blockingTaskId
+        blockedTaskId
+      }
     }
   }
 `;
@@ -607,6 +636,35 @@ export class BoardService {
     }
 
     return this.mapRawTask(result.data.updateTask);
+  }
+
+  async getSchedule(projectId: string): Promise<ProjectScheduleData> {
+    const result = await this.client.post<
+      GraphQLResponse<{
+        schedule: {
+          projectId: string;
+          tasks: RawTask[];
+          dependencies: ScheduleDependency[];
+        };
+      }>
+    >('/graphql', {
+      query: GET_SCHEDULE_QUERY,
+      variables: { projectId },
+    });
+
+    if (result.errors && result.errors.length > 0) {
+      throw BoardService.createApiErrorFromGraphQl(result.errors);
+    }
+
+    if (!result.data?.schedule) {
+      throw new ApiError('Failed to load project schedule.', 500, null);
+    }
+
+    return {
+      projectId: result.data.schedule.projectId,
+      tasks: (result.data.schedule.tasks || []).map((t) => this.mapRawTask(t)),
+      dependencies: result.data.schedule.dependencies || [],
+    };
   }
 
   async assignTask(input: AssignTaskInput): Promise<TaskItem> {

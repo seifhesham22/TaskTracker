@@ -337,3 +337,14 @@ export interface BlockedTaskStartFailure {
   readonly blockers: readonly TaskDependencyRef[];
   readonly message: string;
 }
+
+export interface ScheduleDependency {
+  readonly blockingTaskId: string;
+  readonly blockedTaskId: string;
+}
+
+export interface ProjectScheduleData {
+  readonly projectId: string;
+  readonly tasks: readonly TaskItem[];
+  readonly dependencies: readonly ScheduleDependency[];
+}

@@ -1,4 +1,5 @@
 import { ColumnCategory } from '../../domain/models';
+import { TaskScheduleDomain } from '../../domain/taskSchedule';
 
 export interface DueDateLabelProps {
   readonly dueDate?: string | null;
@@ -6,17 +7,15 @@ export interface DueDateLabelProps {
 }
 
 export function DueDateLabel({ dueDate, status }: DueDateLabelProps) {
-  if (!dueDate) {
+  const dateKey = TaskScheduleDomain.isoToDateKey(dueDate);
+  if (!dateKey) {
     return null;
   }
 
-  const date = new Date(dueDate);
-  if (isNaN(date.getTime())) {
-    return null;
-  }
-
-  const isOverdue = checkIsOverdue(date, status);
-  const formattedDate = date.toLocaleDateString('en-US', {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d));
+  const isOverdue = TaskScheduleDomain.isTaskOverdue(dueDate, status);
+  const formattedDate = utcDate.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -38,16 +37,4 @@ export function DueDateLabel({ dueDate, status }: DueDateLabelProps) {
       <span>{formattedDate}</span>
     </span>
   );
-}
-
-function checkIsOverdue(date: Date, status: ColumnCategory): boolean {
-  if (status === ColumnCategory.Done) {
-    return false;
-  }
-
-  const now = new Date();
-  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const dueUtc = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-
-  return dueUtc < todayUtc;
 }

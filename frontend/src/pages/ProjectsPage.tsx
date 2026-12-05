@@ -143,6 +143,17 @@ export function ProjectsPage() {
                         >
                           Backlog →
                         </Link>
+                        <Link
+                          to={`/projects/${project.id}/timeline`}
+                          className="project-backlog-link"
+                          data-testid={`project-timeline-link-${project.id}`}
+                          onClick={() => {
+                            const firstBoardId = project.boards && project.boards.length > 0 ? project.boards[0].id : null;
+                            setActiveProject(project.id, firstBoardId, project.name);
+                          }}
+                        >
+                          Timeline →
+                        </Link>
                         {project.role?.toUpperCase() === 'OWNER' && (
                           <Link
                             to={`/projects/${project.id}/workload`}
