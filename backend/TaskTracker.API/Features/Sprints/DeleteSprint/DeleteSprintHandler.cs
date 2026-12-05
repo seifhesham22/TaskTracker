@@ -26,6 +26,8 @@ namespace TaskTracker.API.Features.Sprints.DeleteSprint
                 .EnsureCanRead(notFound)
                 .EnsureIsOwner("Only the owner of the project can delete sprints.");
 
+            sprint.Project.EnsureNotArchived();
+
             var tasks = await db.Set<TaskItem>()
                 .IgnoreQueryFilters()
                 .Where(t => t.SprintId == sprint.Id)

@@ -66,6 +66,7 @@ The task already had admin as an assignee; user1 is added next to them:
 | `userId` isn't a member of the task's project | `BAD_USER_INPUT` | User '…' is not a member of project TES, so they can't be assigned to this task. |
 | The task doesn't exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can assign tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | `taskId` or `userId` is missing | (none) | Refused by the schema: the field is required |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 

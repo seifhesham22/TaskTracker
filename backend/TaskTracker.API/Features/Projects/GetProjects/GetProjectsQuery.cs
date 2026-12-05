@@ -14,14 +14,15 @@ namespace TaskTracker.API.Features.Projects.GetProjects
             Guid? userId,
             ClaimsPrincipal claimsPrincipal,
             [Service] GetProjectsHandler handler,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool archived = false)
         {
             var currentUserId = claimsPrincipal.GetUserId();
 
             if (userId is Guid requested && requested != currentUserId)
                 throw new ForbiddenException("You can only list your own projects.");
 
-            return handler.HandleAsync(currentUserId, cancellationToken);
+            return handler.HandleAsync(currentUserId, archived, cancellationToken);
         }
     }
 }

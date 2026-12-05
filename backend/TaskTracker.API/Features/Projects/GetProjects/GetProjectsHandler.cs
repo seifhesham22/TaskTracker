@@ -7,7 +7,7 @@ namespace TaskTracker.API.Features.Projects.GetProjects
 {
     public class GetProjectsHandler(IDbContextFactory<ApplicationDbContext> _db)
     {
-        public async Task<IReadOnlyList<ProjectNode>> HandleAsync(Guid userId, CancellationToken ct)
+        public async Task<IReadOnlyList<ProjectNode>> HandleAsync(Guid userId, bool archived, CancellationToken ct)
         {
             await using var db = await _db.CreateDbContextAsync(ct);
 
@@ -16,7 +16,7 @@ namespace TaskTracker.API.Features.Projects.GetProjects
 
             return await db.projectMembers
                 .AsNoTracking()
-                .Where(x => x.UserId == userId)
+                .Where(x => x.UserId == userId && (x.Project.ArchivedAt != null) == archived)
                 .OrderBy(x => x.Project.Name)
                 .ThenBy(x => x.ProjectId)
                 .Select(x => new ProjectNode(x.Project, x.ProjectRole))

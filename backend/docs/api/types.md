@@ -356,7 +356,7 @@ A period of work on a board: planned first, then started, then closed (see [A sp
 
 ## Project
 
-Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/createProject.md).
+Returned by [`projects`](queries/projects.md), [`createProject`](mutations/createProject.md), [`archiveProject`](mutations/archiveProject.md) and [`restoreProject`](mutations/restoreProject.md).
 
 | Field            | Type                              | Notes |
 | ---------------- | --------------------------------- | ----- |
@@ -364,7 +364,9 @@ Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/cr
 | `key`            | `String!`                         | e.g. `TES`. The start of every task's `readableId` |
 | `name`           | `String!`                         | |
 | `description`    | `String`                          | `null` when not set |
-| `role`           | [`ProjectRole!`](#projectrole)    | The role of the user the projects were asked for. Always `OWNER` from `createProject` |
+| `role`           | [`ProjectRole!`](#projectrole)    | The role of the user the projects were asked for. Always `OWNER` from `createProject`, `archiveProject` and `restoreProject` |
+| `isArchived`     | `Boolean!`                        | `true` while the project is archived: members can read it, nobody can change it. See [Archived projects](README.md#archived-projects) |
+| `archivedAt`     | `DateTime`                        | When the project was archived. `null` when it isn't archived |
 | `boards`         | [`[Board!]!`](#board)             | In board order. Deleted boards are left out |
 | `sprints`        | [`[Sprint!]!`](#sprint)           | Every sprint of every board: the started ones (active and closed) by `startDate`, then the planned ones in the order they were created. An empty list when the project has no sprints |
 | `projectMembers` | [`[ProjectMember!]!`](#projectmember) | Sorted by user name |

@@ -52,7 +52,7 @@ public class CreateProjectHandlerTests(PostgresFixture database)
 
         var created = await CreateAsync(new CreateProjectInput($"{UniquePrefix()} Website"), userId);
 
-        var listed = Assert.Single(await new GetProjectsHandler(database).HandleAsync(userId, CancellationToken.None));
+        var listed = Assert.Single(await new GetProjectsHandler(database).HandleAsync(userId, false, CancellationToken.None));
         Assert.Equal(created.Id, listed.Id);
         Assert.Equal(ProjectRole.Owner, listed.Role);
     }

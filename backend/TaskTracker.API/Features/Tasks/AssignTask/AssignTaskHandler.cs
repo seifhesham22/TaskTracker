@@ -21,6 +21,7 @@ namespace TaskTracker.API.Features.Tasks.AssignTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can assign tasks.");
+            task.Project.EnsureNotArchived();
 
             await membership.EnsureCanBeAssignedAsync(task.ProjectId, task.Project.Key, input.UserId, ct);
             await db.Entry(task).Collection(t => t.Assignees).LoadAsync(ct);

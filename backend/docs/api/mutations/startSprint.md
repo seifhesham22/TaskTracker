@@ -74,6 +74,7 @@ mutation {
 | ---- | ----------------- | ------- |
 | The sprint doesn't exist, its board or project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can start sprints. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | The sprint is already active | `BAD_USER_INPUT` | Sprint 'Sprint 3' has already started. |
 | The sprint is closed | `BAD_USER_INPUT` | Sprint 'Sprint 3' is closed, so it can't start again. |
 | Another sprint of the board is active | `BAD_USER_INPUT` | Sprint 'Sprint 2' is already active on this board. Close it before you start another one. |

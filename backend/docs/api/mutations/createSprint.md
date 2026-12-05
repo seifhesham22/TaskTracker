@@ -82,6 +82,7 @@ mutation {
 | ---- | ----------------- | ------- |
 | The board doesn't exist, was deleted, its project was deleted, or the user isn't a member | `NOT_FOUND` | Board '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can create sprints. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | The name is empty or only spaces | `BAD_USER_INPUT` | Sprint name cannot be empty or only spaces. |
 | The name is longer than 100 characters | `BAD_USER_INPUT` | Sprint name cannot be longer than 100 characters. |
 | The board already has a sprint with that name | `BAD_USER_INPUT` | A sprint named 'Sprint 3' already exists on this board. |

@@ -27,7 +27,7 @@ namespace TaskTracker.API.Features.Tasks.GetTasks
             await using var db = await _db.CreateDbContextAsync(ct);
 
             var tasks = boardId is null
-                ? db.Set<TaskItem>().AsNoTracking().Where(x => projectIds.Contains(x.ProjectId))
+                ? db.Set<TaskItem>().AsNoTracking().Where(x => projectIds.Contains(x.ProjectId) && x.Project.ArchivedAt == null)
                 : db.Set<TaskItem>().AsNoTracking().Where(x => x.BoardId == boardId);
 
             if (where is not null)

@@ -33,6 +33,7 @@ namespace TaskTracker.API.Features.Projects.AddProjectMember
                 throw new NotFoundException($"Project '{input.ProjectId}' was not found.");
 
             role.EnsureCanEdit("Only writers and owners of the project can add members.");
+            project.EnsureNotArchived();
 
             var account = await users.FindByEmailAsync(email)
                 ?? throw new NotFoundException($"No account with the email '{email}' was found.");

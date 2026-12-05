@@ -37,6 +37,18 @@ public class DomainErrorFilterTests
     }
 
     [Fact]
+    public void An_archived_project_gets_the_PROJECT_ARCHIVED_code_and_its_own_message()
+    {
+        const string message = "Project 'Website' is archived, so it can't change. The owner can restore it to make changes again.";
+
+        var error = _filter.OnError(ErrorFrom(new ProjectArchivedException(message)));
+
+        Assert.Equal("PROJECT_ARCHIVED", error.Code);
+        Assert.Equal(message, error.Message);
+        Assert.Null(error.Exception);
+    }
+
+    [Fact]
     public void Invalid_credentials_get_the_INVALID_CREDENTIALS_code_and_the_generic_message()
     {
         var error = _filter.OnError(ErrorFrom(new InvalidCredentialsException("Invalid email or password.")));

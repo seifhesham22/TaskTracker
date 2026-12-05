@@ -18,6 +18,7 @@ namespace TaskTracker.API.Features.Tasks.DeleteSubtask
         {
             var (subtask, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can delete subtasks.");
+            subtask.Project.EnsureNotArchived();
 
             var projectKey = subtask.Project.Key;
             var readableId = TaskItem.ReadableId(projectKey, subtask.Number);

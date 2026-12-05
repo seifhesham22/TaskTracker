@@ -69,6 +69,7 @@ mutation {
 | ---- | ----------------- | ------- |
 | The sprint doesn't exist, its board or project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can change the tasks of a sprint. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | The sprint is closed | `BAD_USER_INPUT` | Sprint 'Sprint 3' is closed, so its tasks can't change. |
 | A task doesn't exist, was deleted, is on a deleted board, or is in a project the user isn't a member of | `NOT_FOUND` | Task '…' was not found. |
 | A task is on another board (of this or another project the user is a member of) | `BAD_USER_INPUT` | TES-7 is on another board. A sprint can only have tasks of its own board. |

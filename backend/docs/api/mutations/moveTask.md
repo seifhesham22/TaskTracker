@@ -69,6 +69,7 @@ mutation {
 | --------------------------------- | ----------------- | ------- |
 | Task does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can move tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | Column is not on the task's board | `NOT_FOUND`       | Column '…' was not found on board '…'. |
 | Moving a task into an `IN_PROGRESS` or `DONE` column while a task that blocks it is not done | `BAD_USER_INPUT` | TES-8 is blocked by these 2 unfinished tasks: TES-3 (Design the API), TES-5 (Set up the database). It can't be started until they are done. |
 | Moving a parent into a Done column while a subtask is not done | `BAD_USER_INPUT` | TES-5 can't be completed while these 2 subtasks are not done: TES-6 (Write tests), TES-7 (Review). |

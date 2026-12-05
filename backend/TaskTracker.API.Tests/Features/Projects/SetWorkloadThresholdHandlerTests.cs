@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Domain.Exceptions;
+using TaskTracker.API.Features.Projects.ArchiveProject;
 using TaskTracker.API.Features.Projects.GetWorkload;
 using TaskTracker.API.Features.Projects.Nodes;
 using TaskTracker.API.Features.Projects.RemoveProjectMember;
@@ -175,6 +176,35 @@ public class SetWorkloadThresholdHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task The_threshold_of_an_archived_project_cannot_change()
+    {
+        var project = await GivenProjectAsync();
+        await ArchiveAsync(project);
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() => SetAsync(project, 2));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedThresholdAsync(project));
+    }
+
+    [Fact]
+    public async Task A_threshold_sent_while_the_project_is_being_archived_is_not_saved()
+    {
+        var project = await GivenProjectAsync();
+        await using var db = database.CreateDbContext(new RunOnceAfterQuery(
+            sql => sql.Contains("FROM projects"),
+            () => ArchiveAsync(project)));
+        var membership = new ProjectMembershipService(database);
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() =>
+            new SetWorkloadThresholdHandler(db, membership, new GetWorkloadHandler(database, membership))
+                .HandleAsync(new SetWorkloadThresholdInput(project.ProjectId, 2), project.MemberId, CancellationToken.None));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        Assert.Equal(Project.DefaultWorkloadThreshold, await SavedThresholdAsync(project));
+    }
+
+    [Fact]
     public async Task A_failure_while_saving_keeps_the_old_threshold()
     {
         var project = await GivenProjectAsync();
@@ -230,6 +260,13 @@ public class SetWorkloadThresholdHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         return await TestData.CreateProjectAsync(db);
+    }
+
+    private async Task ArchiveAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        await new ArchiveProjectHandler(db, new ProjectMembershipService(database))
+            .HandleAsync(new ArchiveProjectInput(project.ProjectId), project.MemberId, CancellationToken.None);
     }
 
     private async Task<Guid> GivenMemberAsync(TestProject project, ProjectRole role)

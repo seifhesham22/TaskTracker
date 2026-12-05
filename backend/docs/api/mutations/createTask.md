@@ -87,6 +87,7 @@ mutation {
 | Assignee is not in the project                    | `BAD_USER_INPUT`  | User '…' is not a member of project TES, so they can't be assigned to this task. |
 | Board does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Board '…' was not found. |
 | The user is a `READER` of the project             | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can create tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | Column is not on that board                       | `NOT_FOUND`       | Column '…' was not found on board '…'. |
 | Board has no columns (and no `columnId` was sent) | `BAD_USER_INPUT`  | This board has no columns, so the task can't get a status. |
 | Parent task does not exist, was deleted, or is in a project the user isn't a member of | `NOT_FOUND` | Parent task '…' was not found. |

@@ -856,6 +856,9 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("mutation { setWorkloadThreshold(input: { projectId: \"00000000-0000-0000-0000-000000000001\", threshold: 3 }) { workloadThreshold } }")]
     [InlineData("query { notifications { totalCount } }")]
     [InlineData("query { taskHistory(taskId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
+    [InlineData("query { projects(archived: true) { id } }")]
+    [InlineData("mutation { archiveProject(input: { projectId: \"00000000-0000-0000-0000-000000000001\" }) { id } }")]
+    [InlineData("mutation { restoreProject(input: { projectId: \"00000000-0000-0000-0000-000000000001\" }) { id } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1736,6 +1739,10 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("setWorkloadThreshold", true)]
     [InlineData("taskHistory", false)]
     [InlineData("taskHistory", true)]
+    [InlineData("archiveProject", false)]
+    [InlineData("archiveProject", true)]
+    [InlineData("restoreProject", false)]
+    [InlineData("restoreProject", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1763,6 +1770,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         await AssertTasksUnchangedAsync(project);
         await AssertMembersBoardsAndSprintsUnchangedAsync(project);
         Assert.NotNull(await SavedSprintStateAsync(sprintId));
+        Assert.Null(await SavedArchivedAtAsync(project));
     }
 
     [Theory]
@@ -1793,6 +1801,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("projectSummary")]
     [InlineData("setWorkloadThreshold")]
     [InlineData("taskHistory")]
+    [InlineData("archiveProject")]
+    [InlineData("restoreProject")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1813,6 +1823,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         await AssertTasksUnchangedAsync(project);
         await AssertMembersBoardsAndSprintsUnchangedAsync(project);
         Assert.NotNull(await SavedSprintStateAsync(sprintId));
+        Assert.Null(await SavedArchivedAtAsync(project));
     }
 
     [Theory]
@@ -1884,6 +1895,236 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         var json = await SendGraphQLAsync(AccessQuery(operation, project, taskId, otherTaskId, sprintId), TokenFor(writerId));
 
         Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+    }
+
+    [Fact]
+    public async Task ArchiveProject_moves_the_project_to_the_archived_list_of_every_member_and_restoreProject_brings_it_back()
+    {
+        var (project, taskId, _, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+        var writer = TokenFor(writerId);
+        var commented = await SendGraphQLAsync(AccessQuery("addTaskComment", project, taskId, taskId, sprintId), writer);
+        Assert.False(commented.TryGetProperty("errors", out var commentErrors), commentErrors.ToString());
+        var updated = await SendGraphQLAsync(AccessQuery("updateTask", project, taskId, taskId, sprintId), writer);
+        Assert.False(updated.TryGetProperty("errors", out var updateErrors), updateErrors.ToString());
+        const string archivedList = """
+            query { projects(archived: true) { id isArchived archivedAt role boards { id } sprints { id } projectMembers { userId } } }
+            """;
+        var history = $$"""query { taskHistory(taskId: "{{taskId}}") { totalCount } }""";
+        var comments = $$"""query { taskComments(taskId: "{{taskId}}") { totalCount } }""";
+
+        var archived = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { archiveProject(input: { projectId: "{{project.ProjectId}}" }) { id isArchived archivedAt role } }
+            """);
+
+        var archivedProject = archived.GetProperty("data").GetProperty("archiveProject");
+        Assert.Equal(project.ProjectId.ToString(), archivedProject.GetProperty("id").GetString());
+        Assert.True(archivedProject.GetProperty("isArchived").GetBoolean());
+        Assert.Equal("OWNER", archivedProject.GetProperty("role").GetString());
+        var archivedAt = archivedProject.GetProperty("archivedAt").GetString();
+        Assert.NotNull(archivedAt);
+        Assert.Empty((await SendGraphQLAsync("query { projects { id } }", writer)).GetProperty("data").GetProperty("projects").EnumerateArray());
+        var listed = Assert.Single((await SendGraphQLAsync(archivedList, writer)).GetProperty("data").GetProperty("projects").EnumerateArray());
+        Assert.Equal(project.ProjectId.ToString(), listed.GetProperty("id").GetString());
+        Assert.True(listed.GetProperty("isArchived").GetBoolean());
+        Assert.Equal(archivedAt, listed.GetProperty("archivedAt").GetString());
+        Assert.Equal("WRITER", listed.GetProperty("role").GetString());
+        Assert.Equal(project.BoardId.ToString(), Assert.Single(listed.GetProperty("boards").EnumerateArray()).GetProperty("id").GetString());
+        Assert.Equal(sprintId.ToString(), Assert.Single(listed.GetProperty("sprints").EnumerateArray()).GetProperty("id").GetString());
+        Assert.Equal(2, listed.GetProperty("projectMembers").GetArrayLength());
+        Assert.Empty((await SendGraphQLAsync("query { tasks { id } }", writer)).GetProperty("data").GetProperty("tasks").EnumerateArray());
+        Assert.Equal(2, (await SendGraphQLAsync(AccessQuery("tasks", project, taskId, taskId, sprintId), writer))
+            .GetProperty("data").GetProperty("tasks").GetArrayLength());
+        Assert.Equal(1, (await SendGraphQLAsync(comments, writer)).GetProperty("data").GetProperty("taskComments").GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, (await SendGraphQLAsync(history, writer)).GetProperty("data").GetProperty("taskHistory").GetProperty("totalCount").GetInt32());
+        var again = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { archiveProject(input: { projectId: "{{project.ProjectId}}" }) { archivedAt } }
+            """);
+        Assert.Equal(archivedAt, again.GetProperty("data").GetProperty("archiveProject").GetProperty("archivedAt").GetString());
+
+        var restored = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { restoreProject(input: { projectId: "{{project.ProjectId}}" }) { id isArchived archivedAt role } }
+            """);
+
+        var restoredProject = restored.GetProperty("data").GetProperty("restoreProject");
+        Assert.False(restoredProject.GetProperty("isArchived").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, restoredProject.GetProperty("archivedAt").ValueKind);
+        var active = Assert.Single((await SendGraphQLAsync("query { projects { id isArchived archivedAt } }", writer))
+            .GetProperty("data").GetProperty("projects").EnumerateArray());
+        Assert.Equal(project.ProjectId.ToString(), active.GetProperty("id").GetString());
+        Assert.False(active.GetProperty("isArchived").GetBoolean());
+        Assert.Empty((await SendGraphQLAsync(archivedList, writer)).GetProperty("data").GetProperty("projects").EnumerateArray());
+        Assert.Equal(2, (await SendGraphQLAsync("query { tasks { id } }", writer)).GetProperty("data").GetProperty("tasks").GetArrayLength());
+        var created = await SendGraphQLAsync(AccessQuery("createTask", project, taskId, taskId, sprintId), writer);
+        Assert.False(created.TryGetProperty("errors", out var createErrors), createErrors.ToString());
+    }
+
+    [Theory]
+    [InlineData("createTask")]
+    [InlineData("moveTask")]
+    [InlineData("updateTask")]
+    [InlineData("addTaskDependency")]
+    [InlineData("assignTask")]
+    [InlineData("unassignTask")]
+    [InlineData("rankTask")]
+    [InlineData("deleteSubtask")]
+    [InlineData("addTasksToSprint")]
+    [InlineData("removeTasksFromSprint")]
+    [InlineData("addTaskComment")]
+    [InlineData("createBoard")]
+    [InlineData("addProjectMember")]
+    [InlineData("createSprint")]
+    [InlineData("startSprint")]
+    [InlineData("closeSprint")]
+    [InlineData("deleteSprint")]
+    [InlineData("setWorkloadThreshold")]
+    public async Task Every_change_to_an_archived_project_comes_back_with_PROJECT_ARCHIVED_and_changes_nothing(string operation)
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        await using (var db = database.CreateDbContext())
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        var archivedAt = await SavedArchivedAtAsync(project);
+
+        var json = await PostGraphQLAsMemberAsync(project, AccessQuery(operation, project, taskId, otherTaskId, sprintId));
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("PROJECT_ARCHIVED", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        await AssertTasksUnchangedAsync(project);
+        await AssertMembersBoardsAndSprintsUnchangedAsync(project);
+        Assert.NotNull(await SavedSprintStateAsync(sprintId));
+        Assert.Equal(archivedAt, await SavedArchivedAtAsync(project));
+    }
+
+    [Theory]
+    [InlineData("createTask")]
+    [InlineData("moveTask")]
+    [InlineData("updateTask")]
+    [InlineData("addTaskDependency")]
+    [InlineData("assignTask")]
+    [InlineData("unassignTask")]
+    [InlineData("rankTask")]
+    [InlineData("deleteSubtask")]
+    [InlineData("addTasksToSprint")]
+    [InlineData("removeTasksFromSprint")]
+    [InlineData("addTaskComment")]
+    public async Task A_writer_cannot_change_the_tasks_of_an_archived_project(string operation)
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        }
+
+        var json = await SendGraphQLAsync(AccessQuery(operation, project, taskId, otherTaskId, sprintId), TokenFor(writerId));
+
+        Assert.Equal("PROJECT_ARCHIVED", ErrorCode(json));
+        await AssertTasksUnchangedAsync(project);
+    }
+
+    [Fact]
+    public async Task A_reader_who_tries_to_change_an_archived_project_gets_AUTH_NOT_AUTHORIZED_first()
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid readerId;
+        await using (var db = database.CreateDbContext())
+        {
+            readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        }
+
+        var json = await SendGraphQLAsync(AccessQuery("createTask", project, taskId, otherTaskId, sprintId), TokenFor(readerId));
+
+        Assert.Equal("AUTH_NOT_AUTHORIZED", ErrorCode(json));
+        await AssertTasksUnchangedAsync(project);
+    }
+
+    [Theory]
+    [InlineData("tasks")]
+    [InlineData("board")]
+    [InlineData("backlog")]
+    [InlineData("schedule")]
+    [InlineData("taskComments")]
+    [InlineData("projectSummary")]
+    [InlineData("taskHistory")]
+    public async Task Members_can_still_read_an_archived_project(string operation)
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid readerId;
+        await using (var db = database.CreateDbContext())
+        {
+            readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        }
+
+        var json = await SendGraphQLAsync(AccessQuery(operation, project, taskId, otherTaskId, sprintId), TokenFor(readerId));
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+    }
+
+    [Fact]
+    public async Task The_owner_can_still_read_the_workload_of_an_archived_project()
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        await using (var db = database.CreateDbContext())
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+
+        var json = await PostGraphQLAsMemberAsync(project, AccessQuery("workload", project, taskId, otherTaskId, sprintId));
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+    }
+
+    [Fact]
+    public async Task Members_can_still_be_removed_from_an_archived_project_and_lose_access_to_it()
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        }
+
+        var removed = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { removeProjectMember(input: { projectId: "{{project.ProjectId}}", userId: "{{writerId}}" }) { userId } }
+            """);
+
+        Assert.False(removed.TryGetProperty("errors", out var errors), errors.ToString());
+        var writer = TokenFor(writerId);
+        Assert.Empty((await SendGraphQLAsync("query { projects(archived: true) { id } }", writer)).GetProperty("data").GetProperty("projects").EnumerateArray());
+        Assert.Equal("NOT_FOUND", ErrorCode(await SendGraphQLAsync(AccessQuery("board", project, taskId, otherTaskId, sprintId), writer)));
+        Assert.NotNull(await SavedArchivedAtAsync(project));
+    }
+
+    [Theory]
+    [InlineData("archiveProject", ProjectRole.Writer, "Only the owner of the project can archive it.")]
+    [InlineData("archiveProject", ProjectRole.Reader, "Only the owner of the project can archive it.")]
+    [InlineData("restoreProject", ProjectRole.Writer, "Only the owner of the project can restore it.")]
+    [InlineData("restoreProject", ProjectRole.Reader, "Only the owner of the project can restore it.")]
+    public async Task Archiving_and_restoring_by_a_writer_or_reader_come_back_with_AUTH_NOT_AUTHORIZED_and_change_nothing(
+        string operation, ProjectRole role, string message)
+    {
+        var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
+        Guid memberId;
+        await using (var db = database.CreateDbContext())
+        {
+            memberId = await TestData.AddMemberAsync(db, project.ProjectId, role);
+            if (operation == "restoreProject")
+                await TestData.ArchiveProjectAsync(db, project.ProjectId);
+        }
+        var before = await SavedArchivedAtAsync(project);
+
+        var json = await SendGraphQLAsync(AccessQuery(operation, project, taskId, otherTaskId, sprintId), TokenFor(memberId));
+
+        var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("AUTH_NOT_AUTHORIZED", error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal(message, error.GetProperty("message").GetString());
+        Assert.Equal(before, await SavedArchivedAtAsync(project));
     }
 
     [Fact]
@@ -3493,13 +3734,16 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } } }""",
         "setWorkloadThreshold" => $$"""mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 3 }) { workloadThreshold members { isOverloaded } } }""",
         "taskHistory" => $$"""query { taskHistory(taskId: "{{taskId}}") { totalCount items { createdAt actor { email } changes { field oldValue newValue assignee { email } } } } }""",
+        "archiveProject" => $$"""mutation { archiveProject(input: { projectId: "{{project.ProjectId}}" }) { id isArchived archivedAt } }""",
+        "restoreProject" => $$"""mutation { restoreProject(input: { projectId: "{{project.ProjectId}}" }) { id isArchived archivedAt } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
     private static string NotFoundMessage(string operation, TestProject project, string taskId, string otherTaskId, Guid sprintId) => operation switch
     {
         "tasks" or "board" or "createTask" or "createSprint" => $"Board '{project.BoardId}' was not found.",
-        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" or "projectSummary" or "setWorkloadThreshold" => $"Project '{project.ProjectId}' was not found.",
+        "backlog" or "workload" or "createBoard" or "addProjectMember" or "removeProjectMember" or "schedule" or "projectSummary" or "setWorkloadThreshold"
+            or "archiveProject" or "restoreProject" => $"Project '{project.ProjectId}' was not found.",
         "deleteSubtask" => $"Task '{otherTaskId}' was not found.",
         "startSprint" or "closeSprint" or "deleteSprint" or "addTasksToSprint" or "removeTasksFromSprint" => $"Sprint '{sprintId}' was not found.",
         _ => $"Task '{taskId}' was not found."
@@ -3520,6 +3764,16 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.Equal(project.BoardId, Assert.Single(boards));
         await AssertSprintsUnchangedAsync(project);
         Assert.Equal(Project.DefaultWorkloadThreshold, await SavedWorkloadThresholdAsync(project));
+    }
+
+    private async Task<DateTime?> SavedArchivedAtAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        return await db.projects
+            .IgnoreQueryFilters()
+            .Where(p => p.Id == project.ProjectId)
+            .Select(p => p.ArchivedAt)
+            .SingleAsync();
     }
 
     private async Task<int> SavedWorkloadThresholdAsync(TestProject project)

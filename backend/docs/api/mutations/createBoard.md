@@ -69,6 +69,7 @@ mutation {
 | The project already has a board with that name | `BAD_USER_INPUT` | A board named 'Sprint 2' already exists in this project. |
 | The project doesn't exist, or the user isn't a member of it | `NOT_FOUND` | Project '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can create boards. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | `name` or `projectId` is missing | (none) | Refused by the schema: the field is required |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
