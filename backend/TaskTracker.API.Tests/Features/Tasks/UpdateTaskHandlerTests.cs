@@ -144,6 +144,31 @@ public class UpdateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Saves_a_description_of_10000_characters()
+    {
+        var task = await GivenTaskAsync();
+        var description = new string('x', TaskItem.DescriptionMaxLength);
+
+        await UpdateAsync(new UpdateTaskInput(task.Id, Description: description));
+
+        Assert.Equal(description, (await SavedAsync(task.Id)).GetDescription());
+    }
+
+    [Fact]
+    public async Task Refuses_a_description_longer_than_10000_characters_and_changes_nothing()
+    {
+        var task = await GivenTaskAsync();
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => UpdateAsync(new UpdateTaskInput(
+            task.Id, Title: "Should not be saved", Description: new string('x', TaskItem.DescriptionMaxLength + 1))));
+
+        Assert.Equal("Description cannot be longer than 10000 characters.", error.Message);
+        await AssertUnchangedAsync(task.Id);
+        await using var db = database.CreateDbContext();
+        Assert.False(await db.Set<TaskHistoryEntry>().AnyAsync(e => e.TaskId == task.Id));
+    }
+
+    [Fact]
     public async Task Refuses_a_due_date_before_the_start_date_and_changes_nothing()
     {
         var task = await GivenTaskAsync();

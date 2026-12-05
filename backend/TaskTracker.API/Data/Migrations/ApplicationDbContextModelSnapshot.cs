@@ -790,6 +790,8 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.ToTable("tasks", null, t =>
                         {
+                            t.HasCheckConstraint("CK_tasks_Description_MaxLength", "length(\"DescriptionJson\" #>> '{}') <= 10000");
+
                             t.HasCheckConstraint("CK_tasks_StoryPoints_Range", "\"StoryPoints\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0");

@@ -45,7 +45,7 @@ A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/
 | `number`       | `Int!`               | Number of the task in its project |
 | `readableId`   | `String!`            | Project key and number, e.g. `TES-1` |
 | `title`        | `String!`            | |
-| `description`  | `String`             | `null` when not set |
+| `description`  | `String`             | `null` when not set. At most 10,000 characters |
 | `priority`     | [`TaskPriority`](#taskpriority) | `null` when not set |
 | `startDate`    | `DateTime`           | `null` when not set |
 | `dueDate`      | `DateTime`           | `null` when not set |
@@ -332,7 +332,7 @@ The task as returned by [`createTask`](mutations/createTask.md). It is a flat sh
 | `number`       | `Int!`               | |
 | `boardId`      | `UUID!`              | |
 | `title`        | `String!`            | |
-| `description`  | `String`             | `null` when not set |
+| `description`  | `String`             | `null` when not set. At most 10,000 characters |
 | `status`       | [`ColumnCategory!`](#columncategory) | |
 | `columnId`     | `UUID!`              | |
 | `columnName`   | `String!`            | |

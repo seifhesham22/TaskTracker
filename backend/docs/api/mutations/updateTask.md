@@ -24,7 +24,7 @@ The response is the same [`Task`](../types.md#task) type the [`tasks`](../querie
 | ------------- | -------------- | -------- | ----- |
 | `taskId`      | `UUID`         | yes      | Must be an existing task |
 | `title`       | `String`       | no       | Not empty or only spaces, max 200 characters. Spaces around it are removed |
-| `description` | `String`       | no       | `null` clears it |
+| `description` | `String`       | no       | `null` clears it. At most 10,000 characters, counted after the spaces around it are removed |
 | `priority`    | [`TaskPriority`](../types.md#taskpriority) | no | `null` clears it |
 | `startDate`   | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. `null` clears it. See [Task dates](../task-dates.md) |
 | `dueDate`     | `DateTime`     | no       | A day. Not before the start day; the same day is fine. `null` clears it. See [Task dates](../task-dates.md) |
@@ -96,6 +96,7 @@ mutation {
 | ------------------------------------- | ------------------------ | ------- |
 | Title is empty, only spaces, or `null` | `BAD_USER_INPUT`        | Title cannot be empty or only spaces. |
 | Title longer than 200 characters      | `BAD_USER_INPUT`         | Title cannot be longer than 200 characters. |
+| Description longer than 10,000 characters | `BAD_USER_INPUT`     | Description cannot be longer than 10000 characters. |
 | Due date before the start date        | `BAD_USER_INPUT`         | The due date cannot be before the start date. |
 | Story points under 0 or over 100      | `BAD_USER_INPUT`         | Story points must be between 0 and 100. |
 | Task does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |

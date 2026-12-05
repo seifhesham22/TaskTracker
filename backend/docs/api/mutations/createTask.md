@@ -15,7 +15,7 @@ Creates a task in a column of a board. The task's status is the category of that
 | `boardId`      | `UUID`         | yes      | Must be an existing board |
 | `columnId`     | `UUID`         | no       | A column of that board. Default: the board's first column |
 | `title`        | `String`       | yes      | Not empty or only spaces, max 200 characters |
-| `description`  | `String`       | no       | |
+| `description`  | `String`       | no       | At most 10,000 characters, counted after the spaces around it are removed. Line breaks inside it are kept. Empty or only spaces is saved as `null` |
 | `assigneeId`   | `UUID`         | no       | Must be a member of the board's project |
 | `priority`     | [`TaskPriority`](../types.md#taskpriority) | no | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
 | `startDate`    | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. See [Task dates](../task-dates.md) |
@@ -84,6 +84,7 @@ mutation {
 | ------------------------------------------------- | ----------------- | ------- |
 | Title is empty or only spaces                     | `BAD_USER_INPUT`  | Title cannot be empty or only spaces. |
 | Title longer than 200 characters                  | `BAD_USER_INPUT`  | Title cannot be longer than 200 characters. |
+| Description longer than 10,000 characters         | `BAD_USER_INPUT`  | Description cannot be longer than 10000 characters. |
 | Assignee is not in the project                    | `BAD_USER_INPUT`  | User '…' is not a member of project TES, so they can't be assigned to this task. |
 | Board does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Board '…' was not found. |
 | The user is a `READER` of the project             | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can create tasks. |

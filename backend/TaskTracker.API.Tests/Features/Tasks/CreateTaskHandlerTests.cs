@@ -453,6 +453,34 @@ public class CreateTaskHandlerTests(PostgresFixture database)
         Assert.False(await db.Set<TaskItem>().AnyAsync(t => t.BoardId == project.BoardId));
     }
 
+    [Fact]
+    public async Task Saves_a_description_of_10000_characters()
+    {
+        var project = await GivenProjectAsync();
+        var description = new string('x', TaskItem.DescriptionMaxLength);
+
+        var task = await CreateTaskAsync(TitleOnly(project.BoardId) with { Description = description });
+
+        Assert.Equal(description, task.Description);
+        await using var db = database.CreateDbContext();
+        Assert.Equal(description, (await db.Set<TaskItem>().SingleAsync(t => t.Id == task.Id)).GetDescription());
+    }
+
+    [Fact]
+    public async Task Refuses_a_description_longer_than_10000_characters_and_creates_nothing()
+    {
+        var project = await GivenProjectAsync();
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => CreateTaskAsync(TitleOnly(project.BoardId, "Never saved") with
+        {
+            Description = new string('x', TaskItem.DescriptionMaxLength + 1)
+        }));
+
+        Assert.Equal("Description cannot be longer than 10000 characters.", error.Message);
+        await using var db = database.CreateDbContext();
+        Assert.False(await db.Set<TaskItem>().AnyAsync(t => t.BoardId == project.BoardId));
+    }
+
     private async Task<TestProject> GivenProjectAsync()
     {
         await using var db = database.CreateDbContext();

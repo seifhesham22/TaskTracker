@@ -7,6 +7,7 @@ namespace TaskTracker.API.Domain.Entities
     public class TaskItem : SoftDeletableEntity
     {
         public const int TitleMaxLength = 200;
+        public const int DescriptionMaxLength = 10000;
         public const int MaxStoryPoints = 100;
 
         public int Number { get; private set; }
@@ -73,8 +74,15 @@ namespace TaskTracker.API.Domain.Entities
             Title = trimmed;
         }
 
-        public void SetDescription(string? text) =>
-            DescriptionJson = string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Serialize(text.Trim());
+        public void SetDescription(string? text)
+        {
+            var trimmed = text?.Trim();
+
+            if (trimmed?.Length > DescriptionMaxLength)
+                throw new DomainException($"Description cannot be longer than {DescriptionMaxLength} characters.");
+
+            DescriptionJson = string.IsNullOrEmpty(trimmed) ? null : JsonSerializer.Serialize(trimmed);
+        }
 
         public string? GetDescription() =>
             DescriptionJson is null ? null : JsonSerializer.Deserialize<string>(DescriptionJson);
