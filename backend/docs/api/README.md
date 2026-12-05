@@ -38,7 +38,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`deleteSubtask`](mutations/deleteSubtask.md) | mutation | yes | Deletes one subtask after the user confirms; never its parent or anything else |
 | [`taskComments`](queries/taskComments.md) | query | yes | The discussion of a task: its comments, oldest first, in pages, each with its author and time |
 | [`addTaskComment`](mutations/addTaskComment.md) | mutation | yes | Posts a comment on a task; the server saves the author and the time |
-| [`taskHistory`](queries/taskHistory.md) | query | yes | The history of a task, newest first, in pages: who changed which field, when, from what to what; nobody can edit it |
+| [`taskHistory`](queries/taskHistory.md) | query | yes | The history of a task, newest first, in pages: who changed which field, when, from what to what; nobody can edit it, and it is kept for 90 days |
 | [`notifications`](queries/notifications.md) | query | yes | The logged-in user's own notifications, newest first, in pages: what happened, when, who did it and the task, shown only while they can still open it |
 
 Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members, and how each member reads their own, is in [notifications.md](notifications.md).

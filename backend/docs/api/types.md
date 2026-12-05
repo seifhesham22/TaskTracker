@@ -129,7 +129,7 @@ One page of a task's comments. Returned by [`taskComments`](queries/taskComments
 
 ## TaskHistoryEntry
 
-One saved change of a task, in its history. Returned inside a [`TaskHistoryPage`](#taskhistorypage). Entries can't be changed or deleted.
+One saved change of a task, in its history. Returned inside a [`TaskHistoryPage`](#taskhistorypage). Entries can't be changed, and are deleted automatically after 90 days.
 
 | Field       | Type                                          | Notes |
 | ----------- | --------------------------------------------- | ----- |

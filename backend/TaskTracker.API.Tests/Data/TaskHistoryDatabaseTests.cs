@@ -152,6 +152,53 @@ public class TaskHistoryDatabaseTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Database_lets_a_whole_entry_be_deleted_once_it_is_older_than_the_retention_period()
+    {
+        await using var db = database.CreateDbContext();
+        var (project, taskId) = await GivenTaskAsync(db);
+        var entryId = await InsertEntryAsync(db, taskId, project.MemberId, TimeSpan.FromDays(TaskHistoryEntry.RetentionDays).Add(TimeSpan.FromHours(1)));
+
+        var deleted = await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM task_history WHERE \"Id\" = {entryId}");
+
+        Assert.Equal(1, deleted);
+        Assert.False(await db.taskFieldChanges.IgnoreQueryFilters().AnyAsync(c => c.EntryId == entryId));
+    }
+
+    [Fact]
+    public async Task Database_refuses_to_delete_an_entry_before_the_end_of_the_retention_period()
+    {
+        await using var db = database.CreateDbContext();
+        var (project, taskId) = await GivenTaskAsync(db);
+        var entryId = await InsertEntryAsync(db, taskId, project.MemberId, TimeSpan.FromDays(TaskHistoryEntry.RetentionDays).Subtract(TimeSpan.FromHours(1)));
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM task_history WHERE \"Id\" = {entryId}"));
+
+        Assert.Equal(Refused, error.MessageText);
+        Assert.True(await db.taskHistory.AnyAsync(e => e.Id == entryId));
+    }
+
+    [Fact]
+    public async Task Database_refuses_to_change_an_old_entry_or_delete_one_of_its_changes_alone()
+    {
+        await using var db = database.CreateDbContext();
+        var (project, taskId) = await GivenTaskAsync(db);
+        var entryId = await InsertEntryAsync(db, taskId, project.MemberId, TimeSpan.FromDays(TaskHistoryEntry.RetentionDays + 30));
+
+        var entryError = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"UPDATE task_history SET \"ActorId\" = NULL WHERE \"Id\" = {entryId}"));
+        var changeError = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"UPDATE task_field_changes SET \"NewValue\" = 'Rewritten' WHERE \"EntryId\" = {entryId}"));
+        var deleteError = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM task_field_changes WHERE \"EntryId\" = {entryId}"));
+
+        Assert.All(new[] { entryError, changeError, deleteError }, e => Assert.Equal(Refused, e.MessageText));
+        var saved = await db.taskHistory.AsNoTracking().Include(e => e.Changes).SingleAsync(e => e.Id == entryId);
+        Assert.Equal(project.MemberId, saved.ActorId);
+        Assert.Equal("New title", Assert.Single(saved.Changes).NewValue);
+    }
+
+    [Fact]
     public async Task Database_refuses_an_entry_for_a_task_that_does_not_exist()
     {
         await using var db = database.CreateDbContext();
@@ -174,11 +221,11 @@ public class TaskHistoryDatabaseTests(PostgresFixture database)
         return (project, taskId);
     }
 
-    private static async Task<Guid> InsertEntryAsync(ApplicationDbContext db, Guid taskId, Guid actorId)
+    private static async Task<Guid> InsertEntryAsync(ApplicationDbContext db, Guid taskId, Guid actorId, TimeSpan age = default)
     {
         var entryId = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO task_history ("Id", "TaskId", "ActorId", "CreatedAt") VALUES ({entryId}, {taskId}, {actorId}, now())
+            INSERT INTO task_history ("Id", "TaskId", "ActorId", "CreatedAt") VALUES ({entryId}, {taskId}, {actorId}, now() - {age})
             """);
         await InsertChangeAsync(db, entryId, "Title", "Old title", "New title");
         return entryId;

@@ -11,6 +11,7 @@ namespace TaskTracker.API.Data.SchemaConfigurations
             builder.ToTable("task_history");
 
             builder.HasIndex(x => new { x.TaskId, x.CreatedAt, x.Id });
+            builder.HasIndex(x => x.CreatedAt);
 
             builder.HasOne(x => x.Task).WithMany(x => x.History)
                 .HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);

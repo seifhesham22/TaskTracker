@@ -676,6 +676,8 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.HasIndex("ActorId");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("TaskId", "CreatedAt", "Id");
 
                     b.ToTable("task_history", (string)null);

@@ -4,6 +4,8 @@ namespace TaskTracker.API.Domain.Entities
 {
     public class TaskHistoryEntry : Entity
     {
+        public const int RetentionDays = 90;
+
         public Guid TaskId { get; private set; }
         public TaskItem Task { get; private set; } = null!;
         public Guid? ActorId { get; private set; }

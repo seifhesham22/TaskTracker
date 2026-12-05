@@ -6,7 +6,7 @@ Returns the history of one task: every change made to it, newest first, one page
 
 **Members only**: the user in the token must be a member of the task's project, with any role (`READER`, `WRITER` or `OWNER`). For anyone else, including someone who was removed from the project, the task doesn't seem to exist: they get the same `NOT_FOUND` as for an unknown id. See [Project access](../README.md#project-access).
 
-**Can't be changed**: nobody can edit or delete history, not even the owner of the project. See [Can't be changed](#cant-be-changed).
+**Can't be changed, kept for 90 days**: nobody can edit or delete history, not even the owner of the project. Entries older than 90 days are deleted automatically. See [Can't be changed](#cant-be-changed) and [Kept for 90 days](#kept-for-90-days).
 
 [Back to the API index](../README.md)
 
@@ -55,7 +55,14 @@ Returns the history of one task: every change made to it, newest first, one page
 - There is no mutation to edit or delete history. That is the same for every role, the owner included.
 - The database refuses any change or deletion of an entry, also from tools connected straight to it.
 - An entry is saved together with the change it describes: either both are saved or neither is. A change that fails leaves no entry.
-- The history of a deleted subtask is kept, but it can't be read any more: the subtask answers `NOT_FOUND`.
+- The history of a deleted subtask is kept for the same 90 days, but it can't be read any more: the subtask answers `NOT_FOUND`.
+
+## Kept for 90 days
+
+- Every night at 03:00 UTC, the server deletes the entries saved more than 90 days before, with all their changes.
+- An entry is deleted whole, never one change of it.
+- The entries of the last 90 days can't be deleted, not even by that cleanup: the database refuses it.
+- After the cleanup, `totalCount` counts only the entries that are left. A task whose last change is older than 90 days shows an empty history.
 
 ## Order
 
