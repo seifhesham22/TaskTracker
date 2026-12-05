@@ -132,6 +132,7 @@ builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
 builder.Services.AddScoped<GetProjectSummaryHandler>();
+builder.Services.AddScoped<GetProjectForecastHandler>();
 builder.Services.AddScoped<CreateProjectHandler>();
 builder.Services.AddScoped<AddProjectMemberHandler>();
 builder.Services.AddScoped<RemoveProjectMemberHandler>();
