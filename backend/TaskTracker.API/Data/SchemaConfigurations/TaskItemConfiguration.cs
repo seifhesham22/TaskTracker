@@ -14,6 +14,9 @@ namespace TaskTracker.API.Data.SchemaConfigurations
                 t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0");
                 t.HasCheckConstraint(
                     "CK_tasks_StoryPoints_Range", $"\"StoryPoints\" BETWEEN 0 AND {TaskItem.MaxStoryPoints}");
+                t.HasCheckConstraint(
+                    "CK_tasks_Description_MaxLength",
+                    $"length(\"DescriptionJson\" #>> '{{}}') <= {TaskItem.DescriptionMaxLength}");
             });
 
             builder.Property(x => x.Title).HasMaxLength(TaskItem.TitleMaxLength);

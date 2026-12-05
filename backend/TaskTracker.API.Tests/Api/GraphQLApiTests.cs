@@ -994,6 +994,50 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task A_description_of_10000_characters_is_saved_by_createTask_and_updateTask()
+    {
+        var (boardId, taskId) = await GivenTaskThroughTheApiAsync();
+        var description = new string('x', TaskItem.DescriptionMaxLength);
+
+        var created = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { createTask(input: { boardId: "{{boardId}}", title: "Longest", description: "{{description}}" }) { description } }
+            """);
+        var updated = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", description: "{{description}}" }) { description } }
+            """);
+
+        Assert.Equal(description, created.GetProperty("data").GetProperty("createTask").GetProperty("description").GetString());
+        Assert.Equal(description, updated.GetProperty("data").GetProperty("updateTask").GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public async Task A_description_longer_than_10000_characters_comes_back_with_BAD_USER_INPUT_and_saves_nothing()
+    {
+        var (boardId, taskId) = await GivenTaskThroughTheApiAsync();
+        var tasksQuery = $$"""
+            query { tasks(boardId: "{{boardId}}") { title description } }
+            """;
+        var before = (await PostGraphQLAsOwnerOfBoardAsync(boardId, tasksQuery)).GetProperty("data").GetRawText();
+        var tooLong = new string('x', TaskItem.DescriptionMaxLength + 1);
+
+        var created = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { createTask(input: { boardId: "{{boardId}}", title: "Never saved", description: "{{tooLong}}" }) { id } }
+            """);
+        var updated = await PostGraphQLAsOwnerOfBoardAsync(boardId, $$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", title: "Never saved", description: "{{tooLong}}" }) { id } }
+            """);
+
+        foreach (var json in new[] { created, updated })
+        {
+            var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
+            Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
+            Assert.Equal("Description cannot be longer than 10000 characters.", error.GetProperty("message").GetString());
+            Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        }
+        Assert.Equal(before, (await PostGraphQLAsOwnerOfBoardAsync(boardId, tasksQuery)).GetProperty("data").GetRawText());
+    }
+
+    [Fact]
     public async Task Dates_are_saved_as_the_day_written_whatever_the_time_and_offset()
     {
         TestProject project;
