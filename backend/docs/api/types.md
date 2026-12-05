@@ -11,6 +11,9 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [BacklogPage](#backlogpage)
 - [TaskComment](#taskcomment)
 - [TaskCommentPage](#taskcommentpage)
+- [Notification](#notification)
+- [NotificationTask](#notificationtask)
+- [NotificationPage](#notificationpage)
 - [ProjectWorkload](#projectworkload)
 - [MemberWorkload](#memberworkload)
 - [ProjectSummary](#projectsummary)
@@ -26,7 +29,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype)
 
 ## Task
 
@@ -122,6 +125,44 @@ One page of a task's comments. Returned by [`taskComments`](queries/taskComments
 | `totalPages`      | `Int!`                             | `0` when the task has no comments |
 | `hasNextPage`     | `Boolean!`                         | `page < totalPages` |
 | `hasPreviousPage` | `Boolean!`                         | `page > 1` |
+
+## Notification
+
+One entry in the user's inbox. Returned inside a [`NotificationPage`](#notificationpage).
+
+| Field       | Type                                        | Notes |
+| ----------- | ------------------------------------------- | ----- |
+| `id`        | `UUID!`                                     | |
+| `type`      | [`NotificationType!`](#notificationtype)    | What happened |
+| `createdAt` | `DateTime!`                                 | When it happened, from the server's clock, in UTC with the time of day |
+| `actor`     | [`User`](#user)                             | Who made the change. `null` when the user isn't a member of the project any more, the project was deleted, or that account was deleted |
+| `task`      | [`NotificationTask`](#notificationtask)     | The task it is about, as it is now. `null` when the user can't open it any more: see [Access to the task](queries/notifications.md#access-to-the-task) |
+
+## NotificationTask
+
+The task a [`Notification`](#notification) is about, with what the app needs to show it and open it.
+
+| Field        | Type      | Notes |
+| ------------ | --------- | ----- |
+| `id`         | `UUID!`   | |
+| `readableId` | `String!` | Like `TES-4` |
+| `title`      | `String!` | The current title |
+| `projectId`  | `UUID!`   | The project of the task |
+| `boardId`    | `UUID!`   | The board the task is on |
+
+## NotificationPage
+
+One page of the user's notifications. Returned by [`notifications`](queries/notifications.md).
+
+| Field             | Type                                  | Notes |
+| ----------------- | ------------------------------------- | ----- |
+| `items`           | [`[Notification!]!`](#notification)  | The notifications of this page, newest first. Empty after the last page |
+| `totalCount`      | `Int!`                                | All the notifications of the user, on every page, also those that show no task |
+| `page`            | `Int!`                                | The page that was asked for, from 1 |
+| `pageSize`        | `Int!`                                | The page size that was asked for |
+| `totalPages`      | `Int!`                                | `0` when the user has no notifications |
+| `hasNextPage`     | `Boolean!`                            | `page < totalPages` |
+| `hasPreviousPage` | `Boolean!`                            | `page > 1` |
 
 ## ProjectWorkload
 
@@ -297,7 +338,7 @@ A member of a project. Returned inside [`Project`](#project), and by [`addProjec
 
 ## User
 
-A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), and as the `author` of a [`TaskComment`](#taskcomment). It has no password field of any kind.
+A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), as the `author` of a [`TaskComment`](#taskcomment), and as the `actor` of a [`Notification`](#notification). It has no password field of any kind.
 
 | Field   | Type      | Notes |
 | ------- | --------- | ----- |
@@ -324,6 +365,10 @@ Returned by [`login`](mutations/login.md).
 ### TaskPriority
 
 `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`
+
+### NotificationType
+
+`TASK_ASSIGNED`, `TASK_UNASSIGNED`, `BLOCKING_TASK_DONE`, `BLOCKING_TASK_REOPENED`. Which change makes each one, and who gets it: see [What notifies whom](notifications.md#what-notifies-whom).
 
 ### SprintStatus
 

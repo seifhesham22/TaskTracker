@@ -38,8 +38,9 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`deleteSubtask`](mutations/deleteSubtask.md) | mutation | yes | Deletes one subtask after the user confirms; never its parent or anything else |
 | [`taskComments`](queries/taskComments.md) | query | yes | The discussion of a task: its comments, oldest first, in pages, each with its author and time |
 | [`addTaskComment`](mutations/addTaskComment.md) | mutation | yes | Posts a comment on a task; the server saves the author and the time |
+| [`notifications`](queries/notifications.md) | query | yes | The logged-in user's own notifications, newest first, in pages: what happened, when, who did it and the task, shown only while they can still open it |
 
-Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members is in [notifications.md](notifications.md).
+Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members, and how each member reads their own, is in [notifications.md](notifications.md).
 
 ## Authentication
 
@@ -73,6 +74,7 @@ Everything about a project, its boards and its tasks is for the project's member
 - Membership is checked on every request; the token holds no projects or roles. A removed member loses access with their next request, without logging in again. Added back, they get access again with the new role.
 - A deleted project is gone for everyone: [`projects`](queries/projects.md) doesn't list it, and its boards and tasks answer `NOT_FOUND`.
 - How a client opens a project from the [`projects`](queries/projects.md) list: see [Opening a project](queries/projects.md#opening-a-project).
+- [`notifications`](queries/notifications.md) isn't about one project: it always lists the notifications of the user in the token. It shows a task, and who changed it, only while that user can still open it. See [Access to the task](queries/notifications.md#access-to-the-task).
 - [`createProject`](mutations/createProject.md) is open to every logged-in user, who becomes the owner. [`me`](queries/me.md), [`register`](mutations/register.md), [`login`](mutations/login.md) and [`logout`](mutations/logout.md) aren't about projects.
 
 ## How the schema fits together
@@ -93,6 +95,8 @@ schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
                                        └──► dependencies ──► ScheduleDependency
 projectSummary(projectId) ──► ProjectSummary ──► statuses ──► StatusCount
 taskComments(taskId, page, pageSize) ──► TaskCommentPage ──► items ──► TaskComment ──► author ──► User
+notifications(page, pageSize) ──► NotificationPage ──► items ──► Notification ──► actor ──► User
+                                                                              └──► task ──► NotificationTask
 ```
 
 The `Board` reached through `projects { boards }` and the one from `board(id)` is the same type, so its fields work the same either way.

@@ -1,6 +1,6 @@
 # Notifications
 
-Some changes to tasks notify the members they affect: being assigned to a task or taken off it, and a task that blocks theirs being done or reopened. This page says which changes notify whom. There is no email or push: notifications are only saved for the app to show.
+Some changes to tasks notify the members they affect: being assigned to a task or taken off it, and a task that blocks theirs being done or reopened. This page says which changes notify whom. There is no email or push: notifications are saved, and each member reads their own with [`notifications`](queries/notifications.md).
 
 The server creates every notification by itself while it saves the change. The apps never create them.
 
@@ -45,3 +45,11 @@ A task blocks another one until it is **done** (see [`addTaskDependency`](mutati
 - Changes to a task's title, description, priority, dates or story points, comments, sprint planning and ranking.
 - Deleting a subtask, adding a dependency, or adding and removing project members.
 - Creating a task without an assignee, or for yourself.
+
+## Reading notifications
+
+Each member reads only their own, with [`notifications`](queries/notifications.md): newest first, in pages, each with its `type`, its time, who made the change (`actor`) and the task it is about (`task`).
+
+- Access is checked when the notifications are read, not when they were saved. A member who leaves the project keeps their notifications, but without the task and without who made the change. See [Access to the task](queries/notifications.md#access-to-the-task).
+- A deleted task, or a task on a deleted board, shows no `task` either.
+- `task` has the ids the app needs to open the task: see [Opening the task](queries/notifications.md#opening-the-task).

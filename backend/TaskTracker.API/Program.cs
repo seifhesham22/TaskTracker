@@ -13,6 +13,7 @@ using TaskTracker.API.Features.Auth.Logout;
 using TaskTracker.API.Features.Auth.Register;
 using TaskTracker.API.Features.Boards.CreateBoard;
 using TaskTracker.API.Features.Boards.GetBoard;
+using TaskTracker.API.Features.Notifications.GetNotifications;
 using TaskTracker.API.Features.Projects.AddProjectMember;
 using TaskTracker.API.Features.Projects.CreateProject;
 using TaskTracker.API.Features.Projects.GetProjects;
@@ -149,6 +150,7 @@ builder.Services.AddScoped<RegisterHandler>();
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<GetMeHandler>();
+builder.Services.AddScoped<GetNotificationsHandler>();
 builder.Services.AddDataLoader<ColumnByIdDataLoader>();
 builder.Services.AddDataLoader<AssigneesByTaskIdDataLoader>();
 builder.Services.AddDataLoader<MembersByProjectIdDataLoader>();
@@ -200,6 +202,7 @@ builder.Services
     .AddType<LoginMutation>()
     .AddType<LogoutMutation>()
     .AddType<MeQuery>()
+    .AddType<GetNotificationsQuery>()
     .AddErrorFilter<DomainErrorFilter>()
     .ModifyRequestOptions(o => o.IncludeExceptionDetails = builder.Environment.IsDevelopment());
 
