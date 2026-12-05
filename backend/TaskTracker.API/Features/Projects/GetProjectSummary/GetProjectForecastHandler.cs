@@ -51,13 +51,15 @@ namespace TaskTracker.API.Features.Projects.GetProjectSummary
 
             return new ProjectForecastNode(
                 forecast.Status,
-                forecast.FinishDate,
+                forecast.PlannedFinishDate,
                 forecast.FinishTaskId is Guid finishTaskId ? nodes[finishTaskId] : null,
-                forecast.OpenTaskCount,
-                forecast.MissingDates.Select(m => new ForecastMissingDatesNode(nodes[m.TaskId], m.Missing)).ToList(),
+                forecast.RemainingTaskCount,
+                forecast.IncompleteReason,
+                forecast.Warnings,
+                forecast.MissingDueDateTaskIds.Select(taskId => nodes[taskId]).ToList(),
                 forecast.OverdueTaskIds.Select(taskId => nodes[taskId]).ToList(),
-                forecast.Delays
-                    .Select(d => new ForecastDelayNode(nodes[d.TaskId], nodes[d.BlockedById], d.ProjectedStartDate, d.ProjectedDueDate))
+                forecast.DependencyConflicts
+                    .Select(c => new ForecastDependencyConflictNode(nodes[c.BlockingTaskId], nodes[c.BlockedTaskId], c.OverlapDays))
                     .ToList());
         }
     }

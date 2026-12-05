@@ -1,10 +1,8 @@
 # Forecast
 
-When the open work of a project should be finished, calculated from the saved dates and dependencies of its tasks. When a date it needs is missing, there is no finish date: the forecast says it is incomplete and lists the tasks that miss dates.
+The **planned finish estimate** of a project: the latest saved due date among its remaining tasks. It is based only on the dates saved on the tasks. It is not a prediction rescheduled through dependencies, and it is not a delivery guarantee. When a remaining task has no due date, there is no estimate: the forecast is incomplete and lists those tasks.
 
-It is the `forecast` field of [`projectSummary`](queries/projectSummary.md). The server calculates it, so the web app, the mobile app and every member get the same answer. Clients show it as it is and don't calculate their own.
-
-**It is not a promise.** The finish date only follows from the plan as it is saved. Show it as a forecast ("Forecast finish"), never as a delivery date or a deadline.
+It is the `forecast` field of [`projectSummary`](queries/projectSummary.md). The server calculates it, so the web app, the mobile app and every member get the same result. Clients show it as it is and never calculate their own.
 
 [Back to the API index](README.md)
 
@@ -13,132 +11,149 @@ It is the `forecast` field of [`projectSummary`](queries/projectSummary.md). The
 ```graphql
 query {
   projectSummary(projectId: "01a182a9-9195-783d-baa3-8ffde80a5072") {
-    forecast(today: "2026-12-05T00:00:00Z") {
+    forecast(today: "2026-12-12T00:00:00Z") {
       status
-      finishDate
+      plannedFinishDate
       finishTask { readableId title }
-      openTaskCount
-      missingDates { task { readableId title } missing }
-      overdueTasks { readableId title dueDate }
-      delayedTasks {
-        task { readableId title startDate dueDate }
-        blockedBy { readableId title }
-        projectedStartDate
-        projectedDueDate
+      remainingTaskCount
+      incompleteReason
+      warnings
+      missingDueDateCount
+      missingDueDateTasks { id readableId title }
+      overdueCount
+      overdueTasks { id readableId title dueDate }
+      dependencyConflicts {
+        blockingTask { readableId title dueDate }
+        blockedTask { readableId title startDate }
+        overlapDays
       }
     }
   }
 }
 ```
 
-Who can read it, and the errors, are the same as for [`projectSummary`](queries/projectSummary.md): any member of the project.
-
 | Argument | Type | Required | Notes |
 | -------- | ---- | -------- | ----- |
-| `today` | `DateTime` | no | The user's own local day, sent as midnight UTC like a task date: see [Today](#today). Only `overdueTasks` depends on it. Left out, the server's day in UTC is used |
+| `today` | `DateTime` | no | The viewer's own local day, sent as midnight UTC like a task date: see [Today](#today). Only the overdue flags depend on it. Left out, the server's day in UTC is used |
 
-It returns a [`ProjectForecast`](types.md#projectforecast).
+It returns a [`ProjectForecast`](types.md#projectforecast). Who can read it, and the errors, are the same as for [`projectSummary`](queries/projectSummary.md): any member of the project. Every task in it belongs to that project; nothing from another project is ever shown.
 
 ## Which tasks count
 
 | Rule | Meaning |
 | ---- | ------- |
-| Open tasks only | A task counts when its status is `BACKLOG`, `TO_DO` or `IN_PROGRESS`: the work that is left. `DONE` and `CANCELLED` tasks are left out, also as blockers |
-| Whole project | Every board of the project counts, not one board |
-| Subtasks | A subtask is a task of its own, with its own dates. It isn't tied to its parent's dates: each is planned with its own |
-| Not counted | Deleted tasks (also deleted subtasks), tasks on deleted boards, and tasks of other projects. The same tasks as the counts of [`projectSummary`](queries/projectSummary.md), so `openTaskCount` is the `count` of `BACKLOG`, `TO_DO` and `IN_PROGRESS` added together |
-| Not used | Story points, sprints, assignees and priority. See [Story points](#story-points) |
+| Remaining work | A task is remaining when its status is `BACKLOG`, `TO_DO` or `IN_PROGRESS` |
+| Done and cancelled | `DONE` and `CANCELLED` tasks are not remaining work. Whatever their dates, they never extend the estimate or make it incomplete |
+| Whole project | Every board of the project, and every task whether it is in the active sprint, another sprint or no sprint |
+| Subtasks and parents | A subtask is a task of its own, and so is its parent while it isn't done. Each task is counted once. A parent's due date is never taken from its subtasks |
+| Not counted | Deleted tasks (also deleted subtasks), tasks on deleted boards, and tasks of other projects. The same tasks as the counts of [`projectSummary`](queries/projectSummary.md), so `remainingTaskCount` is the `count` of `BACKLOG`, `TO_DO` and `IN_PROGRESS` added together |
+| Not used | Story points, effort, sprints, assignees and priority. See [Story points](#story-points) |
 
 ## Status
 
-| `status` | When | `finishDate` and `finishTask` |
-| -------- | ---- | ----------------------------- |
-| `CALCULATED` | Every open task has a `startDate` and a `dueDate` | The calculated finish, and the task that ends then |
-| `INCOMPLETE` | At least one open task has no `startDate` or no `dueDate` | `null`. `missingDates` lists every task that misses a date |
-| `NO_OPEN_TASKS` | The project has no open tasks, also when it has no tasks at all | `null`. `openTaskCount` is `0` and every list is empty |
+| `status` | When | `plannedFinishDate` and `finishTask` | `incompleteReason` |
+| -------- | ---- | ------------------------------------ | ------------------ |
+| `CALCULATED` | Every remaining task has a `dueDate` | The latest due date, and the task due that day | `null` |
+| `INCOMPLETE` | At least one remaining task has no `dueDate` | `null` | `MISSING_DUE_DATE` |
+| `NO_REMAINING_WORK` | The project has no remaining tasks: all are done or cancelled, or it has no tasks at all | `null`, never today | `null` |
 
-## How it is calculated
+With `NO_REMAINING_WORK`, the counts are `0` and every list is empty.
 
-1. **Each open task is planned from its `startDate` to its `dueDate`.** Dates are calendar days, weekends included, and both days count: a task from December 5 to December 5 takes one day. See [Task dates](task-dates.md).
-2. **A task starts after its blockers.** A task can't start before every open task that blocks it (see [`addTaskDependency`](mutations/addTaskDependency.md)) is finished. When a blocker ends on or after the task's start day, the task moves to start the day after that blocker's due day, and keeps its length in days.
-3. **Moves add up along a chain.** A task that moves pushes the tasks it blocks, which push the tasks they block, and so on. Each task waits for the blocker that ends last.
-4. **Done and cancelled blockers push nothing.** They are no work left.
-5. **The finish is the last day.** `finishDate` is the latest due day of all the open tasks, after the moves. `finishTask` is the task that ends that day. When several end that day, it is the first of them in backlog order (see [`backlog`](queries/backlog.md#order)).
+## The planned finish
 
-The calculation is the same every time: the same saved tasks, dependencies and `today` always give the same answer, for every member and every client. It doesn't guess anything and uses no other inputs.
+- **`plannedFinishDate` is the latest saved `dueDate` of the remaining tasks.** Dates are calendar days: see [Task dates](task-dates.md).
+- **A due date alone is enough.** Start dates are not needed for the estimate.
+- **`finishTask`** is the remaining task due on that day. When several are, it is the first of them in backlog order (see [`backlog`](queries/backlog.md#order)).
+- **Nothing is moved, guessed or saved.** Overdue tasks and dependencies only add [warnings](#warnings); they never change the estimate.
+- **Always the same result** for the same saved tasks, dependencies and `today`, for every member and every client.
 
-### Example
+| Remaining tasks | Result |
+| --------------- | ------ |
+| Due December 10 and December 15 | `CALCULATED`, December 15 |
+| Due December 10, and one without a due date | `INCOMPLETE`, no date, that task in `missingDueDateTasks` |
+| Due December 10 with no start date | `CALCULATED`, December 10 |
+| Due December 10, and a done or cancelled task due December 20 | `CALCULATED`, December 10 |
+| Due December 10, and a subtask outside the active sprint due December 18 | `CALCULATED`, December 18 |
+| None, or all done or cancelled | `NO_REMAINING_WORK`, no date |
 
-Today is December 5. TES-1 blocks TES-2, TES-2 blocks TES-4, and TES-4 blocks the subtask TES-5:
+## Missing due dates
 
-| Task | Status | Saved dates | Blocked by | In the forecast |
-| ---- | ------ | ----------- | ---------- | --------------- |
-| TES-1 | `DONE` | Dec 1 to Dec 4 | | Left out: done |
-| TES-2 | `IN_PROGRESS` | Dec 3 to Dec 9 | TES-1 | Dec 3 to Dec 9: TES-1 is done, so it pushes nothing |
-| TES-3 | `TO_DO` | Dec 1 to Dec 4 | | Dec 1 to Dec 4, **overdue**: its due day is before today |
-| TES-4 | `BACKLOG` | Dec 8 to Dec 10 (3 days) | TES-2 | Dec 10 to Dec 12, **delayed by TES-2**: TES-2 ends Dec 9 |
-| TES-5 (subtask of TES-2) | `TO_DO` | Dec 11 to Dec 11 (1 day) | TES-4 | Dec 13 to Dec 13, **delayed by TES-4**: TES-4 now ends Dec 12 |
-
-The forecast is `CALCULATED` with 4 open tasks, `finishDate` December 13 and `finishTask` TES-5. TES-3 is in `overdueTasks`, and TES-4 and TES-5 are in `delayedTasks`. The full response is under [Response](#response).
-
-## Story points
-
-Story points are not used. They say how big a task is, not how many days it takes, and the team has no agreed conversion from points to days (no velocity). Turning them into days would be a guess, so the forecast only uses the saved dates. A task's `storyPoints` never change the forecast.
-
-## Missing dates
-
-- An open task without a `startDate` or without a `dueDate` makes the forecast `INCOMPLETE`. There is no `finishDate` then, not even an estimate: that task could end any day.
-- A task with only a `dueDate` (a deadline) counts as missing its start too: without a start, its length isn't known, so its blockers can't move it correctly.
-- `missingDates` has one entry per such task, in backlog order, with the task and which dates it misses: `START_DATE`, `DUE_DATE` or both, in that order (see [`TaskDateField`](types.md#taskdatefield)).
-- To complete the forecast, set the missing dates with [`updateTask`](mutations/updateTask.md), or move the task to `DONE` or `CANCELLED` if it is no work left. The next query calculates the finish.
-- `overdueTasks` and `delayedTasks` are still filled for the tasks that can be planned. A task that waits for a blocker without dates, directly or further up a chain, can't be placed, so it isn't in `delayedTasks` until that blocker has dates.
+- A remaining task without a `dueDate` makes the forecast `INCOMPLETE`, with `incompleteReason: MISSING_DUE_DATE`. There is no `plannedFinishDate`, not even a guess: no earliest possible date, and no deadline taken from subtasks.
+- `missingDueDateTasks` lists every such task in backlog order, with its `id`. `missingDueDateCount` says how many there are.
+- A missing `startDate` alone never makes the forecast incomplete. A task with only a `startDate` misses its due date, so it is listed.
+- To complete the forecast, set the due dates with [`updateTask`](mutations/updateTask.md), or move a task to `DONE` or `CANCELLED` if it is no work left. The next query has the estimate.
+- The [warnings](#warnings) and their lists are still filled while the forecast is incomplete.
 
 ## Overdue tasks
 
-- `overdueTasks` lists the open tasks whose `dueDate` is before today, in backlog order. That is the rule of [Today and overdue](task-dates.md#today-and-overdue), for the open tasks.
-- **They are flagged, not moved.** An overdue task keeps its dates in the forecast; it isn't moved to today. So `finishDate` can be in the past when the plan is behind. Show the overdue tasks next to the finish, so nobody reads an old date as the plan.
-- A task without a `dueDate` is never overdue; it is in `missingDates`.
+- A remaining task is **overdue** when its `dueDate` is before the viewer's today. A task due today isn't overdue yet. That is the rule of [Today and overdue](task-dates.md#today-and-overdue), for the remaining tasks.
+- `overdueTasks` lists them in backlog order, with their `id`, and `overdueCount` says how many there are. The warning `OVERDUE_TASKS` is set.
+- **They are flagged, not moved.** Neither their dates nor the estimate are pushed to today. For example, with today December 12, a task due December 10 is overdue, and the estimate of a project whose last task is due December 15 stays December 15.
+- A task without a `dueDate` is never overdue; it is in `missingDueDateTasks`.
 
 ### Today
 
-"Today" is the user's own local day (see [Today and overdue](task-dates.md#today-and-overdue)). Send it in `today` as that day at midnight UTC, for example `2026-12-05T00:00:00Z`. Like a task date, the day is taken as it is written, so `2026-12-05T00:00:00+07:00` is December 5 too.
+"Today" is the viewer's own local day (see [Today and overdue](task-dates.md#today-and-overdue)). Send it in `today` as that day at midnight UTC, for example `2026-12-12T00:00:00Z`. Like a task date, the day is taken as it is written, so `2026-12-12T00:00:00+07:00` is December 12 too.
 
-Without `today`, the server uses its own day in UTC, which can be a day off for users far from UTC. `today` changes only `overdueTasks`; the finish, the delays and the missing dates don't depend on it.
+Without `today`, the server uses its own day in UTC, which can be a day off for users far from UTC. `today` changes only `overdueTasks`, `overdueCount` and the warnings `OVERDUE_TASKS` and `PLANNED_FINISH_IN_PAST`; the estimate, the missing due dates and the dependency conflicts don't depend on it.
 
-## Delayed tasks
+### A planned finish in the past
 
-- `delayedTasks` lists the open tasks that their blockers push later than their saved dates, in backlog order.
-- Each entry has the task with its saved dates, `blockedBy` (the blocker that sets its new start: the one that ends last, or the first of them in backlog order when several end that day), and its `projectedStartDate` and `projectedDueDate`.
-- **The projected dates are never saved.** The task keeps its saved dates in [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md) and [`schedule`](queries/schedule.md), and nobody is notified. The API doesn't move dates by itself; a `WRITER` or the `OWNER` can move them with [`updateTask`](mutations/updateTask.md).
-- A task whose blockers all end before its start day isn't delayed and isn't listed.
+When `plannedFinishDate` is before today, every remaining task is overdue and the warning `PLANNED_FINISH_IN_PAST` is set. The date stays as it is, the latest saved due date. Show it with an explicit "Overdue, needs replanning" warning, never as a future prediction.
+
+## Dependency conflicts
+
+- A dependency (see [`addTaskDependency`](mutations/addTaskDependency.md)) **conflicts** when the blocked task is planned to start on or before the day its blocking task is due: `blockedTask.startDate` is on or before `blockingTask.dueDate`.
+- **Only when both dates are known.** Without the blocking task's `dueDate` or the blocked task's `startDate`, there is no conflict. A missing date or a missing link is never a missing input for the estimate.
+- **Only between remaining tasks.** A dependency with a done or cancelled task on either side is no conflict.
+- `overlapDays` is the number of days both tasks are planned at once, both days included: a blocking task due December 12 and a blocked task starting December 10 overlap 3 days (10, 11 and 12).
+- Each conflict is listed once, in backlog order of the blocked task, then of the blocking task. The warning `DEPENDENCY_CONFLICTS` is set.
+- **It is only a warning.** No date is moved, neither the saved ones nor the estimate. A blocking task from December 1 to 12 and a blocked task from December 10 to 16 give the estimate December 16, with one conflict of 3 days.
+- It goes away when a `WRITER` or the `OWNER` changes the dates with [`updateTask`](mutations/updateTask.md), or when the blocking task is done.
+
+## Warnings
+
+`warnings` lists stable codes, in this order, and is empty when nothing needs attention. Clients turn each code into their own text.
+
+| Code | When | Details in |
+| ---- | ---- | ---------- |
+| `PLANNED_FINISH_IN_PAST` | The status is `CALCULATED` and `plannedFinishDate` is before today | `plannedFinishDate` |
+| `OVERDUE_TASKS` | At least one remaining task is overdue | `overdueTasks`, `overdueCount` |
+| `DEPENDENCY_CONFLICTS` | At least one dependency conflicts | `dependencyConflicts` |
+
+## Story points
+
+Story points and effort are not used. They say how big a task is, not how many days it takes, and the team has no agreed conversion from points to days (no velocity). Turning them into days would be a guess, so the forecast only uses the saved dates.
 
 ## When it changes
 
 It is calculated from the saved tasks each time it is asked for. Nothing is stored or cached, and there is no live update. The next query shows:
 
-- new, changed or cleared dates from [`updateTask`](mutations/updateTask.md);
-- a new dependency from [`addTaskDependency`](mutations/addTaskDependency.md);
-- a status change from [`moveTask`](mutations/moveTask.md): a task moved to `DONE` or `CANCELLED` leaves the forecast and stops pushing the tasks it blocks, and a task moved back counts again;
-- a new open task or subtask from [`createTask`](mutations/createTask.md), which makes the forecast `INCOMPLETE` while it misses a date;
+- a new, changed or cleared `dueDate` from [`updateTask`](mutations/updateTask.md), and a new `startDate` for the dependency conflicts;
+- a status change from [`moveTask`](mutations/moveTask.md): a task moved to `DONE` or `CANCELLED` stops counting, and a task moved back counts again;
+- a new task or subtask from [`createTask`](mutations/createTask.md), which makes the forecast `INCOMPLETE` while it has no due date;
 - a subtask deleted with [`deleteSubtask`](mutations/deleteSubtask.md);
-- a new `today`, which changes `overdueTasks`.
+- a new dependency from [`addTaskDependency`](mutations/addTaskDependency.md), for the dependency conflicts;
+- a new `today`, for the overdue flags.
 
-The tasks and the dependencies are read at the same moment, so a change saved during the request is either fully in the forecast or not in it at all. Send the query again after the screen's own changes, and when the screen is opened or comes back into view.
+The tasks and the dependencies are read at the same moment, so a change saved during the request is either fully in the forecast or not in it at all. Reading the forecast never changes anything. Send the query again after the screen's own changes, and when the screen is opened or comes back into view.
 
 ## Showing it
 
 | `status` | Show |
 | -------- | ---- |
-| `CALCULATED` | "Forecast finish" with the day of `finishDate` and the task that ends then. Never call it a delivery date |
-| `INCOMPLETE` | "Forecast incomplete" and the tasks in `missingDates` with what each one misses, so someone can add the dates. No date |
-| `NO_OPEN_TASKS` | That nothing is left to do. No date |
+| `CALCULATED` | "Planned finish (from saved due dates)" with the day of `plannedFinishDate`, and the task due then. Never call it a delivery date, a prediction or a deadline |
+| `INCOMPLETE` | "Estimate incomplete" with `missingDueDateCount` and the tasks in `missingDueDateTasks`, so someone can add their due dates. No date |
+| `NO_REMAINING_WORK` | That no work is left. No date, and not today |
 
-- With any status, show `overdueTasks` and `delayedTasks` when they aren't empty.
-- Read `finishDate`, `projectedStartDate` and `projectedDueDate` as days, like task dates: see [Reading a date](task-dates.md#reading-a-date).
+- `PLANNED_FINISH_IN_PAST`: show the date with an "Overdue, needs replanning" warning.
+- `OVERDUE_TASKS`: flag the tasks in `overdueTasks`.
+- `DEPENDENCY_CONFLICTS`: show each conflict as a warning, for example "TES-4 starts 3 days before TES-2 is due".
+- Read `plannedFinishDate` and the task dates as days: see [Reading a date](task-dates.md#reading-a-date).
 
 ## Response
 
-The [example](#example) above, for the query under [Asking for it](#asking-for-it):
+Today is December 12. TES-1 is done. TES-2 is in progress from December 1 to 12. TES-3 is due December 10, without a start date. TES-4 is planned from December 10 to 16 and is blocked by TES-2. TES-5, a subtask of TES-2 outside the active sprint, is due December 15:
 
 ```json
 {
@@ -146,25 +161,22 @@ The [example](#example) above, for the query under [Asking for it](#asking-for-i
     "projectSummary": {
       "forecast": {
         "status": "CALCULATED",
-        "finishDate": "2026-12-13T00:00:00Z",
-        "finishTask": { "readableId": "TES-5", "title": "Show login errors" },
-        "openTaskCount": 4,
-        "missingDates": [],
+        "plannedFinishDate": "2026-12-16T00:00:00Z",
+        "finishTask": { "readableId": "TES-4", "title": "Write API tests" },
+        "remainingTaskCount": 4,
+        "incompleteReason": null,
+        "warnings": ["OVERDUE_TASKS", "DEPENDENCY_CONFLICTS"],
+        "missingDueDateCount": 0,
+        "missingDueDateTasks": [],
+        "overdueCount": 1,
         "overdueTasks": [
-          { "readableId": "TES-3", "title": "Set up CI pipeline", "dueDate": "2026-12-04T00:00:00Z" }
+          { "id": "01a1ff0a-2aad-7367-accf-7d8abbad53e6", "readableId": "TES-3", "title": "Set up CI pipeline", "dueDate": "2026-12-10T00:00:00Z" }
         ],
-        "delayedTasks": [
+        "dependencyConflicts": [
           {
-            "task": { "readableId": "TES-4", "title": "Write API tests", "startDate": "2026-12-08T00:00:00Z", "dueDate": "2026-12-10T00:00:00Z" },
-            "blockedBy": { "readableId": "TES-2", "title": "Build login page" },
-            "projectedStartDate": "2026-12-10T00:00:00Z",
-            "projectedDueDate": "2026-12-12T00:00:00Z"
-          },
-          {
-            "task": { "readableId": "TES-5", "title": "Show login errors", "startDate": "2026-12-11T00:00:00Z", "dueDate": "2026-12-11T00:00:00Z" },
-            "blockedBy": { "readableId": "TES-4", "title": "Write API tests" },
-            "projectedStartDate": "2026-12-13T00:00:00Z",
-            "projectedDueDate": "2026-12-13T00:00:00Z"
+            "blockingTask": { "readableId": "TES-2", "title": "Build login page", "dueDate": "2026-12-12T00:00:00Z" },
+            "blockedTask": { "readableId": "TES-4", "title": "Write API tests", "startDate": "2026-12-10T00:00:00Z" },
+            "overlapDays": 3
           }
         ]
       }
@@ -173,7 +185,9 @@ The [example](#example) above, for the query under [Asking for it](#asking-for-i
 }
 ```
 
-The same project after a new task TES-6, "Write release notes", is created with only a `dueDate`:
+TES-2 is due today, so it isn't overdue. The conflict doesn't move TES-4: the estimate stays its saved due date, December 16.
+
+The same project after a new task TES-6, "Write release notes", is created with only a `startDate`:
 
 ```json
 {
@@ -181,27 +195,24 @@ The same project after a new task TES-6, "Write release notes", is created with 
     "projectSummary": {
       "forecast": {
         "status": "INCOMPLETE",
-        "finishDate": null,
+        "plannedFinishDate": null,
         "finishTask": null,
-        "openTaskCount": 5,
-        "missingDates": [
-          { "task": { "readableId": "TES-6", "title": "Write release notes" }, "missing": ["START_DATE"] }
+        "remainingTaskCount": 5,
+        "incompleteReason": "MISSING_DUE_DATE",
+        "warnings": ["OVERDUE_TASKS", "DEPENDENCY_CONFLICTS"],
+        "missingDueDateCount": 1,
+        "missingDueDateTasks": [
+          { "id": "01a1ff0a-2ae1-7527-8f90-fc659b941adb", "readableId": "TES-6", "title": "Write release notes" }
         ],
+        "overdueCount": 1,
         "overdueTasks": [
-          { "readableId": "TES-3", "title": "Set up CI pipeline", "dueDate": "2026-12-04T00:00:00Z" }
+          { "id": "01a1ff0a-2aad-7367-accf-7d8abbad53e6", "readableId": "TES-3", "title": "Set up CI pipeline", "dueDate": "2026-12-10T00:00:00Z" }
         ],
-        "delayedTasks": [
+        "dependencyConflicts": [
           {
-            "task": { "readableId": "TES-4", "title": "Write API tests", "startDate": "2026-12-08T00:00:00Z", "dueDate": "2026-12-10T00:00:00Z" },
-            "blockedBy": { "readableId": "TES-2", "title": "Build login page" },
-            "projectedStartDate": "2026-12-10T00:00:00Z",
-            "projectedDueDate": "2026-12-12T00:00:00Z"
-          },
-          {
-            "task": { "readableId": "TES-5", "title": "Show login errors", "startDate": "2026-12-11T00:00:00Z", "dueDate": "2026-12-11T00:00:00Z" },
-            "blockedBy": { "readableId": "TES-4", "title": "Write API tests" },
-            "projectedStartDate": "2026-12-13T00:00:00Z",
-            "projectedDueDate": "2026-12-13T00:00:00Z"
+            "blockingTask": { "readableId": "TES-2", "title": "Build login page", "dueDate": "2026-12-12T00:00:00Z" },
+            "blockedTask": { "readableId": "TES-4", "title": "Write API tests", "startDate": "2026-12-10T00:00:00Z" },
+            "overlapDays": 3
           }
         ]
       }
@@ -209,6 +220,8 @@ The same project after a new task TES-6, "Write release notes", is created with 
   }
 }
 ```
+
+Without TES-6 and with today December 17, the status is `CALCULATED` with `plannedFinishDate` December 16, and `warnings` is `["PLANNED_FINISH_IN_PAST", "OVERDUE_TASKS", "DEPENDENCY_CONFLICTS"]`: all four remaining tasks are overdue.
 
 ## Errors
 
@@ -220,8 +233,8 @@ The same project after a new task TES-6, "Write release notes", is created with 
 
 ## Notes
 
-- **Cancelled blockers.** In the forecast, a cancelled blocker pushes nothing, because it is no work left. [`moveTask`](mutations/moveTask.md) still refuses to start a task while any blocker isn't `DONE`, a cancelled one too.
+- **Cancelled blockers.** A cancelled task is no remaining work, so it never makes a dependency conflict. [`moveTask`](mutations/moveTask.md) still refuses to start a task while any blocker isn't `DONE`, a cancelled one too.
 - An archived project still has a forecast, for every member: see [Archived projects](README.md#archived-projects).
-- The counts of [`projectSummary`](queries/projectSummary.md) and its forecast are read one after the other. When a change is saved between the two reads, `openTaskCount` can differ from the open counts in that one response; the next query agrees again.
-- The forecast is only calculated when a request asks for the `forecast` field. It reads the project, its open tasks and its dependencies with three SQL queries. The fields of each task (`assignees`, `column`, …) are loaded with DataLoaders, once for the whole response.
+- The counts of [`projectSummary`](queries/projectSummary.md) and its forecast are read one after the other. When a change is saved between the two reads, `remainingTaskCount` can differ from the remaining counts in that one response; the next query agrees again.
+- The forecast is only calculated when a request asks for the `forecast` field. It reads the project, its remaining tasks and its dependencies with three SQL queries. The fields of each task (`assignees`, `column`, …) are loaded with DataLoaders, once for the whole response.
 - A full summary with its forecast, like the query above with `statuses`, stays well under the cost limit.

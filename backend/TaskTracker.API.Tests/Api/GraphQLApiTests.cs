@@ -2982,7 +2982,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
-    public async Task ProjectSummary_forecast_shows_the_finish_the_flags_and_what_is_missing_and_follows_date_changes()
+    public async Task ProjectSummary_forecast_estimates_from_saved_due_dates_warns_about_conflicts_and_follows_changes()
     {
         TestProject project;
         await using (var db = database.CreateDbContext())
@@ -2991,8 +2991,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         var (buildId, buildKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "Build");
         var planned = await PostGraphQLAsMemberAsync(project, $$"""
             mutation {
-              design: updateTask(input: { taskId: "{{designId}}", startDate: "2026-12-01T00:00:00Z", dueDate: "2026-12-10T00:00:00Z" }) { id }
-              build: updateTask(input: { taskId: "{{buildId}}", startDate: "2026-12-08T00:00:00Z", dueDate: "2026-12-12T00:00:00Z" }) { id }
+              design: updateTask(input: { taskId: "{{designId}}", startDate: "2026-12-01T00:00:00Z", dueDate: "2026-12-12T00:00:00Z" }) { id }
+              build: updateTask(input: { taskId: "{{buildId}}", startDate: "2026-12-10T00:00:00Z", dueDate: "2026-12-16T00:00:00Z" }) { id }
             }
             """);
         Assert.False(planned.TryGetProperty("errors", out var planErrors), planErrors.ToString());
@@ -3002,42 +3002,51 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         var forecast = await ForecastOfAsync(project);
 
         Assert.Equal("CALCULATED", forecast.GetProperty("status").GetString());
-        Assert.Equal("2026-12-15T00:00:00Z", forecast.GetProperty("finishDate").GetString());
+        Assert.Equal("2026-12-16T00:00:00Z", forecast.GetProperty("plannedFinishDate").GetString());
         Assert.Equal(buildKey, forecast.GetProperty("finishTask").GetProperty("readableId").GetString());
-        Assert.Equal(2, forecast.GetProperty("openTaskCount").GetInt32());
-        Assert.Empty(forecast.GetProperty("missingDates").EnumerateArray());
-        Assert.Empty(forecast.GetProperty("overdueTasks").EnumerateArray());
-        var delay = Assert.Single(forecast.GetProperty("delayedTasks").EnumerateArray());
-        Assert.Equal(buildKey, delay.GetProperty("task").GetProperty("readableId").GetString());
-        Assert.Equal(("2026-12-08T00:00:00Z", "2026-12-12T00:00:00Z"), Dates(delay.GetProperty("task")));
-        Assert.Equal(designKey, delay.GetProperty("blockedBy").GetProperty("readableId").GetString());
-        Assert.Equal("2026-12-11T00:00:00Z", delay.GetProperty("projectedStartDate").GetString());
-        Assert.Equal("2026-12-15T00:00:00Z", delay.GetProperty("projectedDueDate").GetString());
+        Assert.Equal(2, forecast.GetProperty("remainingTaskCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("incompleteReason").ValueKind);
+        Assert.Equal(new[] { "DEPENDENCY_CONFLICTS" }, Codes(forecast.GetProperty("warnings")));
+        Assert.Equal(0, forecast.GetProperty("missingDueDateCount").GetInt32());
+        Assert.Equal(0, forecast.GetProperty("overdueCount").GetInt32());
+        var conflict = Assert.Single(forecast.GetProperty("dependencyConflicts").EnumerateArray());
+        Assert.Equal(designKey, conflict.GetProperty("blockingTask").GetProperty("readableId").GetString());
+        Assert.Equal(buildKey, conflict.GetProperty("blockedTask").GetProperty("readableId").GetString());
+        Assert.Equal(("2026-12-10T00:00:00Z", "2026-12-16T00:00:00Z"), Dates(conflict.GetProperty("blockedTask")));
+        Assert.Equal(3, conflict.GetProperty("overlapDays").GetInt32());
 
         var (qaId, qaKey) = await CreateTaskThroughTheApiAsync(project.BoardId, "QA");
         var incomplete = await ForecastOfAsync(project);
 
         Assert.Equal("INCOMPLETE", incomplete.GetProperty("status").GetString());
-        Assert.Equal(JsonValueKind.Null, incomplete.GetProperty("finishDate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, incomplete.GetProperty("plannedFinishDate").ValueKind);
         Assert.Equal(JsonValueKind.Null, incomplete.GetProperty("finishTask").ValueKind);
-        var missing = Assert.Single(incomplete.GetProperty("missingDates").EnumerateArray());
-        Assert.Equal(qaKey, missing.GetProperty("task").GetProperty("readableId").GetString());
-        Assert.Equal(new[] { "START_DATE", "DUE_DATE" }, missing.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
-        Assert.Single(incomplete.GetProperty("delayedTasks").EnumerateArray());
+        Assert.Equal("MISSING_DUE_DATE", incomplete.GetProperty("incompleteReason").GetString());
+        Assert.Equal(1, incomplete.GetProperty("missingDueDateCount").GetInt32());
+        Assert.Equal(new[] { qaKey }, ReadableIds(incomplete.GetProperty("missingDueDateTasks")));
+        Assert.Equal(new[] { "DEPENDENCY_CONFLICTS" }, Codes(incomplete.GetProperty("warnings")));
 
-        var dated = await PostGraphQLAsMemberAsync(project, $$"""
-            mutation { updateTask(input: { taskId: "{{qaId}}", startDate: "2026-12-01T00:00:00Z", dueDate: "2026-12-03T00:00:00Z" }) { id } }
+        var dueOnly = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { updateTask(input: { taskId: "{{qaId}}", dueDate: "2026-12-03T00:00:00Z" }) { id } }
             """);
-        Assert.False(dated.TryGetProperty("errors", out var dateErrors), dateErrors.ToString());
+        Assert.False(dueOnly.TryGetProperty("errors", out var dateErrors), dateErrors.ToString());
         var complete = await ForecastOfAsync(project);
 
         Assert.Equal("CALCULATED", complete.GetProperty("status").GetString());
-        Assert.Equal("2026-12-15T00:00:00Z", complete.GetProperty("finishDate").GetString());
-        Assert.Equal(qaKey, Assert.Single(complete.GetProperty("overdueTasks").EnumerateArray()).GetProperty("readableId").GetString());
+        Assert.Equal("2026-12-16T00:00:00Z", complete.GetProperty("plannedFinishDate").GetString());
+        Assert.Equal(new[] { "OVERDUE_TASKS", "DEPENDENCY_CONFLICTS" }, Codes(complete.GetProperty("warnings")));
+        Assert.Equal(1, complete.GetProperty("overdueCount").GetInt32());
+        Assert.Equal(new[] { qaKey }, ReadableIds(complete.GetProperty("overdueTasks")));
+
+        var later = await ForecastOfAsync(project, "2026-12-20T00:00:00Z");
+
+        Assert.Equal("2026-12-16T00:00:00Z", later.GetProperty("plannedFinishDate").GetString());
+        Assert.Equal(new[] { "PLANNED_FINISH_IN_PAST", "OVERDUE_TASKS", "DEPENDENCY_CONFLICTS" }, Codes(later.GetProperty("warnings")));
+        Assert.Equal(3, later.GetProperty("overdueCount").GetInt32());
     }
 
     [Fact]
-    public async Task ProjectSummary_forecast_of_a_project_without_open_tasks_has_no_finish_date()
+    public async Task ProjectSummary_forecast_of_a_project_without_remaining_work_has_no_estimate()
     {
         TestProject project;
         await using (var db = database.CreateDbContext())
@@ -3045,9 +3054,11 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
 
         var forecast = await ForecastOfAsync(project);
 
-        Assert.Equal("NO_OPEN_TASKS", forecast.GetProperty("status").GetString());
-        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("finishDate").ValueKind);
-        Assert.Equal(0, forecast.GetProperty("openTaskCount").GetInt32());
+        Assert.Equal("NO_REMAINING_WORK", forecast.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("plannedFinishDate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("incompleteReason").ValueKind);
+        Assert.Equal(0, forecast.GetProperty("remainingTaskCount").GetInt32());
+        Assert.Empty(forecast.GetProperty("warnings").EnumerateArray());
     }
 
     [Fact]
@@ -3059,14 +3070,16 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
                 totalCount subtaskCount
                 statuses { status count subtaskCount percent }
                 forecast(today: $today) {
-                  status finishDate openTaskCount
-                  finishTask { id readableId title }
-                  missingDates { task { id readableId title status } missing }
+                  status plannedFinishDate remainingTaskCount incompleteReason warnings
+                  finishTask { id readableId title dueDate }
+                  missingDueDateCount
+                  missingDueDateTasks { id readableId title status }
+                  overdueCount
                   overdueTasks { id readableId title dueDate status }
-                  delayedTasks {
-                    task { id readableId title startDate dueDate }
-                    blockedBy { id readableId title }
-                    projectedStartDate projectedDueDate
+                  dependencyConflicts {
+                    blockingTask { id readableId title dueDate }
+                    blockedTask { id readableId title startDate }
+                    overlapDays
                   }
                 }
               }
@@ -3823,17 +3836,17 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     private static (string? StartDate, string? DueDate) Dates(JsonElement task) =>
         (task.GetProperty("startDate").GetString(), task.GetProperty("dueDate").GetString());
 
-    private async Task<JsonElement> ForecastOfAsync(TestProject project)
+    private async Task<JsonElement> ForecastOfAsync(TestProject project, string today = "2026-12-05T00:00:00Z")
     {
         var json = await PostGraphQLAsMemberAsync(project, $$"""
             query {
               projectSummary(projectId: "{{project.ProjectId}}") {
-                forecast(today: "2026-12-05T00:00:00Z") {
-                  status finishDate openTaskCount
+                forecast(today: "{{today}}") {
+                  status plannedFinishDate remainingTaskCount incompleteReason warnings
                   finishTask { readableId }
-                  missingDates { task { readableId } missing }
-                  overdueTasks { readableId }
-                  delayedTasks { task { readableId startDate dueDate } blockedBy { readableId } projectedStartDate projectedDueDate }
+                  missingDueDateCount missingDueDateTasks { readableId }
+                  overdueCount overdueTasks { readableId }
+                  dependencyConflicts { blockingTask { readableId } blockedTask { readableId startDate dueDate } overlapDays }
                 }
               }
             }
@@ -3841,6 +3854,9 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
         return json.GetProperty("data").GetProperty("projectSummary").GetProperty("forecast");
     }
+
+    private static string[] Codes(JsonElement codes) =>
+        codes.EnumerateArray().Select(c => c.GetString()!).ToArray();
 
     private async Task<JsonElement> ScheduleOfAsync(TestProject project)
     {
@@ -3891,7 +3907,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "removeTasksFromSprint" => $$"""mutation { removeTasksFromSprint(input: { sprintId: "{{sprintId}}", taskIds: ["{{taskId}}"] }) { id totalStoryPoints } }""",
         "taskComments" => $$"""query { taskComments(taskId: "{{taskId}}") { totalCount items { body createdAt author { email } } } }""",
         "addTaskComment" => $$"""mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Looks good" }) { id body } }""",
-        "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } forecast(today: "2026-12-05T00:00:00Z") { status finishDate openTaskCount missingDates { task { readableId } missing } } } }""",
+        "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } forecast(today: "2026-12-05T00:00:00Z") { status plannedFinishDate remainingTaskCount incompleteReason warnings missingDueDateCount missingDueDateTasks { readableId } overdueCount dependencyConflicts { blockingTask { readableId } blockedTask { readableId } overlapDays } } } }""",
         "setWorkloadThreshold" => $$"""mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 3 }) { workloadThreshold members { isOverloaded } } }""",
         "taskHistory" => $$"""query { taskHistory(taskId: "{{taskId}}") { totalCount items { createdAt actor { email } changes { field oldValue newValue assignee { email } } } } }""",
         "archiveProject" => $$"""mutation { archiveProject(input: { projectId: "{{project.ProjectId}}" }) { id isArchived archivedAt } }""",

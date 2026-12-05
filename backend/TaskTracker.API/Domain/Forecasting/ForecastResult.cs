@@ -4,10 +4,12 @@ namespace TaskTracker.API.Domain.Forecasting
 {
     public sealed record ForecastResult(
         ForecastStatus Status,
-        DateTime? FinishDate,
+        DateTime? PlannedFinishDate,
         Guid? FinishTaskId,
-        int OpenTaskCount,
-        IReadOnlyList<MissingTaskDates> MissingDates,
+        int RemainingTaskCount,
+        ForecastIncompleteReason? IncompleteReason,
+        IReadOnlyList<ForecastWarning> Warnings,
+        IReadOnlyList<Guid> MissingDueDateTaskIds,
         IReadOnlyList<Guid> OverdueTaskIds,
-        IReadOnlyList<TaskDelay> Delays);
+        IReadOnlyList<DependencyConflict> DependencyConflicts);
 }

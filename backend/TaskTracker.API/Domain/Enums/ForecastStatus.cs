@@ -4,6 +4,6 @@ namespace TaskTracker.API.Domain.Enums
     {
         Calculated,
         Incomplete,
-        NoOpenTasks
+        NoRemainingWork
     }
 }

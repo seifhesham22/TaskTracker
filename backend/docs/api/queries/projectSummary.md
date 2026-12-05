@@ -2,7 +2,7 @@
 
 How the tasks of a project are spread over the statuses: for each status, how many tasks are in it and what share of all the tasks that is. It is made for a project summary screen, for example a bar or pie chart with the numbers next to it.
 
-It also has the project's `forecast`: when its open tasks should be finished, calculated from their dates and dependencies, or why that can't be calculated yet. See [Forecast](../forecast.md).
+It also has the project's `forecast`: the planned finish estimate, which is the latest saved due date of its remaining tasks, or why there is none yet. See [Forecast](../forecast.md).
 
 The numbers are counted from the saved tasks each time the query runs, with the same rules as the [backlog](backlog.md) and the boards ([`tasks`](tasks.md)), so they always agree with them. Nothing is stored for it.
 
@@ -34,37 +34,43 @@ The numbers are counted from the saved tasks each time the query runs, with the 
 
 ## Forecast
 
-Ask for `forecast` to get the forecast finish of the open tasks:
+Ask for `forecast` to get the planned finish estimate of the remaining tasks:
 
 ```graphql
 query {
   projectSummary(projectId: "01a182a9-9195-783d-baa3-8ffde80a5072") {
-    forecast(today: "2026-12-05T00:00:00Z") {
+    forecast(today: "2026-12-12T00:00:00Z") {
       status
-      finishDate
+      plannedFinishDate
       finishTask { readableId title }
-      openTaskCount
-      missingDates { task { readableId title } missing }
-      overdueTasks { readableId title dueDate }
-      delayedTasks { task { readableId } blockedBy { readableId } projectedStartDate projectedDueDate }
+      remainingTaskCount
+      incompleteReason
+      warnings
+      missingDueDateCount
+      missingDueDateTasks { id readableId title }
+      overdueCount
+      overdueTasks { id readableId title dueDate }
+      dependencyConflicts { blockingTask { readableId } blockedTask { readableId } overlapDays }
     }
   }
 }
 ```
 
-- `status` is `CALCULATED` with a `finishDate`, `INCOMPLETE` when an open task misses a date (then `finishDate` is `null` and `missingDates` lists those tasks), or `NO_OPEN_TASKS`.
-- `today` is the user's local day. It only decides which tasks are in `overdueTasks`; left out, the server's day in UTC is used.
-- `openTaskCount` is the `count` of `BACKLOG`, `TO_DO` and `IN_PROGRESS` added together.
+- `plannedFinishDate` is the latest saved due date of the remaining tasks (`BACKLOG`, `TO_DO` and `IN_PROGRESS`). It is an estimate from saved dates, not a prediction or a delivery guarantee.
+- `status` is `CALCULATED` with a `plannedFinishDate`, `INCOMPLETE` when a remaining task has no due date (then `plannedFinishDate` is `null`, `incompleteReason` is `MISSING_DUE_DATE` and `missingDueDateTasks` lists those tasks), or `NO_REMAINING_WORK`. A due date alone is enough.
+- `warnings` has stable codes: `PLANNED_FINISH_IN_PAST`, `OVERDUE_TASKS` and `DEPENDENCY_CONFLICTS`. Overdue tasks and dependency conflicts are flagged; no date is ever moved.
+- `today` is the viewer's local day. It only decides which tasks are overdue; left out, the server's day in UTC is used.
+- `remainingTaskCount` is the `count` of `BACKLOG`, `TO_DO` and `IN_PROGRESS` added together.
 - The forecast is only calculated when the request asks for it, and never changes the saved dates.
 
-The rules, the statuses, what to show and a full response are in [Forecast](../forecast.md).
+The rules, the statuses, the warnings, what to show and full responses are in [Forecast](../forecast.md).
 
 ## When the numbers change
 
 - Every request counts the saved tasks again. Nothing is cached, and there is no live update: the screen sees changes when it sends the query again.
 - The next query shows a change at once after [`createTask`](../mutations/createTask.md) (a new task or subtask), [`moveTask`](../mutations/moveTask.md) (a new status) and [`deleteSubtask`](../mutations/deleteSubtask.md) (one task less).
 - Changes that don't touch the status, like [`updateTask`](../mutations/updateTask.md), [`assignTask`](../mutations/assignTask.md) or putting a task in a sprint, leave the counts as they are.
-- The `forecast` also changes with new dates from [`updateTask`](../mutations/updateTask.md) and new dependencies from [`addTaskDependency`](../mutations/addTaskDependency.md). See [When it changes](../forecast.md#when-it-changes).
+- The `forecast` also changes with new due dates from [`updateTask`](../mutations/updateTask.md), and its dependency conflicts with new start dates and new dependencies from [`addTaskDependency`](../mutations/addTaskDependency.md). See [When it changes](../forecast.md#when-it-changes).
 - A change that fails is not saved, so it doesn't change the numbers either.
 - Send the query again after the screen's own changes, and when the screen is opened or comes back into view. Changes made by other members show up at the next query.
 

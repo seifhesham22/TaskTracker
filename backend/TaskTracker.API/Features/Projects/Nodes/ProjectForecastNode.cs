@@ -6,10 +6,16 @@ namespace TaskTracker.API.Features.Projects.Nodes
     [GraphQLName("ProjectForecast")]
     public sealed record ProjectForecastNode(
         ForecastStatus Status,
-        DateTime? FinishDate,
+        DateTime? PlannedFinishDate,
         TaskNode? FinishTask,
-        int OpenTaskCount,
-        IReadOnlyList<ForecastMissingDatesNode> MissingDates,
+        int RemainingTaskCount,
+        ForecastIncompleteReason? IncompleteReason,
+        IReadOnlyList<ForecastWarning> Warnings,
+        IReadOnlyList<TaskNode> MissingDueDateTasks,
         IReadOnlyList<TaskNode> OverdueTasks,
-        IReadOnlyList<ForecastDelayNode> DelayedTasks);
+        IReadOnlyList<ForecastDependencyConflictNode> DependencyConflicts)
+    {
+        public int MissingDueDateCount => MissingDueDateTasks.Count;
+        public int OverdueCount => OverdueTasks.Count;
+    }
 }
