@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Data;
-using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Shared.Pagination;
 
@@ -12,15 +11,9 @@ namespace TaskTracker.API.Features.Tasks.GetTaskComments
         {
             Paging.EnsureValid(page, pageSize);
 
+            (await membership.GetRoleOnTaskAsync(taskId, userId, ct)).EnsureCanRead($"Task '{taskId}' was not found.");
+
             await using var db = await _db.CreateDbContextAsync(ct);
-
-            var projectId = await db.Set<TaskItem>()
-                .Where(t => t.Id == taskId)
-                .Select(t => (Guid?)t.ProjectId)
-                .FirstOrDefaultAsync(ct);
-            var role = projectId is Guid id ? await membership.GetRoleAsync(id, userId, ct) : null;
-
-            role.EnsureCanRead($"Task '{taskId}' was not found.");
 
             var comments = db.taskComments.AsNoTracking().Where(c => c.TaskId == taskId);
             var totalCount = await comments.CountAsync(ct);

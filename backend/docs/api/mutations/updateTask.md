@@ -106,4 +106,5 @@ mutation {
 ## Notes
 
 - Setting, changing or clearing `startDate` or `dueDate` notifies the other assignees of the task with `TASK_DATES_CHANGED`, with the old and new days. The same day sent again, with any time or offset, changes nothing and notifies nobody, and the other fields never notify. See [Date changes](../notifications.md#date-changes).
-- Two date edits of the same task at the same moment are saved one after the other: the later one is applied on top of the earlier one, and its notification shows the day the earlier one saved.
+- Two edits of the same task at the same moment are saved one after the other: the later one is applied on top of the earlier one, and its history entry, and its date notification, show the value the earlier one saved.
+- Every edit that changes something is recorded in the task's [history](../queries/taskHistory.md): one entry for the edit, with the value before and after of each field that changed. An edit that changes nothing records nothing.

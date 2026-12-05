@@ -127,6 +127,45 @@ One page of a task's comments. Returned by [`taskComments`](queries/taskComments
 | `hasNextPage`     | `Boolean!`                         | `page < totalPages` |
 | `hasPreviousPage` | `Boolean!`                         | `page > 1` |
 
+## TaskHistoryEntry
+
+One saved change of a task, in its history. Returned inside a [`TaskHistoryPage`](#taskhistorypage). Entries can't be changed, and are deleted automatically after 90 days.
+
+| Field       | Type                                          | Notes |
+| ----------- | --------------------------------------------- | ----- |
+| `id`        | `UUID!`                                       | |
+| `taskId`    | `UUID!`                                       | The task that was changed |
+| `createdAt` | `DateTime!`                                   | When the change was saved, from the server's clock, in UTC with the time of day |
+| `actor`     | [`User`](#user)                               | Who made the change. Still shown after they leave the project. `null` when that account was deleted |
+| `changes`   | [`[TaskFieldChange!]!`](#taskfieldchange)     | What the change did: one item for each field, in the order of [`TaskHistoryField`](#taskhistoryfield). Never empty |
+
+## TaskFieldChange
+
+One field changed by a [`TaskHistoryEntry`](#taskhistoryentry).
+
+| Field      | Type                                         | Notes |
+| ---------- | -------------------------------------------- | ----- |
+| `field`    | [`TaskHistoryField!`](#taskhistoryfield)     | Which field changed |
+| `oldValue` | `String`                                     | The value before, as text. `null` when it wasn't set, and always for an assignee change |
+| `newValue` | `String`                                     | The value after, as text. `null` when it was cleared, and always for an assignee change |
+| `assignee` | [`User`](#user)                              | For `ASSIGNEE_ADDED` and `ASSIGNEE_REMOVED`: the member who was assigned or unassigned. `null` for every other field, and when that account was deleted |
+
+How each field's value is written: see [What is recorded](queries/taskHistory.md#what-is-recorded).
+
+## TaskHistoryPage
+
+One page of a task's history. Returned by [`taskHistory`](queries/taskHistory.md).
+
+| Field             | Type                                        | Notes |
+| ----------------- | ------------------------------------------- | ----- |
+| `items`           | [`[TaskHistoryEntry!]!`](#taskhistoryentry) | The entries of this page, newest first. Empty after the last page |
+| `totalCount`      | `Int!`                                      | All the entries of the task, on every page |
+| `page`            | `Int!`                                      | The page that was asked for, from 1 |
+| `pageSize`        | `Int!`                                      | The page size that was asked for |
+| `totalPages`      | `Int!`                                      | `0` when the task was never changed |
+| `hasNextPage`     | `Boolean!`                                  | `page < totalPages` |
+| `hasPreviousPage` | `Boolean!`                                  | `page > 1` |
+
 ## Notification
 
 One entry in the user's inbox. Returned inside a [`NotificationPage`](#notificationpage).
@@ -353,7 +392,7 @@ A member of a project. Returned inside [`Project`](#project), and by [`addProjec
 
 ## User
 
-A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), as the `author` of a [`TaskComment`](#taskcomment), and as the `actor` of a [`Notification`](#notification). It has no password field of any kind.
+A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), as the `author` of a [`TaskComment`](#taskcomment), as the `actor` of a [`Notification`](#notification) or a [`TaskHistoryEntry`](#taskhistoryentry), and as the `assignee` of a [`TaskFieldChange`](#taskfieldchange). It has no password field of any kind.
 
 | Field   | Type      | Notes |
 | ------- | --------- | ----- |
@@ -388,6 +427,10 @@ Returned by [`login`](mutations/login.md).
 ### TaskDateField
 
 `START_DATE`, `DUE_DATE`: a task's `startDate` and `dueDate`.
+
+### TaskHistoryField
+
+`TITLE`, `DESCRIPTION`, `PRIORITY`, `STATUS`, `START_DATE`, `DUE_DATE`, `STORY_POINTS`, `ASSIGNEE_ADDED`, `ASSIGNEE_REMOVED`: what a [`TaskFieldChange`](#taskfieldchange) changed. Which change records each one: see [What is recorded](queries/taskHistory.md#what-is-recorded).
 
 ### SprintStatus
 

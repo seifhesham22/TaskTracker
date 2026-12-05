@@ -66,3 +66,4 @@ admin is removed; user1 is still assigned:
 ## Notes
 
 - The member who is taken off gets a `TASK_UNASSIGNED` notification, unless they took themselves off, weren't assigned, or are no longer a member of the project. See [Notifications](../notifications.md).
+- Taking a member off is recorded in the task's [history](../queries/taskHistory.md) as `ASSIGNEE_REMOVED`, with who was taken off, unless they weren't assigned.

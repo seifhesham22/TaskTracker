@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Quartz;
 using TaskTracker.API.Data;
 using TaskTracker.API.Data.DataLoaders;
 using TaskTracker.API.Data.Seeders;
@@ -33,9 +34,11 @@ using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
 using TaskTracker.API.Features.Tasks.CreateTask;
+using TaskTracker.API.Features.Tasks.DeleteOldTaskHistory;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Features.Tasks.GetTaskComments;
+using TaskTracker.API.Features.Tasks.GetTaskHistory;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.MoveTask;
 using TaskTracker.API.Features.Tasks.RankTask;
@@ -122,6 +125,7 @@ builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<GetBacklogHandler>();
 builder.Services.AddScoped<GetTaskCommentsHandler>();
+builder.Services.AddScoped<GetTaskHistoryHandler>();
 builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
@@ -163,6 +167,15 @@ builder.Services.AddDataLoader<SprintsByBoardIdDataLoader>();
 builder.Services.AddDataLoader<SprintResultsBySprintIdDataLoader>();
 builder.Services.AddDataLoader<TasksBySprintIdDataLoader>();
 
+builder.Services.AddQuartz(x => x.ScheduleJob<DeleteOldTaskHistoryJob>(
+    trigger => trigger
+        .WithIdentity(DeleteOldTaskHistoryJob.Trigger)
+        .WithCronSchedule(DeleteOldTaskHistoryJob.Schedule, cron => cron.InTimeZone(TimeZoneInfo.Utc)),
+    job => job
+        .WithIdentity(DeleteOldTaskHistoryJob.Key)
+        .DisallowConcurrentExecution()));
+builder.Services.AddQuartzHostedService(x => x.WaitForJobsToComplete = true);
+
 builder.Services
     .AddGraphQLServer()
     .AddQueryType()
@@ -173,6 +186,7 @@ builder.Services
     .AddType<GetTasksQuery>()
     .AddType<GetBacklogQuery>()
     .AddType<GetTaskCommentsQuery>()
+    .AddType<GetTaskHistoryQuery>()
     .AddType<GetProjectsQuery>()
     .AddType<GetWorkloadQuery>()
     .AddType<GetScheduleQuery>()
