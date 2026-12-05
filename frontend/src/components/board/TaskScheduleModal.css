@@ -1,0 +1,272 @@
+.schedule-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1050;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.schedule-modal-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px;
+  gap: 16px;
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+.schedule-modal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.schedule-modal-context {
+  font-size: 13px;
+  font-weight: 500;
+  color: #636363;
+}
+
+.schedule-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 20px;
+  line-height: 1;
+  color: #636363;
+  cursor: pointer;
+}
+
+.schedule-modal-close:hover:not(:disabled) {
+  background: #f5f5f5;
+  color: #0a0a0a;
+}
+
+.schedule-modal-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+}
+
+.schedule-modal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.schedule-modal-title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 35px;
+  color: #0a0a0a;
+  margin: 0;
+}
+
+.schedule-modal-subtitle {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: #636363;
+  margin: 0;
+}
+
+.schedule-field-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+}
+
+.schedule-field-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #0a0a0a;
+}
+
+.schedule-date-control {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  width: 100%;
+  min-height: 48px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  color: #0a0a0a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.schedule-date-control:hover:not(:disabled) {
+  border-color: #a3a3a3;
+}
+
+.schedule-date-control.has-error {
+  border-color: #c10007;
+}
+
+.schedule-date-control:disabled {
+  background: #fafafa;
+  cursor: default;
+}
+
+.schedule-field-error {
+  font-size: 14px;
+  line-height: 20px;
+  color: #c10007;
+  margin: 0;
+}
+
+.schedule-helper-text {
+  font-size: 12px;
+  line-height: 17px;
+  color: #636363;
+  margin: 0;
+}
+
+.schedule-status-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px;
+  width: 100%;
+  background: #f5f5f5;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #0a0a0a;
+}
+
+.schedule-error-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px;
+  width: 100%;
+  background: #f5f5f5;
+  border: 1px solid #c10007;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #c10007;
+}
+
+.schedule-status-box p,
+.schedule-error-box p {
+  margin: 0;
+}
+
+.schedule-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.schedule-btn-primary {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  min-height: 48px;
+  background: #171717;
+  border: 1px solid #171717;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.schedule-btn-primary:hover:not(:disabled) {
+  background: #262626;
+}
+
+.schedule-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.schedule-btn-secondary {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  min-height: 48px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #0a0a0a;
+  cursor: pointer;
+}
+
+.schedule-btn-secondary:hover:not(:disabled) {
+  background: #f5f5f5;
+}
+
+.schedule-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.schedule-btn-primary:focus-visible,
+.schedule-btn-secondary:focus-visible,
+.schedule-date-control:focus-visible,
+.schedule-modal-close:focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .schedule-modal-backdrop {
+    padding: 12px;
+  }
+
+  .schedule-modal-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+}

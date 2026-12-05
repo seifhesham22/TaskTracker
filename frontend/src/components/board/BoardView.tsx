@@ -25,6 +25,7 @@ import { CreateSubtaskModal } from './CreateSubtaskModal';
 import { EditTaskModal } from './EditTaskModal';
 import { TaskAssigneeModal } from './TaskAssigneeModal';
 import { TaskDependenciesModal } from './TaskDependenciesModal';
+import { TaskScheduleModal } from './TaskScheduleModal';
 import './BoardView.css';
 
 export interface BoardViewProps {
@@ -155,6 +156,10 @@ export function BoardView({
   const [selectedTaskForAssignee, setSelectedTaskForAssignee] = useState<TaskItem | null>(null);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
 
+  // Task schedule modal state [US-19]
+  const [selectedTaskForSchedule, setSelectedTaskForSchedule] = useState<TaskItem | null>(null);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+
   const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -164,7 +169,11 @@ export function BoardView({
     return tasks.find((t) => t.id === activeTargetId) ?? null;
   }, [activeTargetId, tasks]);
 
-  const detailsOpen = Boolean(activeTask) && !parentTaskForSubtask && !isEditModalOpen;
+  const detailsOpen =
+    Boolean(activeTask) &&
+    !parentTaskForSubtask &&
+    !isEditModalOpen &&
+    !isScheduleModalOpen;
   const detailBoardId = detailsOpen && hasActiveFilters && onLoadDetailTasks &&
     (!accessState || accessState === 'permitted') ? board?.id : undefined;
   const [detailSnapshot, setDetailSnapshot] = useState<{
@@ -207,6 +216,11 @@ export function BoardView({
     if (!selectedTaskForAssignee) return null;
     return tasks.find((t) => t.id === selectedTaskForAssignee.id) ?? selectedTaskForAssignee;
   }, [selectedTaskForAssignee, tasks]);
+
+  const activeScheduleTask = useMemo(() => {
+    if (!selectedTaskForSchedule) return null;
+    return tasks.find((t) => t.id === selectedTaskForSchedule.id) ?? selectedTaskForSchedule;
+  }, [selectedTaskForSchedule, tasks]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollContainerRef.current;
@@ -365,10 +379,10 @@ export function BoardView({
           activeFilterCount={activeFilterCount ?? 0}
           members={board?.members ?? []}
           onSearchChange={onSearchChange}
-          onApplyFilters={onApplyFilters ?? (() => {})}
-          onClearAll={onClearAllFilters ?? (() => {})}
-          onRemoveFilter={onRemoveFilter ?? (() => {})}
-          onRetry={onRetryFilter ?? (() => {})}
+          onApplyFilters={onApplyFilters ?? (() => { })}
+          onClearAll={onClearAllFilters ?? (() => { })}
+          onRemoveFilter={onRemoveFilter ?? (() => { })}
+          onRetry={onRetryFilter ?? (() => { })}
         />
       )}
 
@@ -502,6 +516,12 @@ export function BoardView({
             setIsEditModalOpen(true);
           }
         }}
+        onManageSchedule={() => {
+          if (activeTask) {
+            setSelectedTaskForSchedule(activeTask);
+            setIsScheduleModalOpen(true);
+          }
+        }}
         onManageDependencies={() => {
           if (activeTask) {
             setSelectedTaskForDependencies(activeTask);
@@ -567,6 +587,29 @@ export function BoardView({
           onChangeAssignee={(taskToAssign) => {
             setSelectedTaskForAssignee(taskToAssign);
             setIsAssigneeModalOpen(true);
+          }}
+        />
+      )}
+
+      {activeScheduleTask && (
+        <TaskScheduleModal
+          task={activeScheduleTask}
+          projectName={board?.projectName || board?.name}
+          boardName={board?.name}
+          userRole={board?.userRole}
+          isOpen={isScheduleModalOpen}
+          onClose={() => {
+            setIsScheduleModalOpen(false);
+            setSelectedTaskForSchedule(null);
+          }}
+          onSubmit={async (input) => {
+            if (!onUpdateTask) return false;
+            return await onUpdateTask(input);
+          }}
+          onSuccess={(updatedTask) => {
+            setSelectedTaskForSchedule(updatedTask);
+            setSelectedTaskId(updatedTask.id);
+            setJustUpdatedTaskId(updatedTask.id);
           }}
         />
       )}
