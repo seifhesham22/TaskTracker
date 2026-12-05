@@ -20,8 +20,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [ProjectSummary](#projectsummary)
 - [StatusCount](#statuscount)
 - [ProjectForecast](#projectforecast)
-- [ForecastMissingDates](#forecastmissingdates)
-- [ForecastDelay](#forecastdelay)
+- [ForecastDependencyConflict](#forecastdependencyconflict)
 - [ProjectSchedule](#projectschedule)
 - [ScheduleDependency](#scheduledependency)
 - [TaskDto](#taskdto)
@@ -33,7 +32,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield), [ForecastStatus](#forecaststatus)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield), [ForecastStatus](#forecaststatus), [ForecastIncompleteReason](#forecastincompletereason), [ForecastWarning](#forecastwarning)
 
 ## Task
 
@@ -255,7 +254,7 @@ Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks
 | `totalCount`   | `Int!`                                | Tasks counted, subtasks included. The same as `backlog`'s `totalCount` without search or filters |
 | `subtaskCount` | `Int!`                                | How many of those tasks are subtasks |
 | `statuses`     | [`[StatusCount!]!`](#statuscount)     | Always all five statuses, in [`ColumnCategory`](#columncategory) order, also the ones with `0` |
-| `forecast`     | [`ProjectForecast!`](#projectforecast) | When the open tasks should be finished, or why it can't be calculated. Argument `today: DateTime`: the user's local day, used only for `overdueTasks`; the server's UTC day when left out. Calculated only when asked for. See [Forecast](forecast.md) |
+| `forecast`     | [`ProjectForecast!`](#projectforecast) | The planned finish estimate: the latest saved due date of the remaining tasks, or why there is none. Argument `today: DateTime`: the viewer's local day, used only for the overdue flags; the server's UTC day when left out. Calculated only when asked for. See [Forecast](forecast.md) |
 
 ## StatusCount
 
@@ -270,37 +269,31 @@ One status in [`ProjectSummary`](#projectsummary).
 
 ## ProjectForecast
 
-The `forecast` of a [`ProjectSummary`](#projectsummary): when the project's open tasks should be finished. How it is calculated: see [Forecast](forecast.md).
+The `forecast` of a [`ProjectSummary`](#projectsummary): the planned finish estimate of the project's remaining tasks (`BACKLOG`, `TO_DO` and `IN_PROGRESS`), from their saved due dates. How it works: see [Forecast](forecast.md).
 
-| Field           | Type                                                | Notes |
-| --------------- | --------------------------------------------------- | ----- |
-| `status`        | [`ForecastStatus!`](#forecaststatus)                | Whether a finish could be calculated |
-| `finishDate`    | `DateTime`                                          | The day the last open task should end, after the moves from dependencies. A forecast, not a promise. `null` unless `status` is `CALCULATED` |
-| `finishTask`    | [`Task`](#task)                                     | The task that ends on `finishDate`; the first in backlog order when several do. `null` when `finishDate` is |
-| `openTaskCount` | `Int!`                                              | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS`, subtasks included |
-| `missingDates`  | [`[ForecastMissingDates!]!`](#forecastmissingdates) | Every open task without a `startDate` or `dueDate`, in backlog order. Not empty exactly when `status` is `INCOMPLETE` |
-| `overdueTasks`  | [`[Task!]!`](#task)                                 | Open tasks whose `dueDate` is before `today`, in backlog order. Flagged only: their dates aren't moved |
-| `delayedTasks`  | [`[ForecastDelay!]!`](#forecastdelay)               | Open tasks that their blockers push later than their saved dates, in backlog order |
+| Field                 | Type                                                            | Notes |
+| --------------------- | --------------------------------------------------------------- | ----- |
+| `status`              | [`ForecastStatus!`](#forecaststatus)                            | Whether there is an estimate |
+| `plannedFinishDate`   | `DateTime`                                                      | The latest saved `dueDate` of the remaining tasks. An estimate from saved dates, not a prediction or a promise. `null` unless `status` is `CALCULATED` |
+| `finishTask`          | [`Task`](#task)                                                 | The remaining task due on `plannedFinishDate`; the first in backlog order when several are. `null` when `plannedFinishDate` is |
+| `remainingTaskCount`  | `Int!`                                                          | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS`, subtasks included |
+| `incompleteReason`    | [`ForecastIncompleteReason`](#forecastincompletereason)         | `MISSING_DUE_DATE` when `status` is `INCOMPLETE`, otherwise `null` |
+| `warnings`            | [`[ForecastWarning!]!`](#forecastwarning)                       | What needs attention, in [`ForecastWarning`](#forecastwarning) order. Empty when nothing does |
+| `missingDueDateCount` | `Int!`                                                          | How many remaining tasks have no `dueDate` |
+| `missingDueDateTasks` | [`[Task!]!`](#task)                                             | Those tasks, in backlog order. Not empty exactly when `status` is `INCOMPLETE` |
+| `overdueCount`        | `Int!`                                                          | How many remaining tasks are overdue |
+| `overdueTasks`        | [`[Task!]!`](#task)                                             | Remaining tasks whose `dueDate` is before `today`, in backlog order. Flagged only: their dates aren't moved |
+| `dependencyConflicts` | [`[ForecastDependencyConflict!]!`](#forecastdependencyconflict) | Dependencies between remaining tasks where the blocked task starts on or before the day its blocking task is due. Warnings only |
 
-## ForecastMissingDates
+## ForecastDependencyConflict
 
-One task that keeps a [`ProjectForecast`](#projectforecast) from being calculated.
+One dependency in a [`ProjectForecast`](#projectforecast) whose saved dates overlap. Nothing is moved: both tasks keep their dates.
 
-| Field     | Type                                 | Notes |
-| --------- | ------------------------------------ | ----- |
-| `task`    | [`Task!`](#task)                     | The open task |
-| `missing` | [`[TaskDateField!]!`](#taskdatefield) | `START_DATE`, `DUE_DATE` or both, in that order. Never empty |
-
-## ForecastDelay
-
-One task that its blockers push later, in a [`ProjectForecast`](#projectforecast). The projected days are never saved: the task keeps its own dates.
-
-| Field                | Type             | Notes |
-| -------------------- | ---------------- | ----- |
-| `task`               | [`Task!`](#task) | The delayed task, with its saved `startDate` and `dueDate` |
-| `blockedBy`          | [`Task!`](#task) | The open blocker that sets the new start: the one that ends last, the first in backlog order on a tie |
-| `projectedStartDate` | `DateTime!`      | The day after `blockedBy` ends in the forecast |
-| `projectedDueDate`   | `DateTime!`      | `projectedStartDate` plus the task's length in days |
+| Field          | Type             | Notes |
+| -------------- | ---------------- | ----- |
+| `blockingTask` | [`Task!`](#task) | The task that must be done first, with its saved `dueDate` |
+| `blockedTask`  | [`Task!`](#task) | The task that waits for it, with its saved `startDate`, which is on or before `blockingTask.dueDate` |
+| `overlapDays`  | `Int!`           | The days the blocked task is planned on or before `blockingTask.dueDate`, both days included: from `blockedTask.startDate` to the earlier of `blockingTask.dueDate` and `blockedTask.dueDate` (to `blockingTask.dueDate` when the blocked task has no due date). At least 1 |
 
 ## ProjectSchedule
 
@@ -474,7 +467,15 @@ Returned by [`login`](mutations/login.md).
 
 ### ForecastStatus
 
-`CALCULATED`, `INCOMPLETE`, `NO_OPEN_TASKS`: whether a [`ProjectForecast`](#projectforecast) has a finish date. See [Status](forecast.md#status).
+`CALCULATED`, `INCOMPLETE`, `NO_REMAINING_WORK`: whether a [`ProjectForecast`](#projectforecast) has a planned finish date. See [Status](forecast.md#status).
+
+### ForecastIncompleteReason
+
+`MISSING_DUE_DATE`: why a [`ProjectForecast`](#projectforecast) is `INCOMPLETE`. A remaining task has no `dueDate`; `missingDueDateTasks` lists them.
+
+### ForecastWarning
+
+`PLANNED_FINISH_IN_PAST`, `OVERDUE_TASKS`, `DEPENDENCY_CONFLICTS`: what in a [`ProjectForecast`](#projectforecast) needs attention. See [Warnings](forecast.md#warnings).
 
 ### SprintStatus
 

@@ -4,7 +4,7 @@ Returns everything a timeline (Gantt chart) of one project needs, in one request
 
 The dates are the saved ones. The API doesn't calculate or guess dates, and clients shouldn't either: a task is drawn at its `startDate` and `dueDate` as they are. How dates work (days, time zones, which dates a task can have) is in [Task dates](../task-dates.md).
 
-The [forecast](../forecast.md) of [`projectSummary`](projectSummary.md) calculates when the open tasks should finish, and which tasks their blockers would push later (`delayedTasks`). It never changes the saved dates, so the schedule always shows the saved ones. A timeline that wants to show a pushed task can take its projected days from `delayedTasks`.
+The [forecast](../forecast.md) of [`projectSummary`](projectSummary.md) gives the planned finish estimate, the latest saved due date of the remaining tasks, and warns about dependencies whose saved dates overlap (`dependencyConflicts`). It never moves a date, so the schedule and the forecast always show the same saved days. A timeline can mark the arrows of `dependencyConflicts` as warnings.
 
 **Needs a token**: send `Authorization: Bearer <accessToken>` (see [Authentication](../README.md#authentication)).
 

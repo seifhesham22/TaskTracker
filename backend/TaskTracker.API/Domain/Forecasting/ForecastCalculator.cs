@@ -4,132 +4,88 @@ namespace TaskTracker.API.Domain.Forecasting
 {
     public static class ForecastCalculator
     {
-        private sealed record Plan(Guid TaskId, DateTime StartDate, DateTime DueDate, Guid? DelayedBy);
-
         public static ForecastResult Calculate(
             IReadOnlyList<ForecastTask> tasks, IReadOnlyList<ForecastDependency> dependencies, DateTime today)
         {
-            var open = tasks.Where(t => t.Status.IsOpen()).ToList();
+            var remaining = tasks.Where(t => t.Status.IsOpen()).DistinctBy(t => t.Id).ToList();
 
-            if (open.Count == 0)
-                return new ForecastResult(ForecastStatus.NoOpenTasks, null, null, 0, [], [], []);
+            if (remaining.Count == 0)
+                return new ForecastResult(ForecastStatus.NoRemainingWork, null, null, 0, null, [], [], [], []);
 
-            var place = open.Select((task, index) => (task.Id, index)).ToDictionary(x => x.Id, x => x.index);
-            var blockers = open.ToDictionary(t => t.Id, _ => new List<Guid>());
-            var dependents = open.ToDictionary(t => t.Id, _ => new List<Guid>());
+            var missingDueDates = remaining.Where(t => t.DueDate is null).Select(t => t.Id).ToList();
+            var overdue = remaining.Where(t => t.DueDate < today).Select(t => t.Id).ToList();
+            var conflicts = FindConflicts(remaining, dependencies);
 
-            foreach (var dependency in dependencies
-                .Distinct()
-                .Where(d => d.BlockingTaskId != d.BlockedTaskId
-                    && place.ContainsKey(d.BlockingTaskId)
-                    && place.ContainsKey(d.BlockedTaskId))
-                .OrderBy(d => place[d.BlockingTaskId]))
-            {
-                blockers[dependency.BlockedTaskId].Add(dependency.BlockingTaskId);
-                dependents[dependency.BlockingTaskId].Add(dependency.BlockedTaskId);
-            }
+            if (missingDueDates.Count > 0)
+                return new ForecastResult(
+                    ForecastStatus.Incomplete,
+                    null,
+                    null,
+                    remaining.Count,
+                    ForecastIncompleteReason.MissingDueDate,
+                    Warnings(false, overdue, conflicts),
+                    missingDueDates,
+                    overdue,
+                    conflicts);
 
-            var plans = PlanInDependencyOrder(open, place, blockers, dependents);
+            var last = remaining.Aggregate((latest, task) => task.DueDate > latest.DueDate ? task : latest);
+            var plannedFinish = last.DueDate!.Value;
 
-            var missing = open
-                .Where(t => t.StartDate is null || t.DueDate is null)
-                .Select(t => new MissingTaskDates(t.Id, MissingFields(t)))
-                .ToList();
-
-            var overdue = open
-                .Where(t => t.DueDate < today)
-                .Select(t => t.Id)
-                .ToList();
-
-            var delays = open
-                .Select(t => plans.GetValueOrDefault(t.Id))
-                .OfType<Plan>()
-                .Where(p => p.DelayedBy is not null)
-                .Select(p => new TaskDelay(p.TaskId, p.DelayedBy!.Value, p.StartDate, p.DueDate))
-                .ToList();
-
-            if (missing.Count > 0)
-                return new ForecastResult(ForecastStatus.Incomplete, null, null, open.Count, missing, overdue, delays);
-
-            var last = open
-                .Select(t => plans[t.Id])
-                .Aggregate((latest, plan) => plan.DueDate > latest.DueDate ? plan : latest);
-
-            return new ForecastResult(ForecastStatus.Calculated, last.DueDate, last.TaskId, open.Count, missing, overdue, delays);
+            return new ForecastResult(
+                ForecastStatus.Calculated,
+                plannedFinish,
+                last.Id,
+                remaining.Count,
+                null,
+                Warnings(plannedFinish < today, overdue, conflicts),
+                missingDueDates,
+                overdue,
+                conflicts);
         }
 
-        private static Dictionary<Guid, Plan> PlanInDependencyOrder(
-            List<ForecastTask> open,
-            Dictionary<Guid, int> place,
-            Dictionary<Guid, List<Guid>> blockers,
-            Dictionary<Guid, List<Guid>> dependents)
+        private static List<DependencyConflict> FindConflicts(
+            List<ForecastTask> remaining, IReadOnlyList<ForecastDependency> dependencies)
         {
-            var byId = open.ToDictionary(t => t.Id);
-            var waiting = open.ToDictionary(t => t.Id, t => blockers[t.Id].Count);
-            var ready = new PriorityQueue<Guid, int>();
-            var resolved = new HashSet<Guid>();
-            var plans = new Dictionary<Guid, Plan>();
+            var place = remaining.Select((task, index) => (task, index)).ToDictionary(x => x.task.Id);
+            var conflicts = new List<(int BlockedPlace, int BlockingPlace, DependencyConflict Conflict)>();
 
-            foreach (var task in open.Where(t => waiting[t.Id] == 0))
-                ready.Enqueue(task.Id, place[task.Id]);
-
-            while (resolved.Count < open.Count)
+            foreach (var dependency in dependencies.Distinct())
             {
-                if (!ready.TryDequeue(out var id, out _))
-                    id = open.First(t => !resolved.Contains(t.Id)).Id;
-
-                if (!resolved.Add(id))
+                if (dependency.BlockingTaskId == dependency.BlockedTaskId
+                    || !place.TryGetValue(dependency.BlockingTaskId, out var blocking)
+                    || !place.TryGetValue(dependency.BlockedTaskId, out var blocked))
                     continue;
 
-                if (PlanTask(byId[id], blockers[id], plans, resolved) is { } plan)
-                    plans[id] = plan;
-
-                foreach (var dependent in dependents[id])
-                    if (--waiting[dependent] == 0)
-                        ready.Enqueue(dependent, place[dependent]);
-            }
-
-            return plans;
-        }
-
-        private static Plan? PlanTask(
-            ForecastTask task, List<Guid> blockerIds, Dictionary<Guid, Plan> plans, HashSet<Guid> resolved)
-        {
-            if (task.StartDate is not DateTime start || task.DueDate is not DateTime due)
-                return null;
-
-            var startDate = start;
-            Guid? delayedBy = null;
-
-            foreach (var blockerId in blockerIds)
-            {
-                if (!resolved.Contains(blockerId))
-                    continue;
-
-                if (!plans.TryGetValue(blockerId, out var blocker))
-                    return null;
-
-                var free = blocker.DueDate.AddDays(1);
-                if (free > startDate)
+                if (blocking.task.DueDate is DateTime blockerDue
+                    && blocked.task.StartDate is DateTime blockedStart
+                    && blockedStart <= blockerDue)
                 {
-                    startDate = free;
-                    delayedBy = blockerId;
+                    var overlapEnd = blocked.task.DueDate < blockerDue ? blocked.task.DueDate.Value : blockerDue;
+                    conflicts.Add((blocked.index, blocking.index, new DependencyConflict(
+                        dependency.BlockingTaskId, dependency.BlockedTaskId, (overlapEnd - blockedStart).Days + 1)));
                 }
             }
 
-            return new Plan(task.Id, startDate, startDate + (due - start), delayedBy);
+            return conflicts
+                .OrderBy(c => c.BlockedPlace)
+                .ThenBy(c => c.BlockingPlace)
+                .Select(c => c.Conflict)
+                .ToList();
         }
 
-        private static IReadOnlyList<TaskDateField> MissingFields(ForecastTask task)
+        private static IReadOnlyList<ForecastWarning> Warnings(
+            bool plannedFinishInPast, List<Guid> overdue, List<DependencyConflict> conflicts)
         {
-            var missing = new List<TaskDateField>(2);
+            var warnings = new List<ForecastWarning>(3);
 
-            if (task.StartDate is null)
-                missing.Add(TaskDateField.StartDate);
-            if (task.DueDate is null)
-                missing.Add(TaskDateField.DueDate);
+            if (plannedFinishInPast)
+                warnings.Add(ForecastWarning.PlannedFinishInPast);
+            if (overdue.Count > 0)
+                warnings.Add(ForecastWarning.OverdueTasks);
+            if (conflicts.Count > 0)
+                warnings.Add(ForecastWarning.DependencyConflicts);
 
-            return missing;
+            return warnings;
         }
     }
 }
