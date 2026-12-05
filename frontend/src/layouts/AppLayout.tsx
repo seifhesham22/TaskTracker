@@ -18,9 +18,10 @@ function getInitials(email?: string | null): string {
 function AppLayoutContent() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { activeProjectId, activeBoardId } = useActiveProject();
+  const { activeProjectId, activeBoardId, clearActiveProject } = useActiveProject();
 
   const handleLogout = async () => {
+    clearActiveProject();
     await logout();
     navigate('/login', { replace: true });
   };

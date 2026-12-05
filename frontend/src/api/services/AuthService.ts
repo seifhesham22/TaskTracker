@@ -197,10 +197,31 @@ export class AuthService {
     }
   }
 
-  async getProjects(userId: string): Promise<readonly ProjectSummary[]> {
-    const query = `
+  async getProjects(userId?: string): Promise<readonly ProjectSummary[]> {
+    const query = userId
+      ? `
       query Projects($userId: UUID!) {
         projects(userId: $userId) {
+          id
+          key
+          name
+          description
+          role
+          boards {
+            id
+            name
+          }
+          projectMembers {
+            userId
+            userName
+            role
+          }
+        }
+      }
+    `
+      : `
+      query Projects {
+        projects {
           id
           key
           name
@@ -221,10 +242,7 @@ export class AuthService {
 
     const response = await this.httpClient.post<GraphQLResponse<{ projects: ProjectSummary[] }>>(
       '/graphql',
-      {
-        query,
-        variables: { userId },
-      },
+      userId ? { query, variables: { userId } } : { query },
     );
 
     if (response.errors && response.errors.length > 0) {
