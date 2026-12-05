@@ -39,7 +39,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`taskComments`](queries/taskComments.md) | query | yes | The discussion of a task: its comments, oldest first, in pages, each with its author and time |
 | [`addTaskComment`](mutations/addTaskComment.md) | mutation | yes | Posts a comment on a task; the server saves the author and the time |
 
-Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md).
+Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members is in [notifications.md](notifications.md).
 
 ## Authentication
 

@@ -13,6 +13,7 @@ using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -284,7 +285,7 @@ public class CloseSprintHandlerTests(PostgresFixture database)
         TestProject project, string title, Guid columnId, Guid? sprintId = null, Guid? parentId = null)
     {
         await using var db = database.CreateDbContext();
-        var task = await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        var task = await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, columnId, title, null, null, null, null, parentId),
             project.MemberId,
             CancellationToken.None);
@@ -320,7 +321,7 @@ public class CloseSprintHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         var ownerId = await TestData.OwnerOfTaskAsync(db, taskId);
-        await new MoveTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskPositionService(db), new TaskCompletionGuard(db), new TaskBlockerGuard(db))
+        await new MoveTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskPositionService(db), new TaskCompletionGuard(db), new TaskBlockerGuard(db), new TaskNotifier(db))
             .HandleAsync(new MoveTaskInput(taskId, columnId), ownerId, CancellationToken.None);
     }
 

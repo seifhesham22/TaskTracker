@@ -9,6 +9,7 @@ using TaskTracker.API.Features.Projects.SetWorkloadThreshold;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Tests.Infrastructure;
 
@@ -242,7 +243,7 @@ public class SetWorkloadThresholdHandlerTests(PostgresFixture database)
         for (var i = 0; i < count; i++)
         {
             await using var db = database.CreateDbContext();
-            await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+            await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
                 new CreateTaskInput(project.BoardId, null, $"Task {i}", null, assigneeId, null, null),
                 project.MemberId,
                 CancellationToken.None);

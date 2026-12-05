@@ -7,6 +7,7 @@ using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Features.Tasks.RankTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -247,7 +248,7 @@ public class RankTaskHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project, string title)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, null, title, null, null, null, null), project.MemberId, CancellationToken.None);
     }
 

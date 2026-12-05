@@ -9,6 +9,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.UpdateTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -217,7 +218,7 @@ public class GetScheduleHandlerTests(PostgresFixture database)
         Guid? boardId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(boardId ?? project.BoardId, columnId, title, null, null, null, due, parentId, start),
             project.MemberId,
             CancellationToken.None);

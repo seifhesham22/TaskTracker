@@ -62,3 +62,7 @@ admin is removed; user1 is still assigned:
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can unassign tasks. |
 | `taskId` or `userId` is missing | (none) | Refused by the schema: the field is required |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
+
+## Notes
+
+- The member who is taken off gets a `TASK_UNASSIGNED` notification, unless they took themselves off, weren't assigned, or are no longer a member of the project. See [Notifications](../notifications.md).

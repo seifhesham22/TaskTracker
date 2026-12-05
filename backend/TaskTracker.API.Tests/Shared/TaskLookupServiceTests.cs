@@ -5,6 +5,7 @@ using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -70,7 +71,7 @@ public class TaskLookupServiceTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database))
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db))
             .HandleAsync(new CreateTaskInput(project.BoardId, null, "Task", null, null, null, null), project.MemberId, CancellationToken.None);
     }
 

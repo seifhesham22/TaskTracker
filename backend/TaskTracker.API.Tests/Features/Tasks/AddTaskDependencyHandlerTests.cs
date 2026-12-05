@@ -8,6 +8,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -286,7 +287,7 @@ public class AddTaskDependencyHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(Guid boardId, string title)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database))
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db))
             .HandleAsync(new CreateTaskInput(boardId, null, title, null, null, null, null), await TestData.OwnerOfBoardAsync(db, boardId), CancellationToken.None);
     }
 

@@ -11,6 +11,7 @@ using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Sprints;
 using TaskTracker.API.Tests.Infrastructure;
@@ -262,7 +263,7 @@ public class RemoveTasksFromSprintHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project, string title, Guid? columnId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, columnId, title, null, null, null, null),
             project.MemberId,
             CancellationToken.None);

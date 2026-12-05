@@ -2924,6 +2924,46 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task AssignTask_and_moveTask_save_notifications_only_for_the_members_they_affect()
+    {
+        TestProject project;
+        Guid writerId;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer);
+        }
+        var blocker = await CreateTaskThroughTheApiAsync(project.BoardId, "API");
+        var blocked = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        foreach (var mutation in new[]
+        {
+            $$"""mutation { assignTask(input: { taskId: "{{blocked.Id}}", userId: "{{writerId}}" }) { id } }""",
+            $$"""mutation { assignTask(input: { taskId: "{{blocker.Id}}", userId: "{{project.MemberId}}" }) { id } }""",
+            $$"""mutation { addTaskDependency(input: { blockingTaskId: "{{blocker.Id}}", blockedTaskId: "{{blocked.Id}}" }) { blockedTask { id } } }""",
+            $$"""mutation { moveTask(input: { taskId: "{{blocker.Id}}", columnId: "{{project.InProgressColumnId}}" }) { id } }""",
+            $$"""mutation { moveTask(input: { taskId: "{{blocker.Id}}", columnId: "{{project.DoneColumnId}}" }) { id } }"""
+        })
+        {
+            var json = await PostGraphQLAsMemberAsync(project, mutation);
+            Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        }
+
+        await using var check = database.CreateDbContext();
+        var saved = await check.notifications
+            .Where(n => n.Event.ProjectId == project.ProjectId)
+            .OrderBy(n => n.Event.CreatedAt)
+            .Select(n => new { n.Event.Type, n.Event.TaskId, n.RecipientId, n.Event.ActorId })
+            .ToListAsync();
+        Assert.Equal(
+            new[]
+            {
+                new { Type = NotificationType.TaskAssigned, TaskId = Guid.Parse(blocked.Id), RecipientId = writerId, ActorId = (Guid?)project.MemberId },
+                new { Type = NotificationType.BlockingTaskDone, TaskId = Guid.Parse(blocker.Id), RecipientId = writerId, ActorId = (Guid?)project.MemberId }
+            },
+            saved);
+    }
+
+    [Fact]
     public async Task SetWorkloadThreshold_without_a_threshold_is_refused_by_the_schema()
     {
         TestProject project;
@@ -3309,6 +3349,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.False(await db.taskDependencies.AnyAsync(d => d.BlockingTask.ProjectId == project.ProjectId));
         Assert.False(await db.assignees.AnyAsync(a => a.Task.ProjectId == project.ProjectId));
         Assert.False(await db.taskComments.IgnoreQueryFilters().AnyAsync(c => c.Task.ProjectId == project.ProjectId));
+        Assert.False(await db.notificationEvents.AnyAsync(e => e.ProjectId == project.ProjectId));
     }
 
     private async Task<string[]> AssigneeIdsInTasksQueryAsync(TestProject project, string taskId)

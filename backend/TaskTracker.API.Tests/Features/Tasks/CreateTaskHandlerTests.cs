@@ -7,6 +7,7 @@ using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Shared.Exceptions;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Shared.Tasks;
@@ -435,7 +436,7 @@ public class CreateTaskHandlerTests(PostgresFixture database)
     }
 
     private Task<TaskDto> CreateTaskAsAsync(ApplicationDbContext db, CreateTaskInput input, Guid userId) =>
-        new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database))
+        new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db))
             .HandleAsync(input, userId, CancellationToken.None);
 
     private async Task DeleteSubtaskAsync(Guid taskId, Guid userId)

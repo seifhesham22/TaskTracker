@@ -9,6 +9,7 @@ using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -221,7 +222,7 @@ public class MoveTaskBlockerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskAsync(TestProject project, string title, Guid? columnId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, columnId, title, null, null, null, null), project.MemberId, CancellationToken.None);
     }
 
@@ -241,7 +242,8 @@ public class MoveTaskBlockerTests(PostgresFixture database)
             new TaskLookupService(db, new ProjectMembershipService(database)),
             new TaskPositionService(db),
             new TaskCompletionGuard(db),
-            new TaskBlockerGuard(db));
+            new TaskBlockerGuard(db),
+            new TaskNotifier(db));
         return await handler.HandleAsync(new MoveTaskInput(task.Id, columnId), ownerId, CancellationToken.None);
     }
 

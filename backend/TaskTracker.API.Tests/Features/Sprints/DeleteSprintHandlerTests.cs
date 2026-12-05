@@ -12,6 +12,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Sprints;
 using TaskTracker.API.Shared.Tasks;
@@ -273,7 +274,7 @@ public class DeleteSprintHandlerTests(PostgresFixture database)
         TestProject project, string title, Guid columnId, Guid? sprintId = null, Guid? parentId = null)
     {
         await using var db = database.CreateDbContext();
-        var task = await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        var task = await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, columnId, title, null, null, null, null, parentId),
             project.MemberId,
             CancellationToken.None);

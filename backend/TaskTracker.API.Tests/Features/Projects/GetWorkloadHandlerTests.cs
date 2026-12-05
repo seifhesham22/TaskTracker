@@ -13,6 +13,7 @@ using TaskTracker.API.Shared.Completion;
 using TaskTracker.API.Shared.Dependencies;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Tasks;
 using TaskTracker.API.Tests.Infrastructure;
@@ -286,7 +287,7 @@ public class GetWorkloadHandlerTests(PostgresFixture database)
         TestProject project, string title, Guid? columnId = null, Guid? assigneeId = null, Guid? boardId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(boardId ?? project.BoardId, columnId, title, null, assigneeId, null, null),
             project.MemberId,
             CancellationToken.None);
@@ -296,14 +297,14 @@ public class GetWorkloadHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         var membership = new ProjectMembershipService(database);
-        await new AssignTaskHandler(db, new TaskLookupService(db, membership), membership)
+        await new AssignTaskHandler(db, new TaskLookupService(db, membership), membership, new TaskNotifier(db))
             .HandleAsync(new AssignTaskInput(taskId, assigneeId), project.MemberId, CancellationToken.None);
     }
 
     private async Task UnassignAsync(TestProject project, Guid taskId, Guid assigneeId)
     {
         await using var db = database.CreateDbContext();
-        await new UnassignTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)))
+        await new UnassignTaskHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)), new TaskNotifier(db))
             .HandleAsync(new UnassignTaskInput(taskId, assigneeId), project.MemberId, CancellationToken.None);
     }
 
@@ -315,7 +316,8 @@ public class GetWorkloadHandlerTests(PostgresFixture database)
                 new TaskLookupService(db, new ProjectMembershipService(database)),
                 new TaskPositionService(db),
                 new TaskCompletionGuard(db),
-                new TaskBlockerGuard(db))
+                new TaskBlockerGuard(db),
+                new TaskNotifier(db))
             .HandleAsync(new MoveTaskInput(taskId, columnId), project.MemberId, CancellationToken.None);
     }
 

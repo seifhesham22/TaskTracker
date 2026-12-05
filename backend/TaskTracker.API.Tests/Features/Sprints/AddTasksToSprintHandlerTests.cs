@@ -10,6 +10,7 @@ using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Shared.Exceptions;
 using TaskTracker.API.Shared.Membership;
+using TaskTracker.API.Shared.Notifications;
 using TaskTracker.API.Shared.Positions;
 using TaskTracker.API.Shared.Sprints;
 using TaskTracker.API.Tests.Infrastructure;
@@ -407,7 +408,7 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
         TestProject project, string title, Guid? columnId = null, Guid? parentId = null)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(project.BoardId, columnId, title, null, null, null, null, parentId),
             project.MemberId,
             CancellationToken.None);
@@ -416,7 +417,7 @@ public class AddTasksToSprintHandlerTests(PostgresFixture database)
     private async Task<TaskDto> CreateTaskOnBoardAsync(TestProject project, Guid boardId, Guid columnId, string title)
     {
         await using var db = database.CreateDbContext();
-        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database)).HandleAsync(
+        return await new CreateTaskHandler(db, new TaskPositionService(db), new ProjectMembershipService(database), new TaskNotifier(db)).HandleAsync(
             new CreateTaskInput(boardId, columnId, title, null, null, null, null),
             project.MemberId,
             CancellationToken.None);
