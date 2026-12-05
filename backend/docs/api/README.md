@@ -38,6 +38,7 @@ The endpoint is `/graphql` (for example http://localhost:8080/graphql with Docke
 | [`deleteSubtask`](mutations/deleteSubtask.md) | mutation | yes | Deletes one subtask after the user confirms; never its parent or anything else |
 | [`taskComments`](queries/taskComments.md) | query | yes | The discussion of a task: its comments, oldest first, in pages, each with its author and time |
 | [`addTaskComment`](mutations/addTaskComment.md) | mutation | yes | Posts a comment on a task; the server saves the author and the time |
+| [`taskHistory`](queries/taskHistory.md) | query | yes | The history of a task, newest first, in pages: who changed which field, when, from what to what; nobody can edit it |
 | [`notifications`](queries/notifications.md) | query | yes | The logged-in user's own notifications, newest first, in pages: what happened, when, who did it and the task, shown only while they can still open it |
 
 Every type these operations return is described once in [types.md](types.md). How a task's `startDate` and `dueDate` work (days, time zones, the Gantt chart) is in [task-dates.md](task-dates.md). Which changes notify which members, and how each member reads their own, is in [notifications.md](notifications.md).
@@ -65,7 +66,7 @@ Everything about a project, its boards and its tasks is for the project's member
 
 | Kind | Operations | Who can | Everyone else |
 | --- | --- | --- | --- |
-| Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md), [`projectSummary`](queries/projectSummary.md), [`taskComments`](queries/taskComments.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
+| Read | [`projects`](queries/projects.md), [`board`](queries/board.md), [`tasks`](queries/tasks.md), [`backlog`](queries/backlog.md), [`schedule`](queries/schedule.md), [`projectSummary`](queries/projectSummary.md), [`taskComments`](queries/taskComments.md), [`taskHistory`](queries/taskHistory.md) | Any member: `READER`, `WRITER` or `OWNER` | `NOT_FOUND` |
 | Write | [`createTask`](mutations/createTask.md), [`moveTask`](mutations/moveTask.md), [`updateTask`](mutations/updateTask.md), [`addTaskDependency`](mutations/addTaskDependency.md), [`assignTask`](mutations/assignTask.md), [`unassignTask`](mutations/unassignTask.md), [`rankTask`](mutations/rankTask.md), [`deleteSubtask`](mutations/deleteSubtask.md), [`addTasksToSprint`](mutations/addTasksToSprint.md), [`removeTasksFromSprint`](mutations/removeTasksFromSprint.md), [`addTaskComment`](mutations/addTaskComment.md), [`addProjectMember`](mutations/addProjectMember.md), [`removeProjectMember`](mutations/removeProjectMember.md) | `WRITER`s and the `OWNER` | A `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 | Owner only | [`createBoard`](mutations/createBoard.md), [`createSprint`](mutations/createSprint.md), [`startSprint`](mutations/startSprint.md), [`closeSprint`](mutations/closeSprint.md), [`deleteSprint`](mutations/deleteSprint.md), [`workload`](queries/workload.md), [`setWorkloadThreshold`](mutations/setWorkloadThreshold.md) | The `OWNER` | A `WRITER` or `READER` gets `AUTH_NOT_AUTHORIZED`, a non-member `NOT_FOUND` |
 
@@ -95,6 +96,8 @@ schedule(projectId) ──► ProjectSchedule ──► tasks ──► Task
                                        └──► dependencies ──► ScheduleDependency
 projectSummary(projectId) ──► ProjectSummary ──► statuses ──► StatusCount
 taskComments(taskId, page, pageSize) ──► TaskCommentPage ──► items ──► TaskComment ──► author ──► User
+taskHistory(taskId, page, pageSize) ──► TaskHistoryPage ──► items ──► TaskHistoryEntry ──► actor ──► User
+                                                                                       └──► changes ──► TaskFieldChange ──► assignee ──► User
 notifications(page, pageSize) ──► NotificationPage ──► items ──► Notification ──► actor ──► User
                                                                               ├──► task ──► NotificationTask
                                                                               └──► dateChanges ──► NotificationDateChange

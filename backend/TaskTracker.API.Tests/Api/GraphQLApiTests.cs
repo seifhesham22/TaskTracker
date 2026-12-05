@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using HotChocolate.Execution;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -854,6 +855,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("query { projectSummary(projectId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     [InlineData("mutation { setWorkloadThreshold(input: { projectId: \"00000000-0000-0000-0000-000000000001\", threshold: 3 }) { workloadThreshold } }")]
     [InlineData("query { notifications { totalCount } }")]
+    [InlineData("query { taskHistory(taskId: \"00000000-0000-0000-0000-000000000001\") { totalCount } }")]
     public async Task Protected_operations_are_refused_without_a_token(string query)
     {
         var json = await PostAnonymousGraphQLAsync(query);
@@ -1732,6 +1734,8 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("projectSummary", true)]
     [InlineData("setWorkloadThreshold", false)]
     [InlineData("setWorkloadThreshold", true)]
+    [InlineData("taskHistory", false)]
+    [InlineData("taskHistory", true)]
     public async Task Someone_who_is_not_or_no_longer_a_member_gets_NOT_FOUND_and_changes_nothing(string operation, bool wasMember)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1788,6 +1792,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("addTaskComment")]
     [InlineData("projectSummary")]
     [InlineData("setWorkloadThreshold")]
+    [InlineData("taskHistory")]
     public async Task The_owner_of_a_deleted_project_no_longer_sees_it_and_gets_NOT_FOUND(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -1817,6 +1822,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
     [InlineData("schedule")]
     [InlineData("taskComments")]
     [InlineData("projectSummary")]
+    [InlineData("taskHistory")]
     public async Task A_reader_can_read_the_project(string operation)
     {
         var (project, taskId, otherTaskId, sprintId) = await GivenProjectWithTasksAndSprintAsync();
@@ -2560,6 +2566,89 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         var error = Assert.Single(json.GetProperty("errors").EnumerateArray());
         Assert.Equal("BAD_USER_INPUT", error.GetProperty("extensions").GetProperty("code").GetString());
         Assert.Equal("Page size must be between 1 and 100.", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task TaskHistory_shows_every_member_who_changed_which_field_and_when_newest_first()
+    {
+        TestProject project;
+        (Guid Id, string Email) writer;
+        Guid readerId;
+        string ownerEmail;
+        await using (var db = database.CreateDbContext())
+        {
+            project = await TestData.CreateProjectAsync(db);
+            writer = await TestData.CreateAccountAsync(db);
+            await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Writer, writer.Id);
+            readerId = await TestData.AddMemberAsync(db, project.ProjectId, ProjectRole.Reader);
+            ownerEmail = await db.Users.Where(u => u.Id == project.MemberId).Select(u => u.Email!).SingleAsync();
+        }
+        var (taskId, _) = await CreateTaskThroughTheApiAsync(project.BoardId, "Login page");
+        var before = DateTimeOffset.UtcNow;
+
+        var edited = await SendGraphQLAsync($$"""
+            mutation { updateTask(input: { taskId: "{{taskId}}", title: "Login form", priority: HIGH, dueDate: "2026-12-05T15:30:00+02:00" }) { id } }
+            """, TokenFor(writer.Id));
+        var moved = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { moveTask(input: { taskId: "{{taskId}}", columnId: "{{project.InProgressColumnId}}" }) { status } }
+            """);
+        var assigned = await PostGraphQLAsMemberAsync(project, $$"""
+            mutation { assignTask(input: { taskId: "{{taskId}}", userId: "{{writer.Id}}" }) { id } }
+            """);
+        var unassigned = await SendGraphQLAsync($$"""
+            mutation { unassignTask(input: { taskId: "{{taskId}}", userId: "{{writer.Id}}" }) { id } }
+            """, TokenFor(writer.Id));
+        Assert.All(new[] { edited, moved, assigned, unassigned }, j => Assert.False(j.TryGetProperty("errors", out var e), e.ToString()));
+
+        var json = await SendGraphQLAsync($$"""
+            query { taskHistory(taskId: "{{taskId}}") { totalCount page pageSize totalPages hasNextPage hasPreviousPage items { id taskId createdAt actor { id email } changes { field oldValue newValue assignee { id email } } } } }
+            """, TokenFor(readerId));
+
+        Assert.False(json.TryGetProperty("errors", out var errors), errors.ToString());
+        var page = json.GetProperty("data").GetProperty("taskHistory");
+        Assert.Equal(4, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, page.GetProperty("page").GetInt32());
+        Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
+        Assert.Equal(1, page.GetProperty("totalPages").GetInt32());
+        Assert.False(page.GetProperty("hasNextPage").GetBoolean());
+        Assert.False(page.GetProperty("hasPreviousPage").GetBoolean());
+        var items = page.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(
+            new[] { writer.Email, ownerEmail, ownerEmail, writer.Email },
+            items.Select(i => i.GetProperty("actor").GetProperty("email").GetString()));
+        Assert.All(items, i => Assert.Equal(taskId, i.GetProperty("taskId").GetString()));
+        Assert.All(items, i => Assert.InRange(
+            DateTimeOffset.Parse(i.GetProperty("createdAt").GetString()!), before.AddSeconds(-5), DateTimeOffset.UtcNow.AddSeconds(5)));
+        Assert.Equal(
+            new[]
+            {
+                new[] { $"ASSIGNEE_REMOVED|||{writer.Email}" },
+                new[] { $"ASSIGNEE_ADDED|||{writer.Email}" },
+                new[] { "STATUS|BACKLOG|IN_PROGRESS|" },
+                new[] { "TITLE|Login page|Login form|", "PRIORITY||HIGH|", "DUE_DATE||2026-12-05|" }
+            },
+            items.Select(i => i.GetProperty("changes").EnumerateArray().Select(DescribeChange).ToArray()));
+        Assert.Equal(
+            moved.GetProperty("data").GetProperty("moveTask").GetProperty("status").GetString(),
+            items[2].GetProperty("changes")[0].GetProperty("newValue").GetString());
+    }
+
+    [Fact]
+    public async Task No_mutation_can_change_or_delete_the_task_history()
+    {
+        var executor = await _factory.Services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+
+        var mutations = executor.Schema.MutationType!.Fields.Select(f => f.Name).ToList();
+
+        Assert.Contains("updateTask", mutations);
+        Assert.DoesNotContain(mutations, m => m.Contains("history", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string DescribeChange(JsonElement change)
+    {
+        var assignee = change.GetProperty("assignee");
+        var email = assignee.ValueKind == JsonValueKind.Null ? null : assignee.GetProperty("email").GetString();
+        return $"{change.GetProperty("field").GetString()}|{change.GetProperty("oldValue").GetString()}|{change.GetProperty("newValue").GetString()}|{email}";
     }
 
     [Fact]
@@ -3403,6 +3492,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         "addTaskComment" => $$"""mutation { addTaskComment(input: { taskId: "{{taskId}}", body: "Looks good" }) { id body } }""",
         "projectSummary" => $$"""query { projectSummary(projectId: "{{project.ProjectId}}") { totalCount subtaskCount statuses { status count subtaskCount percent } } }""",
         "setWorkloadThreshold" => $$"""mutation { setWorkloadThreshold(input: { projectId: "{{project.ProjectId}}", threshold: 3 }) { workloadThreshold members { isOverloaded } } }""",
+        "taskHistory" => $$"""query { taskHistory(taskId: "{{taskId}}") { totalCount items { createdAt actor { email } changes { field oldValue newValue assignee { email } } } } }""",
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
     };
 
@@ -3481,6 +3571,7 @@ public class GraphQLApiTests(PostgresFixture database) : IDisposable
         Assert.False(await db.assignees.AnyAsync(a => a.Task.ProjectId == project.ProjectId));
         Assert.False(await db.taskComments.IgnoreQueryFilters().AnyAsync(c => c.Task.ProjectId == project.ProjectId));
         Assert.False(await db.notificationEvents.AnyAsync(e => e.ProjectId == project.ProjectId));
+        Assert.False(await db.taskHistory.IgnoreQueryFilters().AnyAsync(e => e.Task.ProjectId == project.ProjectId));
     }
 
     private async Task<string[]> AssigneeIdsInTasksQueryAsync(TestProject project, string taskId)

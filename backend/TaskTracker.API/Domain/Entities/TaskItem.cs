@@ -38,6 +38,7 @@ namespace TaskTracker.API.Domain.Entities
         public ICollection<TaskAssignee> Assignees { get; set; } = [];
         public ICollection<TaskItem> Subtasks { get; set; } = [];
         public ICollection<TaskComment> Comments { get; set; } = [];
+        public ICollection<TaskHistoryEntry> History { get; set; } = [];
 
         private TaskItem()
         {
@@ -129,6 +130,49 @@ namespace TaskTracker.API.Domain.Entities
             var comment = new TaskComment(Id, authorId, body);
             Comments.Add(comment);
             return comment;
+        }
+
+        public TaskFields Fields() => new(Title, GetDescription(), Priority, StartDate, DueDate, StoryPoints);
+
+        public bool RecordEdit(TaskFields before, Guid? actorId)
+        {
+            var entry = new TaskHistoryEntry(Id, actorId);
+            entry.Record(TaskHistoryField.Title, before.Title, Title);
+            entry.Record(TaskHistoryField.Description, before.Description, GetDescription());
+            entry.Record(TaskHistoryField.Priority, TaskHistoryValue.Name(before.Priority), TaskHistoryValue.Name(Priority));
+            entry.Record(TaskHistoryField.StartDate, TaskHistoryValue.Day(before.StartDate), TaskHistoryValue.Day(StartDate));
+            entry.Record(TaskHistoryField.DueDate, TaskHistoryValue.Day(before.DueDate), TaskHistoryValue.Day(DueDate));
+            entry.Record(TaskHistoryField.StoryPoints, TaskHistoryValue.Number(before.StoryPoints), TaskHistoryValue.Number(StoryPoints));
+            return AddToHistory(entry);
+        }
+
+        public bool RecordStatusChange(ColumnCategory from, ColumnCategory to, Guid? actorId)
+        {
+            var entry = new TaskHistoryEntry(Id, actorId);
+            entry.Record(TaskHistoryField.Status, TaskHistoryValue.Name<ColumnCategory>(from), TaskHistoryValue.Name<ColumnCategory>(to));
+            return AddToHistory(entry);
+        }
+
+        public void RecordAssigneeAdded(Guid assigneeId, Guid? actorId) =>
+            RecordAssignee(TaskHistoryField.AssigneeAdded, assigneeId, actorId);
+
+        public void RecordAssigneeRemoved(Guid assigneeId, Guid? actorId) =>
+            RecordAssignee(TaskHistoryField.AssigneeRemoved, assigneeId, actorId);
+
+        private void RecordAssignee(TaskHistoryField field, Guid assigneeId, Guid? actorId)
+        {
+            var entry = new TaskHistoryEntry(Id, actorId);
+            entry.RecordAssignee(field, assigneeId);
+            AddToHistory(entry);
+        }
+
+        private bool AddToHistory(TaskHistoryEntry entry)
+        {
+            if (entry.Changes.Count == 0)
+                return false;
+
+            History.Add(entry);
+            return true;
         }
 
         public void MoveTo(Guid columnId, string position)

@@ -36,6 +36,7 @@ using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Features.Tasks.GetTaskComments;
+using TaskTracker.API.Features.Tasks.GetTaskHistory;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.MoveTask;
 using TaskTracker.API.Features.Tasks.RankTask;
@@ -122,6 +123,7 @@ builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<GetBacklogHandler>();
 builder.Services.AddScoped<GetTaskCommentsHandler>();
+builder.Services.AddScoped<GetTaskHistoryHandler>();
 builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
@@ -173,6 +175,7 @@ builder.Services
     .AddType<GetTasksQuery>()
     .AddType<GetBacklogQuery>()
     .AddType<GetTaskCommentsQuery>()
+    .AddType<GetTaskHistoryQuery>()
     .AddType<GetProjectsQuery>()
     .AddType<GetWorkloadQuery>()
     .AddType<GetScheduleQuery>()

@@ -49,6 +49,7 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
                     .SingleAsync(ct);
 
                 task.MoveTo(input.ColumnId, await positions.GetNextPositionAsync(input.ColumnId, ct));
+                task.RecordStatusChange(currentCategory, targetCategory, userId);
                 await notifier.TaskStatusChangedAsync(task, currentCategory, targetCategory, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);

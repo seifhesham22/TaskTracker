@@ -22,6 +22,7 @@ namespace TaskTracker.API.Features.Tasks.UnassignTask
 
             if (task.Unassign(input.UserId))
             {
+                task.RecordAssigneeRemoved(input.UserId, userId);
                 await notifier.TaskUnassignedAsync(task, input.UserId, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);

@@ -27,6 +27,7 @@ namespace TaskTracker.API.Features.Tasks.AssignTask
 
             if (task.AssignTo(input.UserId))
             {
+                task.RecordAssigneeAdded(input.UserId, userId);
                 await notifier.TaskAssignedAsync(task, input.UserId, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);

@@ -75,3 +75,4 @@ The task already had admin as an assignee; user1 is added next to them:
 - Two assignments of the same task at the same moment are both saved. The same member assigned twice at the same moment is saved once.
 - A member who is later removed from the project stays an assignee until someone unassigns them.
 - The member who is assigned gets a `TASK_ASSIGNED` notification, unless they assigned themselves or were already assigned. See [Notifications](../notifications.md).
+- The assignment is recorded in the task's [history](../queries/taskHistory.md) as `ASSIGNEE_ADDED`, with who was assigned, unless they were already assigned.

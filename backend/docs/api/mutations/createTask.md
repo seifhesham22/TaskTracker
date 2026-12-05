@@ -100,3 +100,4 @@ mutation {
 - Get a board id with `SELECT "Id" FROM boards;` and a user id with `SELECT "Id", "UserName" FROM "AspNetUsers";`.
 - Several `createTask` calls in one request run one after another, so they get their numbers in that order.
 - With an `assigneeId` of someone else, that member gets a `TASK_ASSIGNED` notification. See [Notifications](../notifications.md).
+- Creating a task records nothing in its [history](../queries/taskHistory.md): the history starts with the first change after it.
