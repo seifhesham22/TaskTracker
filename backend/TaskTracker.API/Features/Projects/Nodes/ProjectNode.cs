@@ -14,6 +14,8 @@ namespace TaskTracker.API.Features.Projects.Nodes
         public string Name => project.Name;
         public string? Description => project.Description;
         public ProjectRole Role => role;
+        public bool IsArchived => project.IsArchived;
+        public DateTime? ArchivedAt => project.ArchivedAt;
 
         public async Task<BoardNode[]> GetBoardsAsync(BoardsByProjectIdDataLoader loader, CancellationToken ct)
             => await loader.LoadAsync(project.Id, ct) ?? [];

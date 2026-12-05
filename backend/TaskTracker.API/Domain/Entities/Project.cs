@@ -21,6 +21,9 @@ namespace TaskTracker.API.Domain.Entities
         public string? Description { get; private set; }
         public int LastTaskNumber { get; set; }
         public int WorkloadThreshold { get; private set; } = DefaultWorkloadThreshold;
+        public DateTime? ArchivedAt { get; private set; }
+
+        public bool IsArchived => ArchivedAt is not null;
 
         public ICollection<ProjectMember> ProjectMembers { get; set; } = [];
         //public ICollection<Status> Statuses { get; set; } = [];
@@ -102,6 +105,31 @@ namespace TaskTracker.API.Domain.Entities
         public void AddOwner(Guid userId) => Join(userId, ProjectRole.Owner);
 
         public void Touch() => Update();
+
+        public void Archive()
+        {
+            if (IsArchived)
+                return;
+
+            ArchivedAt = DateTime.UtcNow;
+            Update();
+        }
+
+        public void Restore()
+        {
+            if (!IsArchived)
+                return;
+
+            ArchivedAt = null;
+            Update();
+        }
+
+        public void EnsureNotArchived()
+        {
+            if (IsArchived)
+                throw new ProjectArchivedException(
+                    $"Project '{Name}' is archived, so it can't change. The owner can restore it to make changes again.");
+        }
 
         private ProjectMember Join(Guid userId, ProjectRole role)
         {

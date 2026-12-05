@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Domain.Exceptions;
+using TaskTracker.API.Features.Projects.ArchiveProject;
 using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.AddTaskComment;
 using TaskTracker.API.Features.Tasks.CreateTask;
@@ -191,6 +192,36 @@ public class AddTaskCommentHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_task_of_an_archived_project_cannot_get_comments()
+    {
+        var project = await GivenProjectAsync();
+        var task = await CreateTaskAsync(project, "Login page");
+        await ArchiveAsync(project);
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() => AddAsync(task.Id, project.MemberId, "Hello"));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        Assert.Empty(await SavedCommentsAsync(project));
+    }
+
+    [Fact]
+    public async Task A_comment_sent_while_the_project_is_being_archived_is_not_saved()
+    {
+        var project = await GivenProjectAsync();
+        var task = await CreateTaskAsync(project, "Login page");
+        await using var db = database.CreateDbContext(new RunOnceAfterQuery(
+            sql => sql.Contains("FROM tasks"),
+            () => ArchiveAsync(project)));
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() =>
+            new AddTaskCommentHandler(db, new TaskLookupService(db, new ProjectMembershipService(database)))
+                .HandleAsync(new AddTaskCommentInput(task.Id, "Hello"), project.MemberId, CancellationToken.None));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        Assert.Empty(await SavedCommentsAsync(project));
+    }
+
+    [Fact]
     public async Task A_failure_while_saving_saves_nothing()
     {
         var project = await GivenProjectAsync();
@@ -246,6 +277,13 @@ public class AddTaskCommentHandlerTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         return await TestData.CreateProjectAsync(db);
+    }
+
+    private async Task ArchiveAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        await new ArchiveProjectHandler(db, new ProjectMembershipService(database))
+            .HandleAsync(new ArchiveProjectInput(project.ProjectId), project.MemberId, CancellationToken.None);
     }
 
     private async Task<Guid> AddMemberAsync(TestProject project, ProjectRole role)

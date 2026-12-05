@@ -21,6 +21,7 @@ namespace TaskTracker.API.Features.Tasks.RankTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can change the backlog order.");
+            task.Project.EnsureNotArchived();
 
             var low = input.AfterTaskId is Guid afterTaskId
                 ? await RankOfTaskBeforeAsync(task, afterTaskId, ct)

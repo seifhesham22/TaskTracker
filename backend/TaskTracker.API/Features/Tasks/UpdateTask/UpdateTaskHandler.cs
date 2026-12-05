@@ -16,6 +16,7 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can edit tasks.");
+            task.Project.EnsureNotArchived();
 
             var before = task.Fields();
 

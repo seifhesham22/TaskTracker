@@ -28,6 +28,7 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can move tasks.");
+            task.Project.EnsureNotArchived();
 
             var targetCategory = await db.boardColumns
                 .Where(c => c.Id == input.ColumnId && c.BoardId == task.BoardId)

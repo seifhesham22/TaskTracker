@@ -22,6 +22,8 @@ namespace TaskTracker.API.Features.Boards.CreateBoard
             role.EnsureCanRead($"Project '{input.ProjectId}' was not found.") // we make this check here becasue it throws NotFound, so that a user who is not authorized doesnt get a leaked message "Only owner can edit".
                 .EnsureIsOwner("Only the owner of the project can create boards.");
 
+            project!.EnsureNotArchived();
+
             var name = Board.ValidName(input.Name);
             var lowerName = name.ToLower();
 
@@ -34,7 +36,7 @@ namespace TaskTracker.API.Features.Boards.CreateBoard
                 .Select(b => b.Position)
                 .FirstOrDefaultAsync(ct);
 
-            var board = project!.AddBoard(name, PositionKey.After(lastPosition));
+            var board = project.AddBoard(name, PositionKey.After(lastPosition));
             project.Touch();
             await db.SaveChangesAsync(ct);
 

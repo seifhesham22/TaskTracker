@@ -75,6 +75,7 @@ After this, remove the deleted subtask from the screen, and refetch the parent's
 | ---- | ----------------- | ------- |
 | The task doesn't exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can delete subtasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | The task has no parent | `BAD_USER_INPUT` | TES-5 is not a subtask. Only subtasks can be deleted. |
 | The subtask has one subtask of its own | `BAD_USER_INPUT` | TES-6 has a subtask of its own: TES-8 (Write tests). Delete it first. |
 | The subtask has several subtasks of its own | `BAD_USER_INPUT` | TES-6 has 2 subtasks of its own: TES-8 (Write tests), TES-9 (Review). Delete them first. |

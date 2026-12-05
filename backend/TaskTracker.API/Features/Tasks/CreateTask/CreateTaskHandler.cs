@@ -25,6 +25,7 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
                 "Only writers and owners of the project can create tasks.");
 
             var board = await GetBoardAsync(input.BoardId, input.ColumnId, ct);
+            await EnsureProjectNotArchivedAsync(board.ProjectId, ct);
 
             var column = board.Column ?? throw (input.ColumnId is null
                 ? new BadUserInputException("This board has no columns, so the task can't get a status.")
@@ -59,6 +60,7 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
 
             db.Add(task);
             await db.SaveChangesAsync(ct);
+            await EnsureProjectNotArchivedAsync(board.ProjectId, ct);
             await EnsureParentStillExistsAsync(input.ParentTaskId, ct);
 
             await transaction.CommitAsync(ct);
@@ -117,6 +119,9 @@ namespace TaskTracker.API.Features.Tasks.CreateTask
             throw new BadUserInputException(
                 $"Parent task '{parentTaskId}' is in another project. A subtask must be in the same project as its parent.");
         }
+
+        private async Task EnsureProjectNotArchivedAsync(Guid projectId, CancellationToken ct) =>
+            (await db.projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct)).EnsureNotArchived();
 
         private async Task EnsureParentStillExistsAsync(Guid? parentTaskId, CancellationToken ct)
         {

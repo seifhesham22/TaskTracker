@@ -16,12 +16,14 @@ using TaskTracker.API.Features.Boards.CreateBoard;
 using TaskTracker.API.Features.Boards.GetBoard;
 using TaskTracker.API.Features.Notifications.GetNotifications;
 using TaskTracker.API.Features.Projects.AddProjectMember;
+using TaskTracker.API.Features.Projects.ArchiveProject;
 using TaskTracker.API.Features.Projects.CreateProject;
 using TaskTracker.API.Features.Projects.GetProjects;
 using TaskTracker.API.Features.Projects.GetProjectSummary;
 using TaskTracker.API.Features.Projects.GetSchedule;
 using TaskTracker.API.Features.Projects.GetWorkload;
 using TaskTracker.API.Features.Projects.RemoveProjectMember;
+using TaskTracker.API.Features.Projects.RestoreProject;
 using TaskTracker.API.Features.Projects.SetWorkloadThreshold;
 using TaskTracker.API.Features.Sprints.AddTasksToSprint;
 using TaskTracker.API.Features.Sprints.CloseSprint;
@@ -134,6 +136,8 @@ builder.Services.AddScoped<CreateProjectHandler>();
 builder.Services.AddScoped<AddProjectMemberHandler>();
 builder.Services.AddScoped<RemoveProjectMemberHandler>();
 builder.Services.AddScoped<SetWorkloadThresholdHandler>();
+builder.Services.AddScoped<ArchiveProjectHandler>();
+builder.Services.AddScoped<RestoreProjectHandler>();
 builder.Services.AddScoped<GetBoardHandler>();
 builder.Services.AddScoped<CreateBoardHandler>();
 builder.Services.AddScoped<CreateSprintHandler>();
@@ -195,6 +199,8 @@ builder.Services
     .AddType<AddProjectMemberMutation>()
     .AddType<RemoveProjectMemberMutation>()
     .AddType<SetWorkloadThresholdMutation>()
+    .AddType<ArchiveProjectMutation>()
+    .AddType<RestoreProjectMutation>()
     .AddType<GetBoardQuery>()
     .AddType<CreateBoardMutation>()
     .AddType<CreateSprintMutation>()

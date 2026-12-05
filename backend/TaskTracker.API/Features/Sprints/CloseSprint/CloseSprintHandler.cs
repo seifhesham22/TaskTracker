@@ -26,6 +26,8 @@ namespace TaskTracker.API.Features.Sprints.CloseSprint
                 .EnsureCanRead(notFound)
                 .EnsureIsOwner("Only the owner of the project can close sprints.");
 
+            sprint.Project.EnsureNotArchived();
+
             var tasks = await db.Set<TaskItem>()
                 .Include(t => t.Column)
                 .Where(t => t.SprintId == sprint.Id && !t.Board.IsDeleted)

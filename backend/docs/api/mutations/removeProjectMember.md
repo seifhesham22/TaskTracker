@@ -72,3 +72,4 @@ mutation {
 
 - If the project changes while the request is running, the request is checked again against the new data before it saves. So when two managers remove the same member at the same moment, the first removal goes through and the second answers "not a member".
 - Tasks assigned to the removed member keep them as an assignee.
+- This works on an archived project too, so the owner can take someone's access away without restoring the project first. See [Archived projects](../README.md#archived-projects).

@@ -44,6 +44,13 @@ public static class TestData
         return new TestProject(project.Id, project.Key, board.Id, backlog.Id, inProgress.Id, done.Id, member.Id);
     }
 
+    public static async Task ArchiveProjectAsync(ApplicationDbContext db, Guid projectId)
+    {
+        var project = await db.projects.SingleAsync(p => p.Id == projectId);
+        project.Archive();
+        await db.SaveChangesAsync();
+    }
+
     public static async Task<Guid> CreateUserAsync(ApplicationDbContext db)
     {
         var user = NewUser();

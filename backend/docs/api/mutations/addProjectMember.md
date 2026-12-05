@@ -71,6 +71,7 @@ mutation {
 | No account has that email | `NOT_FOUND` | No account with the email '…' was found. |
 | The project doesn't exist, or the user isn't a member of it | `NOT_FOUND` | Project '…' was not found. |
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can add members. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
 ## Notes
