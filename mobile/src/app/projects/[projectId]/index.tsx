@@ -86,6 +86,16 @@ export default function ProjectScreen() {
         }
       />
       <Button
+        label="Project timeline"
+        variant="outline"
+        size="lg"
+        block
+        style={styles.button}
+        accessibilityLabel={`Project timeline of ${project.name}: saved dates and dependencies`}
+        onPress={() => router.push({ pathname: '/projects/[projectId]/timeline', params: { projectId: project.id } })}
+        testID="project-timeline-button"
+      />
+      <Button
         label="Members"
         variant="outline"
         size="lg"

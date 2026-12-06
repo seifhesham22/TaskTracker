@@ -91,7 +91,7 @@ export type AccessDenial = 'unavailable' | 'revoked';
 
 /** Internal screens the app may return to after logging in again. Anything else is dropped. */
 const RETURNABLE =
-  /^\/(boards\/[0-9a-f-]{36}|tasks\/[0-9a-f-]{36}|projects\/[0-9a-f-]{36}(\/backlog|\/members)?)(\?boardId=[0-9a-f-]{36})?$/i;
+  /^\/(boards\/[0-9a-f-]{36}|tasks\/[0-9a-f-]{36}|projects\/[0-9a-f-]{36}(\/backlog|\/members|\/timeline)?)(\?boardId=[0-9a-f-]{36})?$/i;
 
 export function safeReturnPath(path: string | null | undefined): string | null {
   return path && RETURNABLE.test(path) ? path : null;
