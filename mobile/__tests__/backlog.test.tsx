@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { BACKLOG_QUERY, type BacklogItemNode } from '../src/api/backlog';
+import { PROJECTS_QUERY } from '../src/api/boards';
 import { setSession } from '../src/auth/session';
 import {
   LOAD_FAILED_TEXT,
@@ -106,10 +107,12 @@ beforeEach(() => {
 describe('Project backlog', () => {
   it('opens from the project and lists the backend’s items from all its boards, in its order, as in the design', async () => {
     resetSecureStore(storedSession());
-    const fetchMock = mockFetch(meResponse(), projectsResponse(), projectsResponse(), page(DESIGN));
+    // The list, the workspace and the backlog each confirm membership with `projects`.
+    const fetchMock = mockFetch(meResponse(), projectsResponse(), projectsResponse(), projectsResponse(), page(DESIGN));
     const router = await renderApp('/');
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'View the backlog of Test Project' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open Test Project' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open the backlog of Test Project' }));
 
     await waitFor(() => expect(router).toHavePathname(`/projects/${PROJECT_ID}/backlog`));
     expect(await screen.findByTestId('backlog-count')).toHaveTextContent('4 items · Ordered by backlog position');
@@ -251,7 +254,7 @@ describe('Search', () => {
       answers[index]({ ok: true, status: 200, text: async () => JSON.stringify(body) });
     const fetchMock = jest.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(init.body as string);
-      if (body.query.includes('projects(userId'))
+      if (body.query === PROJECTS_QUERY)
         return { ok: true, status: 200, text: async () => JSON.stringify(projectsResponse().body) };
       if (body.query !== BACKLOG_QUERY) return { ok: true, status: 200, text: async () => JSON.stringify(meResponse().body) };
       return new Promise((resolve) => answers.push(resolve));

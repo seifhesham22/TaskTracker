@@ -70,8 +70,10 @@ describe('backend getBoard', () => {
     expect(sent(fetchMock, 0).query).toContain('board(id: $boardId)');
     expect(sent(fetchMock, 0).query).toContain('tasks(boardId: $boardId)');
     expect(sent(fetchMock, 0).variables).toEqual({ boardId: BOARD_ID });
-    expect(sent(fetchMock, 1).query).toContain('projects(userId: $userId)');
-    expect(sent(fetchMock, 1).variables).toEqual({ userId: USER_ID });
+    // The backend takes the user from the token: no `userId` is sent.
+    expect(sent(fetchMock, 1).query).toContain('projects {');
+    expect(sent(fetchMock, 1).query).not.toMatch(/\$userId|projects\s*\(/);
+    expect(sent(fetchMock, 1).variables).toBeUndefined();
 
     expect(board.projectName).toBe('Test Project');
     expect(board.members).toEqual(PROJECT_MEMBERS);

@@ -52,7 +52,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BOARD_NOT_FOUND = /^Board '([^']+)' was not found\.$/;
 const USER_NOT_FOUND_MESSAGE = /^User '[^']+' was not found\.$/;
 
-/** The signed-in user, whose projects are listed. */
+/**
+ * The signed-in user, or null: used only to know someone is signed in. The backend takes the user
+ * from the access token, so the id is never sent with `projects`.
+ */
 export function getSignedInUserId(): string | null {
   return getSession()?.user.id ?? null;
 }
@@ -88,7 +91,7 @@ type ProjectLookup = { project: ProjectNode } | { unavailable: string };
 async function findProject(userId: string | null, projectId: string): Promise<ProjectLookup> {
   if (!userId) return { unavailable: MEMBERS_NEED_SIGN_IN };
   try {
-    const project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+    const project = (await projectsRequest()).find((p) => p.id === projectId);
     return project ? { project } : { unavailable: MEMBERS_NOT_IN_PROJECT };
   } catch {
     return { unavailable: MEMBERS_LOAD_FAILED };
@@ -114,7 +117,7 @@ export function createBackendBoardRepository(): BoardRepository {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       try {
-        return (await projectsRequest(userId)).map(toProjectSummary);
+        return (await projectsRequest()).map(toProjectSummary);
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -125,7 +128,7 @@ export function createBackendBoardRepository(): BoardRepository {
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       let project;
       try {
-        project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+        project = (await projectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -153,7 +156,7 @@ export function createBackendBoardRepository(): BoardRepository {
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       let project;
       try {
-        project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+        project = (await projectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         const failure = toBoardLoadError(error);
         throw failure.message === BOARD_LOAD_SERVER
@@ -186,7 +189,7 @@ export function createBackendBoardRepository(): BoardRepository {
     async getKnownAccounts(projectId) {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
-      const projects = await projectsRequest(userId);
+      const projects = await projectsRequest();
       const project = projects.find((p) => p.id === projectId);
       return {
         accounts: projects.flatMap((p) => p.projectMembers.map((m) => m.userName)),
@@ -206,7 +209,7 @@ export function createBackendBoardRepository(): BoardRepository {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       try {
-        return toBoardSummaries(await projectsRequest(userId));
+        return toBoardSummaries(await projectsRequest());
       } catch (error) {
         throw toBoardLoadError(error);
       }

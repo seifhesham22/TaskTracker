@@ -8,7 +8,7 @@ import type { ProjectSummary } from './models';
 export const PROJECT_NAME_REQUIRED = 'Enter a project name.';
 export const CREATE_PROJECT_FAILED = 'Couldn’t create the project. Your name is kept. Try again.';
 export const PROJECT_CREATED = 'Project created. You are the Owner.';
-export const PROJECTS_REFRESH_FAILED = 'Couldn’t refresh your projects.';
+
 
 /** “Owner · Private project”: every project is visible to its members only. */
 export function projectAccessLabel(role: string | null): string {

@@ -85,7 +85,7 @@ async function open(url: string, ...responses: FakeResponse[]) {
   return { router, fetchMock };
 }
 
-/** Project boards, then Create board: each screen reads the project from the backend. */
+/** The project workspace, then Create board: each screen reads the project from the backend. */
 async function openForm(...responses: FakeResponse[]) {
   const opened = await open(projectUrl, mine(project('OWNER')), mine(project('OWNER')), ...responses);
   await fireEvent.press(await screen.findByTestId('create-board-button'));
@@ -105,8 +105,8 @@ describe('Project boards: who can create a board', () => {
   it('shows the Owner the project’s boards and Create board, as in the design', async () => {
     await open(projectUrl, mine(project('OWNER')));
 
-    expect(await screen.findByRole('header', { name: 'Project boards' })).toBeOnTheScreen();
-    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Website redesign · Owner');
+    expect(await screen.findByRole('header', { name: 'Website redesign' })).toBeOnTheScreen();
+    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Workspace · Owner');
     const card = screen.getByTestId(`board-${SPRINT_2}`);
     expect(within(card).getByText('Sprint 2')).toBeOnTheScreen();
     expect(within(card).getByText('Board · Website redesign')).toBeOnTheScreen();
@@ -121,7 +121,7 @@ describe('Project boards: who can create a board', () => {
   ])('doesn’t show a %s Create board, but lets them open the boards', async (role, label) => {
     await open(projectUrl, mine(project(role)));
 
-    expect(await screen.findByTestId('project-subtitle')).toHaveTextContent(`Website redesign · ${label}`);
+    expect(await screen.findByTestId('project-subtitle')).toHaveTextContent(`Workspace · ${label}`);
     expect(screen.getByRole('button', { name: 'Open board Sprint 2' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Create board' })).not.toBeOnTheScreen();
     expect(screen.getByTestId('owner-only-note')).toHaveTextContent(ONLY_OWNER_CREATES_BOARDS);

@@ -1,19 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet, Text } from 'react-native';
 
 import { AccessDenied, AccessProblem, CheckingAccess, useBackToProjects } from '../../../components/access/AccessScreens';
+import { BUTTON_HEIGHT, CardButton, ItemCard, StatusNote } from '../../../components/projects/ProjectParts';
 import { TaskScreen } from '../../../components/task/TaskScreen';
 import { Button } from '../../../components/ui';
 import { useBoardRepository } from '../../../data/BoardRepositoryContext';
+import { reportAccessLost } from '../../../data/projectAccess';
 import { ONLY_OWNER_CREATES_BOARDS } from '../../../domain/createBoard';
 import { ROLE_LABELS } from '../../../domain/members';
+import { BACKLOG_DETAIL, PROJECT_OPENED } from '../../../domain/projectList';
 import { useAccessCheckedLoad } from '../../../hooks/useAccessCheckedLoad';
-import { colors, radius } from '../../../theme/tokens';
+import { colors } from '../../../theme/tokens';
 
 /**
- * US-5: a project's boards, shown only once the backend has confirmed the user is a member. Opened
- * from the project list or a direct link; both are checked the same way, every time.
+ * US-5/US-6: a project's workspace: its boards and backlog, shown only once the backend has
+ * confirmed the user is a member. Opened from the project list with the project's id, or a direct
+ * link; both are checked the same way, every time.
  */
 export default function ProjectScreen() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
@@ -23,36 +27,74 @@ export default function ProjectScreen() {
   const load = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
   const { state, retry, refresh } = useAccessCheckedLoad(projectId, load);
 
-  if (state.status === 'checking') return <CheckingAccess />;
-  if (state.status === 'denied') return <AccessDenied denial={state.denial} />;
-  if (state.status === 'unverified') return <AccessProblem error={state.error} onRetry={retry} />;
+  // Refused (removed, deleted, or never there): the project leaves the list and every open screen
+  // of it now, not only after the list's next read.
+  const denied = state.status === 'denied';
+  useEffect(() => {
+    if (denied && projectId) reportAccessLost(projectId);
+  }, [denied, projectId]);
+
+  if (state.status === 'checking') return <CheckingAccess variant="workspace" />;
+  if (state.status === 'denied') return <AccessDenied denial={state.denial} variant="workspace" />;
+  if (state.status === 'unverified') return <AccessProblem error={state.error} onRetry={retry} variant="workspace" />;
 
   const project = state.data;
   // US-7: the role is the backend's (`projects` → role). The backend refuses others anyway.
   const isOwner = project.role === 'OWNER';
   const roleLabel = project.role ? ROLE_LABELS[project.role] : undefined;
   return (
-    <TaskScreen title="Project boards" refreshing={state.refreshing} onRefresh={refresh} testID="project-screen">
+    <TaskScreen title={project.name} refreshing={state.refreshing} onRefresh={refresh} testID="project-screen">
       <Text style={styles.subtitle} testID="project-subtitle">
-        {[project.name, roleLabel].filter(Boolean).join(' · ')}
+        {['Workspace', roleLabel].filter(Boolean).join(' · ')}
       </Text>
-      {project.boards.length === 0 ? <Text style={styles.subtitle}>This project has no boards yet.</Text> : null}
+      <StatusNote announce testID="project-opened">
+        {PROJECT_OPENED}
+      </StatusNote>
+      {project.boards.length === 0 ? <Text style={styles.note}>This project has no boards yet.</Text> : null}
       {project.boards.map((board) => (
-        <View key={board.id} style={styles.card} testID={`board-${board.id}`}>
-          <Text style={styles.name}>{board.name}</Text>
-          <Text style={styles.detail}>Board · {project.name}</Text>
-          <Button
-            label="Open board"
-            variant="outline"
-            size="lg"
-            block
-            style={styles.button}
-            accessibilityLabel={`Open board ${board.name}`}
-            onPress={() => router.push({ pathname: '/boards/[boardId]', params: { boardId: board.id } })}
-            testID={`open-board-${board.id}`}
-          />
-        </View>
+        <ItemCard
+          key={board.id}
+          title={board.name}
+          detail={`Board · ${project.name}`}
+          testID={`board-${board.id}`}
+          action={
+            <CardButton
+              label="Open board"
+              accessibilityLabel={`Open board ${board.name}`}
+              onPress={() => router.push({ pathname: '/boards/[boardId]', params: { boardId: board.id } })}
+              testID={`open-board-${board.id}`}
+            />
+          }
+        />
       ))}
+      <ItemCard
+        title="Project backlog"
+        detail={BACKLOG_DETAIL}
+        testID="project-backlog"
+        action={
+          <CardButton
+            label="Open backlog"
+            accessibilityLabel={`Open the backlog of ${project.name}`}
+            onPress={() =>
+              router.push({
+                pathname: '/projects/[projectId]/backlog',
+                params: { projectId: project.id, projectName: project.name },
+              })
+            }
+            testID="open-backlog"
+          />
+        }
+      />
+      <Button
+        label="Members"
+        variant="outline"
+        size="lg"
+        block
+        style={styles.button}
+        accessibilityLabel={`Members of ${project.name}`}
+        onPress={() => router.push({ pathname: '/projects/[projectId]/members', params: { projectId: project.id } })}
+        testID="project-members-button"
+      />
       {isOwner ? (
         // US-29: the workload is the owner's view (the backend's rule); others don't see the way in.
         <Button
@@ -69,6 +111,7 @@ export default function ProjectScreen() {
       {isOwner ? (
         <Button
           label="Create board"
+          variant="outline"
           size="lg"
           block
           style={styles.button}
@@ -86,17 +129,7 @@ export default function ProjectScreen() {
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
-  card: {
-    padding: 14,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-  },
-  name: { fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.foreground },
-  detail: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
-  note: { fontSize: 15, lineHeight: 22, color: colors.foreground },
-  button: { height: 48, marginTop: 8 },
+  subtitle: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground, marginTop: -8 },
+  note: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
+  button: { height: BUTTON_HEIGHT },
 });
