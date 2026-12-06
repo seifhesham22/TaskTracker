@@ -1,5 +1,6 @@
 import type { BacklogItem, BacklogQuery } from '../domain/backlog';
 import type { MemberRole, ProjectMemberDetails, ProjectMembers } from '../domain/members';
+import type { ProjectTimeline } from '../domain/timeline';
 import type { ProjectWorkload } from '../domain/workload';
 import type { BoardTasksVariables } from '../api/boardTasks';
 
@@ -95,6 +96,11 @@ export interface BoardRepository {
    * to, from the backend's `workload` (owner only). Rejects with the backend's error.
    */
   getWorkload(projectId: string): Promise<ProjectWorkload>;
+  /**
+   * US-21: every task of the project with its saved dates, and every dependency between them, from
+   * the backend's `schedule` (any member). Rejects with the backend's error (NOT_FOUND for a non-member).
+   */
+  getSchedule(projectId: string): Promise<ProjectTimeline>;
   /**
    * US-36: one board's tasks matching a title search and filters, from the backend's `tasks`
    * (all matches at once, in creation order). Rejects with the backend's error.
