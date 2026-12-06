@@ -302,6 +302,16 @@ function TaskDetailsView({
             testID="edit-task-button"
           />
           <Button
+            label="Task schedule"
+            variant="outline"
+            size="lg"
+            block
+            accessibilityLabel="Task schedule: planned start date and due date"
+            disabled={completing}
+            onPress={() => router.push({ pathname: '/tasks/[taskId]/schedule', params: { taskId: task.id, boardId } })}
+            testID="schedule-button"
+          />
+          <Button
             label="Change status"
             variant="outline"
             size="lg"
