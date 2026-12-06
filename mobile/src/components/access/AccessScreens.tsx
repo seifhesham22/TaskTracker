@@ -7,8 +7,10 @@ import {
   CHECKING_ACCESS,
   CONTACT_OWNER,
   COULD_NOT_CONNECT,
+  OPENING_WORKSPACE,
   PROJECT_UNAVAILABLE,
   SERVER_PROBLEM,
+  WORKSPACE_UNAVAILABLE,
   accessProblemOf,
   type AccessDenial,
 } from '../../domain/access';
@@ -27,9 +29,11 @@ export function useBackToProjects() {
 
 /**
  * The neutral loading shell: nothing of the project, not even its name, and no action, before the
- * backend answers.
+ * backend answers. `workspace`: the US-6 design for opening a project from the list, whose Back to
+ * projects stays disabled until the answer, so the project can't be opened twice meanwhile.
  */
-export function CheckingAccess() {
+export function CheckingAccess({ variant }: { variant?: 'workspace' }) {
+  if (variant === 'workspace') return <OpeningWorkspace />;
   return (
     <TaskScreen title={CHECKING_ACCESS.title} testID="access-checking">
       <Text style={styles.subtitle}>{CHECKING_ACCESS.subtitle}</Text>
@@ -46,9 +50,50 @@ export function CheckingAccess() {
   );
 }
 
-/** Project unavailable, or Your project access has changed. Generic: no project name or data. */
-export function AccessDenied({ denial }: { denial: AccessDenial }) {
+function OpeningWorkspace() {
+  return (
+    <TaskScreen title={OPENING_WORKSPACE.title} testID="access-checking">
+      <Text style={styles.subtitle}>{OPENING_WORKSPACE.subtitle}</Text>
+      <View
+        style={styles.status}
+        accessibilityRole="progressbar"
+        accessibilityLabel={OPENING_WORKSPACE.status}
+        accessibilityLiveRegion="polite"
+      >
+        <Text style={styles.statusText}>{OPENING_WORKSPACE.status}</Text>
+      </View>
+      <Button label="Back to projects" variant="outline" size="lg" block style={styles.button} disabled testID="back-to-projects" />
+    </TaskScreen>
+  );
+}
+
+/**
+ * Project unavailable, or Your project access has changed. Generic: no project name or data.
+ * `workspace`: the US-6 design, one message whether the project was revoked, deleted or never there.
+ */
+export function AccessDenied({ denial, variant }: { denial: AccessDenial; variant?: 'workspace' }) {
   const back = useBackToProjects();
+  if (variant === 'workspace') {
+    return (
+      <TaskScreen title={WORKSPACE_UNAVAILABLE.title} testID={`access-${denial}`}>
+        <Text style={styles.subtitle} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {WORKSPACE_UNAVAILABLE.subtitle}
+        </Text>
+        <View style={styles.status}>
+          <Text style={styles.statusText}>{WORKSPACE_UNAVAILABLE.body}</Text>
+        </View>
+        <Button
+          label="Back to projects"
+          variant="outline"
+          size="lg"
+          block
+          style={styles.button}
+          onPress={back}
+          testID="back-to-projects"
+        />
+      </TaskScreen>
+    );
+  }
   const copy = denial === 'revoked' ? ACCESS_CHANGED : PROJECT_UNAVAILABLE;
   return (
     <TaskScreen title={copy.title} testID={`access-${denial}`}>
@@ -103,10 +148,20 @@ export function AccessUnverified({
  * an expired session (nothing, while the app signs out), or a problem that isn't a refusal.
  * `revoked`: the data was on screen before.
  */
-export function AccessProblem({ error, revoked, onRetry }: { error: unknown; revoked?: boolean; onRetry: () => void }) {
+export function AccessProblem({
+  error,
+  revoked,
+  onRetry,
+  variant,
+}: {
+  error: unknown;
+  revoked?: boolean;
+  onRetry: () => void;
+  variant?: 'workspace';
+}) {
   const problem = accessProblemOf(error);
-  if (problem === 'denied') return <AccessDenied denial={revoked ? 'revoked' : 'unavailable'} />;
-  if (problem === 'expired') return <CheckingAccess />;
+  if (problem === 'denied') return <AccessDenied denial={revoked ? 'revoked' : 'unavailable'} variant={variant} />;
+  if (problem === 'expired') return <CheckingAccess variant={variant} />;
   const detail = error instanceof Error ? error.message : undefined;
   return <AccessUnverified onRetry={onRetry} cause={problem} detail={detail} />;
 }

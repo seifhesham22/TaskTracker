@@ -92,9 +92,13 @@ export const PROJECT_FIELDS = `
       }
 `;
 
+/**
+ * The signed-in user's active projects, sorted by name, each with the user's role. The backend
+ * takes the user from the access token, so no `userId` is sent (see backend/docs/api/queries/projects.md).
+ */
 export const PROJECTS_QUERY = `
-  query Projects($userId: UUID!) {
-    projects(userId: $userId) {
+  query Projects {
+    projects {
       ${PROJECT_FIELDS}
     }
   }
@@ -214,7 +218,7 @@ export function boardWithTasksRequest(boardId: string) {
   return graphqlRequest<{ board: BoardNode; tasks: TaskNode[] }>(BOARD_WITH_TASKS_QUERY, { boardId });
 }
 
-export async function projectsRequest(userId: string): Promise<ProjectNode[]> {
-  const data = await graphqlRequest<{ projects: ProjectNode[] }>(PROJECTS_QUERY, { userId });
+export async function projectsRequest(): Promise<ProjectNode[]> {
+  const data = await graphqlRequest<{ projects: ProjectNode[] }>(PROJECTS_QUERY);
   return data.projects;
 }

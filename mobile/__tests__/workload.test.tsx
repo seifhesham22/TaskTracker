@@ -150,6 +150,7 @@ describe('Team workload', () => {
     const fetchMock = backend({ workloads: [answer(DESIGN)] });
     const router = await renderApp('/');
 
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open Test Project' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Team workload of Test Project' }));
 
     await waitFor(() => expect(router).toHavePathname(`/projects/${PROJECT_ID}/workload`));
@@ -180,7 +181,8 @@ describe('Team workload', () => {
     resetSecureStore(storedSession());
     const fetchMock = backend({ projectList: projects(role) });
     await renderApp('/');
-    await screen.findByRole('button', { name: 'View the backlog of Test Project' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open Test Project' }));
+    await screen.findByRole('button', { name: 'Open the backlog of Test Project' });
     expect(screen.queryByRole('button', { name: 'Team workload of Test Project' })).not.toBeOnTheScreen();
 
     await act(async () => appRouter.push(workloadUrl));
