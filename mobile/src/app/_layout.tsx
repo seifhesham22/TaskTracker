@@ -57,6 +57,7 @@ function RootNavigator() {
         <Stack.Screen name="projects/[projectId]/members/remove" options={{ headerShown: false, title: 'Remove member' }} />
         <Stack.Screen name="projects/[projectId]/backlog" options={{ headerShown: false, title: 'Project backlog' }} />
         <Stack.Screen name="projects/[projectId]/timeline" options={{ headerShown: false, title: 'Project timeline' }} />
+        <Stack.Screen name="projects/[projectId]/forecast" options={{ headerShown: false, title: 'Project summary' }} />
         <Stack.Screen name="projects/[projectId]/workload/index" options={{ headerShown: false, title: 'Team workload' }} />
         <Stack.Screen
           name="projects/[projectId]/workload/member/[userId]"
