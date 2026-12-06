@@ -18,9 +18,11 @@ import { addProjectMemberRequest, removeProjectMemberRequest } from '../api/memb
 import { createBoardRequest } from '../api/createBoard';
 import { workloadRequest } from '../api/workload';
 import { scheduleRequest } from '../api/schedule';
+import { forecastRequest } from '../api/forecast';
 import { toProjectTimeline } from '../domain/timeline';
 import { boardTasksRequest } from '../api/boardTasks';
 import { toProjectWorkload } from '../domain/workload';
+import { toProjectForecast } from '../domain/forecast';
 import { createProjectRequest } from '../api/projects';
 import {
   assignTaskRequest,
@@ -307,6 +309,10 @@ export function createBackendBoardRepository(): BoardRepository {
 
     async getSchedule(projectId: string) {
       return toProjectTimeline(await scheduleRequest(projectId));
+    },
+
+    async getForecast(projectId: string, today: string) {
+      return toProjectForecast(await forecastRequest(projectId, today));
     },
 
     async searchBoardTasks(variables) {
