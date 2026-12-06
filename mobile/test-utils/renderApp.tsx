@@ -14,6 +14,7 @@ import CreateSubtaskScreen from '../src/app/tasks/[taskId]/subtask';
 import TaskDependenciesScreen from '../src/app/tasks/[taskId]/dependencies';
 import TaskAssigneeScreen from '../src/app/tasks/[taskId]/assignee';
 import TaskStatusScreen from '../src/app/tasks/[taskId]/status';
+import TaskScheduleScreen from '../src/app/tasks/[taskId]/schedule';
 import ProjectBacklogScreen from '../src/app/projects/[projectId]/backlog';
 import TeamWorkloadScreen from '../src/app/projects/[projectId]/workload/index';
 import MemberWorkloadScreen from '../src/app/projects/[projectId]/workload/member/[userId]';
@@ -80,6 +81,7 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'tasks/[taskId]/dependencies': TaskDependenciesScreen,
       'tasks/[taskId]/assignee': TaskAssigneeScreen,
       'tasks/[taskId]/status': TaskStatusScreen,
+      'tasks/[taskId]/schedule': TaskScheduleScreen,
       'projects/new': CreateProjectScreen,
       'projects/[projectId]/index': ProjectScreen,
       'projects/[projectId]/boards/new': CreateBoardScreen,
