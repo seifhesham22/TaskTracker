@@ -102,3 +102,56 @@ export async function unassignTaskRequest(taskId: string, userId: string): Promi
   const data = await graphqlRequest<{ unassignTask: TaskNode }>(UNASSIGN_TASK_MUTATION, { input: { taskId, userId } });
   return toTask(data.unassignTask);
 }
+
+/**
+ * US-14: the backend's `deleteSubtask` (DeleteSubtaskHandler). Deletes only this subtask: never its
+ * parent, never the parent's other subtasks, never children of its own (a subtask that has some is
+ * refused with BAD_USER_INPUT naming them). Owners and Writers only. Returns the deleted id and the
+ * parent as saved.
+ */
+export const DELETE_SUBTASK_MUTATION = `
+  mutation DeleteSubtask($input: DeleteSubtaskInput!) {
+    deleteSubtask(input: $input) {
+      deletedTaskId
+      parentTask {
+        ${TASK_FIELDS}
+      }
+    }
+  }
+`;
+
+export interface DeletedSubtask {
+  deletedTaskId: string;
+  parentTask: Task;
+}
+
+export async function deleteSubtaskRequest(taskId: string): Promise<DeletedSubtask> {
+  const data = await graphqlRequest<{ deleteSubtask: { deletedTaskId: string; parentTask: TaskNode } }>(
+    DELETE_SUBTASK_MUTATION,
+    { input: { taskId } },
+  );
+  return { deletedTaskId: data.deleteSubtask.deletedTaskId, parentTask: toTask(data.deleteSubtask.parentTask) };
+}
+
+/**
+ * US-14: the backend's `tasks` query without a `boardId`, narrowed with its documented filters
+ * (`boardId` and `parentTaskId`, `eq` / `in`). Used to find a subtask's parent, or a parent's
+ * subtasks, on the project's other boards. Leaves out archived projects, as the backend documents.
+ */
+export const TASKS_WHERE_QUERY = `
+  query TasksWhere($where: TaskFilterInput) {
+    tasks(where: $where) {
+      ${TASK_FIELDS}
+    }
+  }
+`;
+
+export interface TasksWhere {
+  boardId?: { in: string[] };
+  parentTaskId?: { eq: string };
+}
+
+export async function tasksWhereRequest(where: TasksWhere): Promise<Task[]> {
+  const data = await graphqlRequest<{ tasks: TaskNode[] }>(TASKS_WHERE_QUERY, { where });
+  return data.tasks.map(toTask);
+}

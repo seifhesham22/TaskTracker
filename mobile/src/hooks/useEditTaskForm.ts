@@ -22,6 +22,7 @@ export function useEditTaskForm({
   updateTask,
   onSaved,
   recheckAccess,
+  messages = (errors) => errors,
 }: {
   task: Task;
   updateTask: (taskId: string, changes: UpdateTaskChanges) => Promise<Task>;
@@ -32,6 +33,8 @@ export function useEditTaskForm({
    * is still there, otherwise the screen replaces the form (`lost`, `unverified`).
    */
   recheckAccess?: () => Promise<'kept' | 'lost' | 'unverified'>;
+  /** Rewords the form's messages (US-14: the Edit subtask wording); the rules stay the same. */
+  messages?: (errors: EditTaskErrors) => EditTaskErrors;
 }) {
   const [saved] = useState<EditTaskValues>(() => valuesFromTask(task));
   const [values, setValues] = useState<EditTaskValues>(saved);
@@ -57,7 +60,7 @@ export function useEditTaskForm({
     const merged = { ...values, ...next };
     setValues(merged);
     // After the first Save, keep the field messages in step with what is typed or picked.
-    if (checked) setErrors((e) => ({ form: e.form, ...validateEditTask(merged) }));
+    if (checked) setErrors((e) => ({ form: e.form, ...messages(validateEditTask(merged)) }));
   };
 
   const save = async () => {
@@ -65,7 +68,7 @@ export function useEditTaskForm({
     setChecked(true);
     const invalid = validateEditTask(values);
     if (Object.keys(invalid).length > 0) {
-      setErrors(invalid);
+      setErrors(messages(invalid));
       return;
     }
     if (!dirty) return;
@@ -85,10 +88,10 @@ export function useEditTaskForm({
         if (!mounted.current) return;
         setCheckingAccess(false);
         // Still there: the save failed for another reason, which may be tried again.
-        if (outcome === 'kept') setErrors({ form: SAVE_FAILED });
+        if (outcome === 'kept') setErrors(messages({ form: SAVE_FAILED }));
         return;
       }
-      if (mounted.current) setErrors(toEditTaskErrors(error));
+      if (mounted.current) setErrors(messages(toEditTaskErrors(error)));
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);

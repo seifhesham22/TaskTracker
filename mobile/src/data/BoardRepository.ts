@@ -4,6 +4,7 @@ import type { ProjectForecast } from '../domain/forecast';
 import type { ProjectTimeline } from '../domain/timeline';
 import type { ProjectWorkload } from '../domain/workload';
 import type { BoardTasksVariables } from '../api/boardTasks';
+import type { DeletedSubtask } from '../api/tasks';
 
 import type {
   BoardData,
@@ -124,4 +125,9 @@ export interface BoardRepository {
   unassignTask(taskId: string, userId: string): Promise<Task>;
   /** Rejects with the backend's error; `toEditTaskErrors` turns it into messages. */
   updateTask(taskId: string, changes: UpdateTaskChanges): Promise<Task>;
+  /**
+   * US-14: deletes this one subtask with the backend's `deleteSubtask`; its parent and the parent's
+   * other subtasks stay. Rejects with the backend's error (`toDeleteSubtaskFailure`).
+   */
+  deleteSubtask(taskId: string): Promise<DeletedSubtask>;
 }
