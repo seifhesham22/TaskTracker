@@ -11,6 +11,7 @@ import RegisterScreen from '../src/app/register';
 import EditTaskScreen from '../src/app/tasks/[taskId]/edit';
 import TaskDetailsScreen from '../src/app/tasks/[taskId]/index';
 import CreateSubtaskScreen from '../src/app/tasks/[taskId]/subtask';
+import DeleteSubtaskScreen from '../src/app/tasks/[taskId]/delete';
 import TaskDependenciesScreen from '../src/app/tasks/[taskId]/dependencies';
 import TaskAssigneeScreen from '../src/app/tasks/[taskId]/assignee';
 import TaskStatusScreen from '../src/app/tasks/[taskId]/status';
@@ -80,6 +81,7 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'tasks/[taskId]/index': TaskDetailsScreen,
       'tasks/[taskId]/edit': EditTaskScreen,
       'tasks/[taskId]/subtask': CreateSubtaskScreen,
+      'tasks/[taskId]/delete': DeleteSubtaskScreen,
       'tasks/[taskId]/dependencies': TaskDependenciesScreen,
       'tasks/[taskId]/assignee': TaskAssigneeScreen,
       'tasks/[taskId]/status': TaskStatusScreen,

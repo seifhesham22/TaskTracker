@@ -137,17 +137,19 @@ describe('Parent task: subtasks', () => {
 
     expect(await screen.findByText('Prepare the project launch')).toBeOnTheScreen();
     expect(screen.getByTestId('task-status')).toHaveTextContent('◐ In progress');
-    expect(screen.getByText('Subtasks')).toBeOnTheScreen();
+    expect(screen.getByText('Subtasks · 3 items')).toBeOnTheScreen();
     expect(screen.getByTestId('subtask-progress')).toHaveTextContent('1 / 3 done');
     expect(subtaskTitles()).toEqual([
-      'TES-25, Done, Agree on launch milestones',
-      'TES-26, To do, Review the launch checklist',
-      'TES-27, To do, Confirm the release date',
+      'Open subtask TES-25, Agree on launch milestones. Done · Unassigned',
+      'Open subtask TES-26, Review the launch checklist. To do · Unassigned',
+      'Open subtask TES-27, Confirm the release date. To do · Unassigned',
     ]);
-    const done = screen.getByTestId(`subtask-${children[0].id}`);
-    expect(within(done).getByText('TES-25 · Done')).toBeOnTheScreen();
-    expect(within(done).getByText('✓ Agree on launch milestones')).toBeOnTheScreen();
-    expect(within(screen.getByTestId(`subtask-${children[1].id}`)).getByText('○ Review the launch checklist')).toBeOnTheScreen();
+    // US-14 design: a card per subtask with its key and title, status and assignee, and Open subtask.
+    const done = screen.getByTestId(`subtask-row-${children[0].id}`);
+    expect(within(done).getByText('TES-25 · Agree on launch milestones')).toBeOnTheScreen();
+    expect(within(done).getByText('Done · Unassigned')).toBeOnTheScreen();
+    expect(within(done).getByRole('button', { name: /^Open subtask TES-25/ })).toHaveTextContent('Open subtask');
+    expect(within(screen.getByTestId(`subtask-row-${children[1].id}`)).getByText('TES-26 · Review the launch checklist')).toBeOnTheScreen();
     expect(screen.queryByText(/Unrelated top-level task|Child of another task/)).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Add subtask' })).toBeOnTheScreen();
   });
@@ -203,7 +205,7 @@ describe('Create subtask', () => {
     expect(await screen.findByText('Subtask created')).toBeOnTheScreen();
     await waitFor(() => expect(router).toHavePathname(`/tasks/${PARENT_ID}`));
     await waitFor(() => expect(screen.getByTestId('subtask-progress')).toHaveTextContent('1 / 4 done'));
-    expect(subtaskTitles()).toContain('TES-28, Backlog, Prepare the release notes');
+    expect(subtaskTitles()).toContain('Open subtask TES-28, Prepare the release notes. Backlog · Unassigned');
 
     const [create] = createCalls(fetchMock);
     expect(create.variables.input).toEqual({
@@ -229,7 +231,7 @@ describe('Create subtask', () => {
     await fireEvent.press(await screen.findByTestId('parent-link'));
 
     await waitFor(() => expect(router).toHavePathname(`/tasks/${PARENT_ID}`));
-    await waitFor(() => expect(subtaskTitles()).toContain('TES-28, Backlog, Prepare the release notes'));
+    await waitFor(() => expect(subtaskTitles()).toContain('Open subtask TES-28, Prepare the release notes. Backlog · Unassigned'));
     expect(screen.getByTestId('subtask-progress')).toHaveTextContent('1 / 4 done');
   });
 
