@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import type { MemberWorkloadItem, ProjectWorkloadData } from '../domain/models';
 
-export type WorkloadViewMode = 'overview' | 'member_drilldown' | 'unassigned_drilldown';
+export type WorkloadViewMode = 'overview' | 'member_drilldown' | 'unassigned_drilldown' | 'edit_threshold';
 
 export interface UseWorkloadOptions {
   readonly projectId?: string | null;
@@ -19,6 +19,9 @@ export interface UseWorkloadReturn {
   readonly selectMember: (userId: string) => void;
   readonly selectUnassigned: () => void;
   readonly backToOverview: () => void;
+  readonly workloadThreshold: number;
+  readonly setWorkloadThreshold: (threshold: number) => Promise<void>;
+  readonly setViewMode: (mode: WorkloadViewMode) => void;
 }
 
 export function useWorkload({ projectId }: UseWorkloadOptions): UseWorkloadReturn {
@@ -110,5 +113,18 @@ export function useWorkload({ projectId }: UseWorkloadOptions): UseWorkloadRetur
     selectMember,
     selectUnassigned,
     backToOverview,
+    workloadThreshold: data?.workloadThreshold || 3,
+    setViewMode: setViewMode,
+    setWorkloadThreshold: async (threshold: number) => {
+      if (!projectId) throw new Error('No projectId');
+      try {
+        const response = await api.workload.setWorkloadThreshold(projectId, threshold);
+        setReloadTrigger((prev) => prev + 1);
+        return response;
+      } catch (err) {
+        // Re-throw to let caller handle error
+        throw err;
+      }
+    },
   };
 }

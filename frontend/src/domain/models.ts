@@ -312,6 +312,7 @@ export interface MemberWorkloadItem {
 
 export interface ProjectWorkloadData {
   readonly averageOpenTasks: number;
+  readonly workloadThreshold: number;
   readonly members: readonly MemberWorkloadItem[];
   readonly unassigned: readonly WorkloadTaskItem[];
   readonly totalOpenTasks: number;

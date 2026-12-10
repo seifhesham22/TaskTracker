@@ -1,12 +1,10 @@
-import { useProjectForecast } from '../hooks/useProjectForecast';
-import type { ProjectSummary } from '../api/services/AuthService';
+import { useProjectForecast } from '../../hooks/useProjectForecast';
 
 interface ProjectForecastDisplayProps {
   projectId: string;
-  projectName: string;
 }
 
-export function ProjectForecastDisplay({ projectId, projectName }: ProjectForecastDisplayProps) {
+export function ProjectForecastDisplay({ projectId }: ProjectForecastDisplayProps) {
   const forecast = useProjectForecast(projectId);
 
   if (!forecast) {

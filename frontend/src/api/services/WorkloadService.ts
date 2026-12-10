@@ -32,6 +32,7 @@ interface RawMemberWorkload {
 
 interface RawProjectWorkload {
   readonly averageOpenTasks: number;
+  readonly workloadThreshold: number;
   readonly members: readonly RawMemberWorkload[];
   readonly unassigned: readonly RawWorkloadTask[];
 }
@@ -40,11 +41,13 @@ export const WORKLOAD_QUERY = `
   query Workload($projectId: UUID!) {
     workload(projectId: $projectId) {
       averageOpenTasks
+      workloadThreshold
       members {
         userId
         userName
         role
         openTaskCount
+        isOverloaded
         openTasks {
           id
           readableId
@@ -67,6 +70,31 @@ export const WORKLOAD_QUERY = `
         status
         columnId
         priority
+      }
+    }
+  }
+`;
+
+export interface SetWorkloadThresholdInput {
+  readonly projectId: string;
+  readonly threshold: number;
+}
+
+export interface SetWorkloadThresholdResponse {
+  readonly workloadThreshold: number;
+  readonly members: readonly RawMemberWorkload[];
+}
+
+export const SET_WORKLOAD_THRESHOLD_MUTATION = `
+  mutation SetWorkloadThreshold($input: SetWorkloadThresholdInput!) {
+    setWorkloadThreshold(input: $input) {
+      workloadThreshold
+      members {
+        userId
+        userName
+        role
+        openTaskCount
+        isOverloaded
       }
     }
   }
@@ -97,10 +125,16 @@ export class WorkloadService {
       if (code === 'AUTH_NOT_AUTHORIZED' || code === 'FORBIDDEN') {
         throw new ApiError(firstError.message, 403, response.errors);
       }
+      if (code === 'BAD_USER_INPUT') {
+        throw new ApiError(firstError.message, 400, response.errors);
+      }
+      if (code === 'PROJECT_ARCHIVED') {
+        throw new ApiError(firstError.message, 423, response.errors);
+      }
       if (code === 'AUTH_NOT_AUTHENTICATED') {
         throw new ApiError(firstError.message, 401, response.errors);
       }
-      throw new ApiError(firstError.message, 400, response.errors);
+      throw new ApiError(firstError.message, 500, response.errors);
     }
 
     const raw = response.data?.workload;
@@ -131,6 +165,7 @@ export class WorkloadService {
 
     return {
       averageOpenTasks: raw.averageOpenTasks,
+      workloadThreshold: raw.workloadThreshold,
       members: mappedMembers,
       unassigned: mappedUnassigned,
       totalOpenTasks,
@@ -149,5 +184,45 @@ export class WorkloadService {
       columnId: raw.columnId,
       priority: raw.priority ?? null,
     };
+  }
+
+  public async setWorkloadThreshold(
+    input: SetWorkloadThresholdInput
+  ): Promise<SetWorkloadThresholdResponse> {
+    const response = await this.client.post<GraphQLResponse<{ setWorkloadThreshold: SetWorkloadThresholdResponse }>>(
+      '/graphql',
+      {
+        query: SET_WORKLOAD_THRESHOLD_MUTATION,
+        variables: input,
+      }
+    );
+
+    if (response.errors && response.errors.length > 0) {
+      const firstError = response.errors[0];
+      const code = firstError.extensions?.code;
+      if (code === 'NOT_FOUND') {
+        throw new ApiError(firstError.message, 404, response.errors);
+      }
+      if (code === 'AUTH_NOT_AUTHORIZED' || code === 'FORBIDDEN') {
+        throw new ApiError(firstError.message, 403, response.errors);
+      }
+      if (code === 'BAD_USER_INPUT') {
+        throw new ApiError(firstError.message, 400, response.errors);
+      }
+      if (code === 'PROJECT_ARCHIVED') {
+        throw new ApiError(firstError.message, 423, response.errors);
+      }
+      if (code === 'AUTH_NOT_AUTHENTICATED') {
+        throw new ApiError(firstError.message, 401, response.errors);
+      }
+      throw new ApiError(firstError.message, 500, response.errors);
+    }
+
+    const result = response.data?.setWorkloadThreshold;
+    if (!result) {
+      throw new ApiError('Failed to set workload threshold.', 500, null);
+    }
+
+    return result;
   }
 }

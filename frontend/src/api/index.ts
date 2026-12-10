@@ -13,7 +13,7 @@ import { ProjectService } from './services/ProjectService';
 import { SystemService } from './services/SystemService';
 import { WorkloadService } from './services/WorkloadService';
 import * as SprintServiceTypes from './services/SprintService';
-import { ProjectSummaryService, type ProjectSummaryStatus, type ProjectSummaryWithForecast } from './services/ProjectSummaryService';
+import { ProjectSummaryService } from './services/ProjectSummaryService';
 
 const httpClient = new FetchHttpClient(
   appConfig.apiBaseUrl,
@@ -48,7 +48,7 @@ export { BoardService } from './services/BoardService';
 export { BacklogService } from './services/BacklogService';
 export { ProjectService } from './services/ProjectService';
 export { ProjectMemberService } from './services/ProjectMemberService';
-export { WorkloadService } from './services/WorkloadService';
+export { WorkloadService, type SetWorkloadThresholdInput, type SetWorkloadThresholdResponse } from './services/WorkloadService';
 export { AuthService, AuthError } from './services/AuthService';
 export type {
   RegisterInput,
