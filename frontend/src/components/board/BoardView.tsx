@@ -46,6 +46,7 @@ export interface BoardViewProps {
   readonly blockedStartError?: BlockedTaskStartFailure | null;
   readonly createdBanner?: string | null;
   readonly backToBoardsUrl?: string | null;
+  readonly initialSelectedTaskId?: string | null;
   readonly onClearMoveError?: () => void;
   readonly onClearIncompleteSubtasksError?: () => void;
   readonly onClearBlockedStartError?: () => void;
@@ -103,6 +104,7 @@ export function BoardView({
   blockedStartError,
   createdBanner,
   backToBoardsUrl,
+  initialSelectedTaskId,
   onClearMoveError,
   onClearIncompleteSubtasksError,
   onClearBlockedStartError,
@@ -141,6 +143,7 @@ export function BoardView({
 
   // Single unified task details & subtasks modal state
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [dismissedInitialTaskId, setDismissedInitialTaskId] = useState<string | null>(null);
   const [parentTaskForSubtask, setParentTaskForSubtask] = useState<TaskItem | null>(null);
   const [showSubtaskCreatedBanner, setShowSubtaskCreatedBanner] = useState(false);
 
@@ -163,7 +166,12 @@ export function BoardView({
   const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const activeTargetId = selectedTaskId || incompleteSubtasksError?.taskId || null;
+  const autoTargetId =
+    initialSelectedTaskId && dismissedInitialTaskId !== initialSelectedTaskId
+      ? initialSelectedTaskId
+      : null;
+  const activeTargetId =
+    selectedTaskId || autoTargetId || incompleteSubtasksError?.taskId || null;
   const activeTask = useMemo(() => {
     if (!activeTargetId) return null;
     return tasks.find((t) => t.id === activeTargetId) ?? null;
@@ -326,6 +334,7 @@ export function BoardView({
 
   const handleOpenTaskDetails = (task: TaskItem) => {
     setDetailSnapshot(null);
+    setDismissedInitialTaskId(initialSelectedTaskId || null);
     setSelectedTaskId(task.id);
     setShowSubtaskCreatedBanner(false);
   };
@@ -494,6 +503,7 @@ export function BoardView({
         }
         onClose={() => {
           setSelectedTaskId(null);
+          setDismissedInitialTaskId(initialSelectedTaskId || null);
           setDetailSnapshot(null);
           setShowSubtaskCreatedBanner(false);
           setJustUpdatedTaskId(null);
