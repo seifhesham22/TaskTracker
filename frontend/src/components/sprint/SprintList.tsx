@@ -7,7 +7,7 @@ import './SprintList.css';
 
 export interface SprintListProps {
   readonly projectName?: string | null;
-  readonly boardsWithSprints: readonly Array<{
+  readonly boardsWithSprints: ReadonlyArray<{
     boardId: string;
     name: string;
     sprints: readonly CreateSprintResult[];

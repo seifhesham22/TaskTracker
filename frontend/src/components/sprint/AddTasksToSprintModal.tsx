@@ -8,9 +8,9 @@ export interface AddTasksToSprintModalProps {
   onSubmit: (input: AddTasksToSprintInput) => Promise<void>;
   sprintId: string;
   sprintName: string;
-  backlogItems: readonly Array<{ id: string; readableId: string; title: string; storyPoints?: number }>;
+  backlogItems: ReadonlyArray<{ id: string; readableId: string; title: string; storyPoints?: number }>;
   selectedTaskIds: readonly string[];
-  onTaskAdded?: (result: { addedTaskCount: number; tasks: readonly Array<{ id: string; readableId: string; title: string }> }) => void;
+  onTaskAdded?: (result: { addedTaskCount: number; tasks: ReadonlyArray<{ id: string; readableId: string; title: string }> }) => void;
 }
 
 export function AddTasksToSprintModal({

@@ -5,7 +5,7 @@ export interface BoardHeaderProps {
   readonly boardName?: string | null;
   readonly taskCount: number;
   readonly onOpenCreateTask: () => void;
-  readonly sprints?: readonly Array<{ id: string; name: string; status: string }>;
+  readonly sprints?: ReadonlyArray<{ id: string; name: string; status: string }>;
   readonly isOwner: boolean;
   readonly onOpenSprintModal: () => void;
 }

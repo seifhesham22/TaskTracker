@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import type { BacklogItem } from '../domain/models';
-import { formatSprintStatus } from '../domain/sprint';
-import { ProjectAccessView } from '../access/ProjectAccessView';
+import { Link, useNavigate, useParams } from 'react-router';
+import type { BacklogItem } from '../../domain/models';
+import { formatSprintStatus } from '../../domain/sprint';
 import { SprintList } from './SprintList';
 import { CreateSprintModal } from './CreateSprintModal';
 import { StartSprintModal } from './StartSprintModal';
@@ -19,9 +18,9 @@ import type {
   RemoveTasksFromSprintResult,
   LoadTargetSprintInput,
   LoadBacklogForSprintInput
-} from '../api/services/SprintService';
-import { SprintService } from '../api/services/SprintService';
-import type { HttpClient } from '../api/HttpClient';
+} from '../../api/services/SprintService';
+import { SprintService } from '../../api/services/SprintService';
+import type { HttpClient } from '../../api/HttpClient';
 
 interface SprintPlanningData {
   sprint: null | {
@@ -50,7 +49,24 @@ interface SprintPlanningState {
   addMutationError: string | null;
   removeMutationError: string | null;
   refreshSprintList: () => Promise<void>;
-  assignTask: (taskId: string) => Promise<void>;
+}
+
+interface CreateSprintInput {
+  readonly boardId: string;
+  readonly name: string;
+  readonly durationDays: number;
+}
+
+interface AddTasksToSprintInput {
+  readonly boardId: string;
+  readonly sprintId: string;
+  readonly taskIds: readonly string[];
+}
+
+interface RemoveTasksFromSprintInput {
+  readonly boardId: string;
+  readonly sprintId: string;
+  readonly taskIds: readonly string[];
 }
 
 export function SprintPlanningPage() {
@@ -89,10 +105,6 @@ export function SprintPlanningPage() {
       // TODO: Implement actual GraphQL fetch
       await new Promise((resolve) => setTimeout(resolve, 100));
       setIsRefreshing(false);
-    },
-    assignTask: async (taskId: string) => {
-      // TODO: Implement GraphQL mutation to assign task to sprint
-      await new Promise((resolve) => setTimeout(resolve, 100));
     },
   }), []);
 
@@ -192,7 +204,7 @@ export function SprintPlanningPage() {
             <>
               {/* Backlog header with pagination count */}
               <section className="backlog-section" aria-label="Unassigned backlog">
-                <h2 className="backlog-header-title">Backlog · {sprintData.itemsPerPage}–{sprintData.itemsPerPage + Math.min(sprintData.pageSize - 1, sprintData.totalCount - 1)} of {sprintData.totalCount} items</h2>
+                <h2 className="backlog-header-title">Backlog · 1–{Math.min(sprintData.pageSize, sprintData.totalCount)} of {sprintData.totalCount} items</h2>
                 
                 {/* Backlog items list */}
                 <div className="backlog-items-list" role="list">

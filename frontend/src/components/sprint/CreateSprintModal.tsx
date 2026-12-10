@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import type { CreateSprintInput, SprintError } from '../api/services/SprintService';
-import { createSprintErrorMessage } from '../api/services/SprintService';
-import { SPRINT_COPY } from '../domain/sprint';
+import type { CreateSprintInput, SprintError } from '../../api/services/SprintService';
+import { createSprintErrorMessage } from '../../api/services/SprintService';
+import { SPRINT_COPY } from '../../domain/sprint';
 
 export interface CreateSprintModalProps {
   isOpen: boolean;

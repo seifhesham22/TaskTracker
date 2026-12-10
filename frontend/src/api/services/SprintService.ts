@@ -51,13 +51,13 @@ export interface CloseSprintResult {
   readonly endDate?: string | null;
   readonly status: 'CLOSED';
   readonly closedAt: string;
-  readonly finishedTasks: readonly Array<{
+  readonly finishedTasks: ReadonlyArray<{
     readonly id: string;
     readonly readableId: string;
     readonly title: string;
     readonly status: string;
   }>;
-  readonly unfinishedTasks: readonly Array<{
+  readonly unfinishedTasks: ReadonlyArray<{
     readonly id: string;
     readonly readableId: string;
     readonly title: string;
@@ -72,7 +72,7 @@ export interface DeleteSprintInput {
 
 export interface DeleteSprintResult {
   readonly deletedSprintId: string;
-  readonly tasksMovedToBacklog: readonly Array<{
+  readonly tasksMovedToBacklog: ReadonlyArray<{
     readonly id: string;
     readonly readableId: string;
     readonly title: string;
@@ -89,7 +89,7 @@ export interface AddTasksToSprintInput {
 export interface AddTasksToSprintResult {
   readonly sprintId: string;
   readonly addedTaskCount: number;
-  readonly tasks: readonly Array<{
+  readonly tasks: ReadonlyArray<{
     readonly id: string;
     readonly readableId: string;
     readonly title: string;
@@ -106,7 +106,7 @@ export interface RemoveTasksFromSprintInput {
 export interface RemoveTasksFromSprintResult {
   readonly sprintId: string;
   readonly removedTaskCount: number;
-  readonly tasks: readonly Array<{
+  readonly tasks: ReadonlyArray<{
     readonly id: string;
     readonly readableId: string;
     readonly title: string;
@@ -204,6 +204,7 @@ export class SprintService {
             status
             storyPoints
           }
+          totalStoryPoints
         }
       }
     `;

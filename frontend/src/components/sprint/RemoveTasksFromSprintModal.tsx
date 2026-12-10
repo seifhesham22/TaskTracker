@@ -8,9 +8,9 @@ export interface RemoveTasksFromSprintModalProps {
   onSubmit: (input: RemoveTasksFromSprintInput) => Promise<void>;
   sprintId: string;
   sprintName: string;
-  sprintTasks: readonly Array<{ id: string; readableId: string; title: string }>;
+  sprintTasks: ReadonlyArray<{ id: string; readableId: string; title: string }>;
   selectedTaskIds: readonly string[];
-  onTaskRemoved?: (result: { removedTaskCount: number; tasks: readonly Array<{ id: string; readableId: string; title: string }> }) => void;
+  onTaskRemoved?: (result: { removedTaskCount: number; tasks: ReadonlyArray<{ id: string; readableId: string; title: string }> }) => void;
 }
 
 export function RemoveTasksFromSprintModal({
