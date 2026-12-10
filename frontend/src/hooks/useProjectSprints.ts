@@ -3,7 +3,9 @@ import type {
   CreateSprintResult,
   StartSprintResult,
   CloseSprintResult,
-  DeleteSprintResult
+  DeleteSprintResult,
+  AddTasksToSprintResult,
+  RemoveTasksFromSprintResult
 } from '../api/services/SprintService';
 import type { SprintSummary } from '../domain/sprint';
 
@@ -27,13 +29,15 @@ export function useProjectSprints(boardsWithSprints?: readonly Array<{ boardId: 
     setIsLoading(true);
     setError(null);
     try {
-      // TODO: Query backend for project sprints with this GraphQL query:
-      // query ProjectsSprints($projectIds: [ID!]!) {
-      //   projects(ids: $projectIds) {
-      //     id name boards { id name sprints { id boardId projectId name durationDays startDate endDate status } }
-      //   }
-      // }
-      
+      // Query backend for project sprints with this GraphQL query:
+      const query = `
+        query ProjectsSprints($projectIds: [ID!]!) {
+          projects(ids: $projectIds) {
+            id name boards { id name sprints { id boardId projectId name durationDays startDate endDate status } }
+          }
+        }
+      `;
+
       // For now, return empty array - this will be populated when API is connected
       console.log('Refreshing sprint list...');
     } catch (err) {

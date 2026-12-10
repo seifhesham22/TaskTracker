@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { CreateSprintInput, SprintError } from '../api/services/SprintService';
 import { createSprintErrorMessage } from '../api/services/SprintService';
 import { SPRINT_COPY } from '../domain/sprint';
@@ -27,7 +27,7 @@ export function CreateSprintModal({
     return null;
   }
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
 
@@ -80,7 +80,7 @@ export function CreateSprintModal({
                 name="name"
                 type="text"
                 className="form-input"
-                placeholder="Sprint 1"
+                placeholder={SPRINT_COPY.createTitle}
                 required
                 minLength={1}
                 maxLength={100}

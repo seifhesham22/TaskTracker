@@ -152,6 +152,7 @@ export interface BacklogItem {
     readonly category?: ColumnCategory;
   } | null;
   readonly priority?: TaskPriority | null;
+  readonly storyPoints?: number | null;
   readonly assignees?: readonly TaskAssignee[];
   readonly blocks?: readonly BacklogTaskDependencyRef[];
   readonly blockedBy?: readonly BacklogTaskDependencyRef[];

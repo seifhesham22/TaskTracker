@@ -29,6 +29,14 @@
   gap: 12px;
 }
 
+.board-sprints-indicator {
+  font-size: 0.75rem;
+  color: var(--muted-foreground, #636363);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background-color: #f3f4f6;
+}
+
 .board-name__title {
   margin: 0;
   font-size: 24px;

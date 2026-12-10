@@ -56,5 +56,4 @@ export type {
   LoginResult,
   ProjectSummary,
 } from './services/AuthService';
-
 export * from './services/SprintService';

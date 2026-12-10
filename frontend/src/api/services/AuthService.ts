@@ -52,10 +52,10 @@ export interface ProjectForecast {
   incompleteReason?: string | null;
   warnings?: Array<{ type: string; message: string }>;
   missingDueDateCount: number;
-  missingDueDateTasks: readonly Array<{ id: string; readableId: string; title: string }>;
+  missingDueDateTasks: Array<{ id: string; readableId: string; title: string }>;
   overdueCount: number;
-  overdueTasks: readonly Array<{ id: string; readableId: string; title: string; dueDate: string }>;
-  dependencyConflicts: readonly Array<{
+  overdueTasks: Array<{ id: string; readableId: string; title: string; dueDate: string }>;
+  dependencyConflicts: Array<{
     blockingTask: { readableId: string; title: string; dueDate: string };
     blockedTask: { readableId: string; title: string; startDate: string };
     overlapDays: number;
