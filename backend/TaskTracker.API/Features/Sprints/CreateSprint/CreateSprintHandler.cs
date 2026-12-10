@@ -23,7 +23,9 @@ namespace TaskTracker.API.Features.Sprints.CreateSprint
             role.EnsureCanRead($"Board '{input.BoardId}' was not found.")
                 .EnsureIsOwner("Only the owner of the project can create sprints.");
 
-            var sprint = new Sprint(board!.ProjectId, board.Id, input.Name, input.DurationDays);
+            board!.Project.EnsureNotArchived();
+
+            var sprint = new Sprint(board.ProjectId, board.Id, input.Name, input.DurationDays);
             var lowerName = sprint.Name.ToLower();
 
             if (await db.sprints.AnyAsync(s => s.BoardId == board.Id && s.Name.ToLower() == lowerName, ct))

@@ -11,10 +11,14 @@ import RegisterScreen from '../src/app/register';
 import EditTaskScreen from '../src/app/tasks/[taskId]/edit';
 import TaskDetailsScreen from '../src/app/tasks/[taskId]/index';
 import CreateSubtaskScreen from '../src/app/tasks/[taskId]/subtask';
+import DeleteSubtaskScreen from '../src/app/tasks/[taskId]/delete';
 import TaskDependenciesScreen from '../src/app/tasks/[taskId]/dependencies';
 import TaskAssigneeScreen from '../src/app/tasks/[taskId]/assignee';
 import TaskStatusScreen from '../src/app/tasks/[taskId]/status';
+import TaskScheduleScreen from '../src/app/tasks/[taskId]/schedule';
 import ProjectBacklogScreen from '../src/app/projects/[projectId]/backlog';
+import ProjectTimelineScreen from '../src/app/projects/[projectId]/timeline';
+import ProjectForecastScreen from '../src/app/projects/[projectId]/forecast';
 import TeamWorkloadScreen from '../src/app/projects/[projectId]/workload/index';
 import MemberWorkloadScreen from '../src/app/projects/[projectId]/workload/member/[userId]';
 import UnassignedWorkScreen from '../src/app/projects/[projectId]/workload/unassigned';
@@ -77,9 +81,11 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'tasks/[taskId]/index': TaskDetailsScreen,
       'tasks/[taskId]/edit': EditTaskScreen,
       'tasks/[taskId]/subtask': CreateSubtaskScreen,
+      'tasks/[taskId]/delete': DeleteSubtaskScreen,
       'tasks/[taskId]/dependencies': TaskDependenciesScreen,
       'tasks/[taskId]/assignee': TaskAssigneeScreen,
       'tasks/[taskId]/status': TaskStatusScreen,
+      'tasks/[taskId]/schedule': TaskScheduleScreen,
       'projects/new': CreateProjectScreen,
       'projects/[projectId]/index': ProjectScreen,
       'projects/[projectId]/boards/new': CreateBoardScreen,
@@ -87,6 +93,8 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'projects/[projectId]/members/add': AddMemberScreen,
       'projects/[projectId]/members/remove': RemoveMemberScreen,
       'projects/[projectId]/backlog': ProjectBacklogScreen,
+      'projects/[projectId]/timeline': ProjectTimelineScreen,
+      'projects/[projectId]/forecast': ProjectForecastScreen,
       'projects/[projectId]/workload/index': TeamWorkloadScreen,
       'projects/[projectId]/workload/member/[userId]': MemberWorkloadScreen,
       'projects/[projectId]/workload/unassigned': UnassignedWorkScreen,

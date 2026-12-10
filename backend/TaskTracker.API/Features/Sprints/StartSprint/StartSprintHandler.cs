@@ -25,6 +25,8 @@ namespace TaskTracker.API.Features.Sprints.StartSprint
                 .EnsureCanRead(notFound)
                 .EnsureIsOwner("Only the owner of the project can start sprints.");
 
+            sprint.Project.EnsureNotArchived();
+
             var activeSprint = await db.sprints
                 .FirstOrDefaultAsync(s => s.BoardId == sprint.BoardId && s.Id != sprint.Id
                     && s.StartDate != null && s.ClosedAt == null, ct);

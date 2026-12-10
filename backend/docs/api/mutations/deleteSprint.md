@@ -73,6 +73,7 @@ mutation {
 | ---- | ----------------- | ------- |
 | The sprint doesn't exist (or was already deleted), its board or project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Sprint '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can delete sprints. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | The sprint is closed | `BAD_USER_INPUT` | Sprint 'Sprint 3' is closed, so it can't be deleted. A closed sprint keeps its results. |
 | `sprintId` is missing | (none) | Refused by the schema: the field is required |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |

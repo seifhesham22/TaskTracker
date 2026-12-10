@@ -351,6 +351,9 @@ namespace TaskTracker.API.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -617,6 +620,72 @@ namespace TaskTracker.API.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskFieldChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssigneeId");
+
+                    b.HasIndex("EntryId", "Field")
+                        .IsUnique();
+
+                    b.ToTable("task_field_changes", (string)null);
+                });
+
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("TaskId", "CreatedAt", "Id");
+
+                    b.ToTable("task_history", (string)null);
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -721,6 +790,8 @@ namespace TaskTracker.API.Data.Migrations
 
                     b.ToTable("tasks", null, t =>
                         {
+                            t.HasCheckConstraint("CK_tasks_Description_MaxLength", "length(\"DescriptionJson\" #>> '{}') <= 10000");
+
                             t.HasCheckConstraint("CK_tasks_StoryPoints_Range", "\"StoryPoints\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_tasks_Title_NotEmpty", "length(trim(\"Title\")) > 0");
@@ -1048,6 +1119,42 @@ namespace TaskTracker.API.Data.Migrations
                     b.Navigation("BlockingTask");
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskFieldChange", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.User", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.TaskHistoryEntry", "Entry")
+                        .WithMany("Changes")
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Assignee");
+
+                    b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskHistoryEntry", b =>
+                {
+                    b.HasOne("TaskTracker.API.Domain.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TaskTracker.API.Domain.Entities.TaskItem", "Task")
+                        .WithMany("History")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskItem", b =>
                 {
                     b.HasOne("TaskTracker.API.Domain.Entities.Board", "Board")
@@ -1134,11 +1241,18 @@ namespace TaskTracker.API.Data.Migrations
                     b.Navigation("Results");
                 });
 
+            modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskHistoryEntry", b =>
+                {
+                    b.Navigation("Changes");
+                });
+
             modelBuilder.Entity("TaskTracker.API.Domain.Entities.TaskItem", b =>
                 {
                     b.Navigation("Assignees");
 
                     b.Navigation("Comments");
+
+                    b.Navigation("History");
 
                     b.Navigation("Subtasks");
                 });

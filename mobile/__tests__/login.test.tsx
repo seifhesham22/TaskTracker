@@ -96,8 +96,8 @@ describe('Login screen', () => {
 
     expect(getSession()).toEqual({ accessToken: ACCESS_TOKEN, expiresAt: FAR_FUTURE, user: { id: USER_ID, email: EMAIL } });
 
-    // The projects are those of the user who logged in, fetched with their token.
-    expect(sent(fetchMock, 1).variables).toEqual({ userId: USER_ID });
+    // The projects are those of the user who logged in: the backend takes them from the token alone.
+    expect(sent(fetchMock, 1).variables).toBeUndefined();
     expect(headerOf(fetchMock, 1, 'Authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(await screen.findByText(PROJECTS[1].name)).toBeOnTheScreen();
     expect(screen.getByText(PROJECTS[0].name)).toBeOnTheScreen();

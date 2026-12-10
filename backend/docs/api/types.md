@@ -19,6 +19,8 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [MemberWorkload](#memberworkload)
 - [ProjectSummary](#projectsummary)
 - [StatusCount](#statuscount)
+- [ProjectForecast](#projectforecast)
+- [ForecastDependencyConflict](#forecastdependencyconflict)
 - [ProjectSchedule](#projectschedule)
 - [ScheduleDependency](#scheduledependency)
 - [TaskDto](#taskdto)
@@ -30,7 +32,7 @@ A `!` after a type means it is never `null`. `UUID` is a string like `01a18766-4
 - [Assignee](#assignee)
 - [User](#user)
 - [LoginPayload](#loginpayload)
-- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield)
+- [Enums](#enums): [ColumnCategory](#columncategory), [TaskPriority](#taskpriority), [ProjectRole](#projectrole), [SprintStatus](#sprintstatus), [NotificationType](#notificationtype), [TaskDateField](#taskdatefield), [ForecastStatus](#forecaststatus), [ForecastIncompleteReason](#forecastincompletereason), [ForecastWarning](#forecastwarning)
 
 ## Task
 
@@ -42,7 +44,7 @@ A task on a board. Returned by [`tasks`](queries/tasks.md), [`backlog`](queries/
 | `number`       | `Int!`               | Number of the task in its project |
 | `readableId`   | `String!`            | Project key and number, e.g. `TES-1` |
 | `title`        | `String!`            | |
-| `description`  | `String`             | `null` when not set |
+| `description`  | `String`             | `null` when not set. At most 10,000 characters |
 | `priority`     | [`TaskPriority`](#taskpriority) | `null` when not set |
 | `startDate`    | `DateTime`           | `null` when not set |
 | `dueDate`      | `DateTime`           | `null` when not set |
@@ -127,6 +129,45 @@ One page of a task's comments. Returned by [`taskComments`](queries/taskComments
 | `hasNextPage`     | `Boolean!`                         | `page < totalPages` |
 | `hasPreviousPage` | `Boolean!`                         | `page > 1` |
 
+## TaskHistoryEntry
+
+One saved change of a task, in its history. Returned inside a [`TaskHistoryPage`](#taskhistorypage). Entries can't be changed, and are deleted automatically after 90 days.
+
+| Field       | Type                                          | Notes |
+| ----------- | --------------------------------------------- | ----- |
+| `id`        | `UUID!`                                       | |
+| `taskId`    | `UUID!`                                       | The task that was changed |
+| `createdAt` | `DateTime!`                                   | When the change was saved, from the server's clock, in UTC with the time of day |
+| `actor`     | [`User`](#user)                               | Who made the change. Still shown after they leave the project. `null` when that account was deleted |
+| `changes`   | [`[TaskFieldChange!]!`](#taskfieldchange)     | What the change did: one item for each field, in the order of [`TaskHistoryField`](#taskhistoryfield). Never empty |
+
+## TaskFieldChange
+
+One field changed by a [`TaskHistoryEntry`](#taskhistoryentry).
+
+| Field      | Type                                         | Notes |
+| ---------- | -------------------------------------------- | ----- |
+| `field`    | [`TaskHistoryField!`](#taskhistoryfield)     | Which field changed |
+| `oldValue` | `String`                                     | The value before, as text. `null` when it wasn't set, and always for an assignee change |
+| `newValue` | `String`                                     | The value after, as text. `null` when it was cleared, and always for an assignee change |
+| `assignee` | [`User`](#user)                              | For `ASSIGNEE_ADDED` and `ASSIGNEE_REMOVED`: the member who was assigned or unassigned. `null` for every other field, and when that account was deleted |
+
+How each field's value is written: see [What is recorded](queries/taskHistory.md#what-is-recorded).
+
+## TaskHistoryPage
+
+One page of a task's history. Returned by [`taskHistory`](queries/taskHistory.md).
+
+| Field             | Type                                        | Notes |
+| ----------------- | ------------------------------------------- | ----- |
+| `items`           | [`[TaskHistoryEntry!]!`](#taskhistoryentry) | The entries of this page, newest first. Empty after the last page |
+| `totalCount`      | `Int!`                                      | All the entries of the task, on every page |
+| `page`            | `Int!`                                      | The page that was asked for, from 1 |
+| `pageSize`        | `Int!`                                      | The page size that was asked for |
+| `totalPages`      | `Int!`                                      | `0` when the task was never changed |
+| `hasNextPage`     | `Boolean!`                                  | `page < totalPages` |
+| `hasPreviousPage` | `Boolean!`                                  | `page > 1` |
+
 ## Notification
 
 One entry in the user's inbox. Returned inside a [`NotificationPage`](#notificationpage).
@@ -205,7 +246,7 @@ One member in [`ProjectWorkload`](#projectworkload).
 
 ## ProjectSummary
 
-Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks are spread over the statuses. What counts is explained on that page.
+Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks are spread over the statuses, and its forecast. What counts is explained on that page.
 
 | Field          | Type                                  | Notes |
 | -------------- | ------------------------------------- | ----- |
@@ -213,6 +254,7 @@ Returned by [`projectSummary`](queries/projectSummary.md): how a project's tasks
 | `totalCount`   | `Int!`                                | Tasks counted, subtasks included. The same as `backlog`'s `totalCount` without search or filters |
 | `subtaskCount` | `Int!`                                | How many of those tasks are subtasks |
 | `statuses`     | [`[StatusCount!]!`](#statuscount)     | Always all five statuses, in [`ColumnCategory`](#columncategory) order, also the ones with `0` |
+| `forecast`     | [`ProjectForecast!`](#projectforecast) | The planned finish estimate: the latest saved due date of the remaining tasks, or why there is none. Argument `today: DateTime`: the viewer's local day, used only for the overdue flags; the server's UTC day when left out. Calculated only when asked for. See [Forecast](forecast.md) |
 
 ## StatusCount
 
@@ -224,6 +266,34 @@ One status in [`ProjectSummary`](#projectsummary).
 | `count`        | `Int!`                               | Tasks whose column has this category, subtasks included |
 | `subtaskCount` | `Int!`                               | How many of `count` are subtasks |
 | `percent`      | `Float!`                             | `count` as a share of `totalCount`, from 0 to 100, rounded to 2 decimals. `0` when the project has no tasks |
+
+## ProjectForecast
+
+The `forecast` of a [`ProjectSummary`](#projectsummary): the planned finish estimate of the project's remaining tasks (`BACKLOG`, `TO_DO` and `IN_PROGRESS`), from their saved due dates. How it works: see [Forecast](forecast.md).
+
+| Field                 | Type                                                            | Notes |
+| --------------------- | --------------------------------------------------------------- | ----- |
+| `status`              | [`ForecastStatus!`](#forecaststatus)                            | Whether there is an estimate |
+| `plannedFinishDate`   | `DateTime`                                                      | The latest saved `dueDate` of the remaining tasks. An estimate from saved dates, not a prediction or a promise. `null` unless `status` is `CALCULATED` |
+| `finishTask`          | [`Task`](#task)                                                 | The remaining task due on `plannedFinishDate`; the first in backlog order when several are. `null` when `plannedFinishDate` is |
+| `remainingTaskCount`  | `Int!`                                                          | Tasks in `BACKLOG`, `TO_DO` or `IN_PROGRESS`, subtasks included |
+| `incompleteReason`    | [`ForecastIncompleteReason`](#forecastincompletereason)         | `MISSING_DUE_DATE` when `status` is `INCOMPLETE`, otherwise `null` |
+| `warnings`            | [`[ForecastWarning!]!`](#forecastwarning)                       | What needs attention, in [`ForecastWarning`](#forecastwarning) order. Empty when nothing does |
+| `missingDueDateCount` | `Int!`                                                          | How many remaining tasks have no `dueDate` |
+| `missingDueDateTasks` | [`[Task!]!`](#task)                                             | Those tasks, in backlog order. Not empty exactly when `status` is `INCOMPLETE` |
+| `overdueCount`        | `Int!`                                                          | How many remaining tasks are overdue |
+| `overdueTasks`        | [`[Task!]!`](#task)                                             | Remaining tasks whose `dueDate` is before `today`, in backlog order. Flagged only: their dates aren't moved |
+| `dependencyConflicts` | [`[ForecastDependencyConflict!]!`](#forecastdependencyconflict) | Dependencies between remaining tasks where the blocked task starts on or before the day its blocking task is due. Warnings only |
+
+## ForecastDependencyConflict
+
+One dependency in a [`ProjectForecast`](#projectforecast) whose saved dates overlap. Nothing is moved: both tasks keep their dates.
+
+| Field          | Type             | Notes |
+| -------------- | ---------------- | ----- |
+| `blockingTask` | [`Task!`](#task) | The task that must be done first, with its saved `dueDate` |
+| `blockedTask`  | [`Task!`](#task) | The task that waits for it, with its saved `startDate`, which is on or before `blockingTask.dueDate` |
+| `overlapDays`  | `Int!`           | The days the blocked task is planned on or before `blockingTask.dueDate`, both days included: from `blockedTask.startDate` to the earlier of `blockingTask.dueDate` and `blockedTask.dueDate` (to `blockingTask.dueDate` when the blocked task has no due date). At least 1 |
 
 ## ProjectSchedule
 
@@ -255,7 +325,7 @@ The task as returned by [`createTask`](mutations/createTask.md). It is a flat sh
 | `number`       | `Int!`               | |
 | `boardId`      | `UUID!`              | |
 | `title`        | `String!`            | |
-| `description`  | `String`             | `null` when not set |
+| `description`  | `String`             | `null` when not set. At most 10,000 characters |
 | `status`       | [`ColumnCategory!`](#columncategory) | |
 | `columnId`     | `UUID!`              | |
 | `columnName`   | `String!`            | |
@@ -317,7 +387,7 @@ A period of work on a board: planned first, then started, then closed (see [A sp
 
 ## Project
 
-Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/createProject.md).
+Returned by [`projects`](queries/projects.md), [`createProject`](mutations/createProject.md), [`archiveProject`](mutations/archiveProject.md) and [`restoreProject`](mutations/restoreProject.md).
 
 | Field            | Type                              | Notes |
 | ---------------- | --------------------------------- | ----- |
@@ -325,7 +395,9 @@ Returned by [`projects`](queries/projects.md) and [`createProject`](mutations/cr
 | `key`            | `String!`                         | e.g. `TES`. The start of every task's `readableId` |
 | `name`           | `String!`                         | |
 | `description`    | `String`                          | `null` when not set |
-| `role`           | [`ProjectRole!`](#projectrole)    | The role of the user the projects were asked for. Always `OWNER` from `createProject` |
+| `role`           | [`ProjectRole!`](#projectrole)    | The role of the user the projects were asked for. Always `OWNER` from `createProject`, `archiveProject` and `restoreProject` |
+| `isArchived`     | `Boolean!`                        | `true` while the project is archived: members can read it, nobody can change it. See [Archived projects](README.md#archived-projects) |
+| `archivedAt`     | `DateTime`                        | When the project was archived. `null` when it isn't archived |
 | `boards`         | [`[Board!]!`](#board)             | In board order. Deleted boards are left out |
 | `sprints`        | [`[Sprint!]!`](#sprint)           | Every sprint of every board: the started ones (active and closed) by `startDate`, then the planned ones in the order they were created. An empty list when the project has no sprints |
 | `projectMembers` | [`[ProjectMember!]!`](#projectmember) | Sorted by user name |
@@ -353,7 +425,7 @@ A member of a project. Returned inside [`Project`](#project), and by [`addProjec
 
 ## User
 
-A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), as the `author` of a [`TaskComment`](#taskcomment), and as the `actor` of a [`Notification`](#notification). It has no password field of any kind.
+A user account. Returned by [`register`](mutations/register.md), [`me`](queries/me.md), inside [`LoginPayload`](#loginpayload), as the `author` of a [`TaskComment`](#taskcomment), as the `actor` of a [`Notification`](#notification) or a [`TaskHistoryEntry`](#taskhistoryentry), and as the `assignee` of a [`TaskFieldChange`](#taskfieldchange). It has no password field of any kind.
 
 | Field   | Type      | Notes |
 | ------- | --------- | ----- |
@@ -388,6 +460,22 @@ Returned by [`login`](mutations/login.md).
 ### TaskDateField
 
 `START_DATE`, `DUE_DATE`: a task's `startDate` and `dueDate`.
+
+### TaskHistoryField
+
+`TITLE`, `DESCRIPTION`, `PRIORITY`, `STATUS`, `START_DATE`, `DUE_DATE`, `STORY_POINTS`, `ASSIGNEE_ADDED`, `ASSIGNEE_REMOVED`: what a [`TaskFieldChange`](#taskfieldchange) changed. Which change records each one: see [What is recorded](queries/taskHistory.md#what-is-recorded).
+
+### ForecastStatus
+
+`CALCULATED`, `INCOMPLETE`, `NO_REMAINING_WORK`: whether a [`ProjectForecast`](#projectforecast) has a planned finish date. See [Status](forecast.md#status).
+
+### ForecastIncompleteReason
+
+`MISSING_DUE_DATE`: why a [`ProjectForecast`](#projectforecast) is `INCOMPLETE`. A remaining task has no `dueDate`; `missingDueDateTasks` lists them.
+
+### ForecastWarning
+
+`PLANNED_FINISH_IN_PAST`, `OVERDUE_TASKS`, `DEPENDENCY_CONFLICTS`: what in a [`ProjectForecast`](#projectforecast) needs attention. See [Warnings](forecast.md#warnings).
 
 ### SprintStatus
 

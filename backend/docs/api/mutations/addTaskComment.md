@@ -76,6 +76,7 @@ mutation {
 | ---- | ----------------- | ------- |
 | The task doesn't exist, was deleted, its project was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can comment on tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | `body` is empty, or only spaces and line breaks | `BAD_USER_INPUT` | Comment cannot be empty or only spaces. |
 | `body` is longer than 10,000 characters | `BAD_USER_INPUT` | Comment cannot be longer than 10000 characters. |
 | A field is missing or `null` | (none) | Refused by the schema |

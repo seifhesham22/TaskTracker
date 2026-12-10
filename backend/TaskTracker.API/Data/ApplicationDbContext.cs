@@ -16,6 +16,8 @@ namespace TaskTracker.API.Data
         public DbSet<Sprint> sprints => Set<Sprint>();
         public DbSet<SprintTaskResult> sprintTaskResults => Set<SprintTaskResult>();
         public DbSet<TaskComment> taskComments => Set<TaskComment>();
+        public DbSet<TaskHistoryEntry> taskHistory => Set<TaskHistoryEntry>();
+        public DbSet<TaskFieldChange> taskFieldChanges => Set<TaskFieldChange>();
         public DbSet<NotificationEvent> notificationEvents => Set<NotificationEvent>();
         public DbSet<Notification> notifications => Set<Notification>();
         public DbSet<NotificationDateChange> notificationDateChanges => Set<NotificationDateChange>();

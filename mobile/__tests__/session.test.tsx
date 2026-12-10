@@ -80,7 +80,8 @@ describe('Restoring the session when the app is reopened', () => {
     expect(sent(fetchMock, 0).query).toBe(ME_QUERY);
     expect(authorization(fetchMock, 0)).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(getSession()?.user).toEqual({ id: USER_ID, email: EMAIL });
-    expect(sent(fetchMock, 1).variables).toEqual({ userId: USER_ID });
+    // The backend takes the user from the token: no `userId` is sent.
+    expect(sent(fetchMock, 1).variables).toBeUndefined();
     expect(authorization(fetchMock, 1)).toBe(`Bearer ${ACCESS_TOKEN}`);
   });
 
@@ -124,7 +125,7 @@ describe('Restoring the session when the app is reopened', () => {
 
     expect(await screen.findByText('Your projects')).toBeOnTheScreen();
     expect(router).toHavePathname('/');
-    expect(await screen.findByText('Couldn’t load your projects')).toBeOnTheScreen();
+    expect(await screen.findByText('Couldn’t load your projects. Check your connection and try again.')).toBeOnTheScreen();
     expect(storedValue(SESSION_KEY)).toBeDefined();
   });
 
@@ -161,8 +162,7 @@ describe('Your projects', () => {
   it('lists the signed-in user’s projects as in the design', async () => {
     await reopenSignedIn();
 
-    expect(screen.getByText('Only projects you can access')).toBeOnTheScreen();
-    expect(screen.getByText('Choose a project from your list.')).toBeOnTheScreen();
+    expect(screen.getByText('Projects you belong to')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeOnTheScreen();
     const card = await screen.findByTestId(`project-${PROJECT_ID}`);
     expect(within(card).getByText('Test Project')).toBeOnTheScreen();
@@ -179,8 +179,8 @@ describe('Your projects', () => {
 
     await waitFor(() => expect(router).toHavePathname(`/projects/${PROJECT_ID}`));
     expect(await screen.findByText('Test Board')).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Project boards' })).toBeOnTheScreen();
-    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Test Project');
+    expect(screen.getByRole('header', { name: 'Test Project' })).toBeOnTheScreen();
+    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Workspace');
     expect(screen.queryByText('Other Board')).not.toBeOnTheScreen();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

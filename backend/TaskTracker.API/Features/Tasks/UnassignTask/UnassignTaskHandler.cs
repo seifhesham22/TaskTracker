@@ -17,11 +17,13 @@ namespace TaskTracker.API.Features.Tasks.UnassignTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can unassign tasks.");
+            task.Project.EnsureNotArchived();
 
             await db.Entry(task).Collection(t => t.Assignees).LoadAsync(ct);
 
             if (task.Unassign(input.UserId))
             {
+                task.RecordAssigneeRemoved(input.UserId, userId);
                 await notifier.TaskUnassignedAsync(task, input.UserId, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);

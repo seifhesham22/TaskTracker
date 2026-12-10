@@ -31,6 +31,7 @@ namespace TaskTracker.API.Features.Projects.SetWorkloadThreshold
             var project = await db.projects.FirstOrDefaultAsync(p => p.Id == input.ProjectId, ct)
                 ?? throw new NotFoundException(notFound);
 
+            project.EnsureNotArchived();
             project.SetWorkloadThreshold(input.Threshold);
             await db.SaveChangesAsync(ct);
 

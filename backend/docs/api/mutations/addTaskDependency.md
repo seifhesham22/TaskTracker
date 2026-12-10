@@ -78,6 +78,7 @@ mutation {
 | The tasks are in different projects | `BAD_USER_INPUT` | TES-1 and ABC-3 are in different projects. A task can only block a task of the same project. |
 | The new link would close a cycle | `BAD_USER_INPUT` | TES-3 can't block TES-1: TES-1 already blocks TES-3 (TES-1 → TES-2 → TES-3), so this would create a cycle. |
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can add dependencies. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
 In the cycle message, `→` means "blocks", and the chain is the existing path that the new link would close.

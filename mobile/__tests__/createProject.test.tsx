@@ -8,8 +8,8 @@ import {
   CREATE_PROJECT_FAILED,
   PROJECT_CREATED,
   PROJECT_NAME_REQUIRED,
-  PROJECTS_REFRESH_FAILED,
 } from '../src/domain/createProject';
+import { PROJECTS_REFRESH_FAILED } from '../src/domain/projectList';
 import {
   ACCESS_TOKEN,
   API_URL,
@@ -79,7 +79,7 @@ describe('Create project on the project list', () => {
   it('is offered for the first project when there are none', async () => {
     await openList(list());
 
-    expect(screen.getByText('No projects yet. Create your first project to get started.')).toBeOnTheScreen();
+    expect(screen.getByText('No projects yet. Ask a project Owner to add you, or create a project.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Create project' })).toBeOnTheScreen();
   });
 

@@ -13,18 +13,32 @@ import {
 } from '../../../components/task/TaskScreen';
 import { Button } from '../../../components/ui';
 import { useBoardRepository } from '../../../data/BoardRepositoryContext';
+import { UNASSIGNED, assigneeLabel, currentAssignees } from '../../../domain/assignee';
+import {
+  DISCARD_SUBTASK_TEXT,
+  DISCARD_SUBTASK_TITLE,
+  isSubtask,
+  subtaskEditMessages,
+} from '../../../domain/subtask';
+import { SCHEDULE_READER_VIEW } from '../../../domain/taskSchedule';
 import { PRIORITY_LABELS, TASK_PRIORITIES, TITLE_MAX_LENGTH, type TaskDetails, type TaskPriority } from '../../../domain/models';
 import { useEditTaskForm } from '../../../hooks/useEditTaskForm';
+import { useReturnToParent } from '../../../hooks/useReturnToParent';
 import { useTaskDetails } from '../../../hooks/useTaskDetails';
 import { colors, radius } from '../../../theme/tokens';
 
 const NO_PRIORITY = '__none__';
 
-/** US-11: edit a task's title, description, priority, start date and due date. */
+/**
+ * US-11: edit a task's title, description, priority, start date and due date.
+ * US-14: the same form edits a subtask (with `updateTask`, which has no parentTaskId, so it stays
+ * under its parent), shows its parent, offers Delete subtask, and returns to the parent after saving.
+ */
 export default function EditTaskScreen() {
   const { taskId, boardId } = useLocalSearchParams<{ taskId: string; boardId: string }>();
   const router = useRouter();
   const { state, retry, recheck } = useTaskDetails(boardId, taskId);
+  const returnToParent = useReturnToParent(taskId);
 
   const leave = () => {
     if (router.canGoBack()) router.back();
@@ -32,16 +46,30 @@ export default function EditTaskScreen() {
   };
 
   if (state.status === 'ready') {
+    const { details } = state;
+    const subtask = isSubtask(details.task);
+    // A Reader can't change a subtask: no form, so nothing can be sent.
+    if (subtask && !details.canEdit) return <SubtaskReaderView details={details} onLeave={leave} />;
+    // A subtask goes back to its parent's subtasks (updateTask can't change its parent), on the
+    // parent's own board. Only if the parent can't be read at all, back to the subtask's details.
+    const parent = subtask ? details.parent : null;
     return (
       <EditTaskForm
-        key={state.details.task.id}
-        details={state.details}
+        key={details.task.id}
+        details={details}
         onLeave={leave}
         // A refused save is checked as on resume; a refusal replaces this form with the access screen.
         recheckAccess={recheck}
+        onDelete={
+          subtask
+            ? () => router.push({ pathname: '/tasks/[taskId]/delete', params: { taskId, boardId } })
+            : undefined
+        }
         onSaved={() =>
-          // Back to Task details, which reads the task again from the backend.
-          router.dismissTo({ pathname: '/tasks/[taskId]', params: { taskId, boardId, updated: '1' } })
+          // Back to the parent's or the task's details, which read it again from the backend.
+          parent
+            ? returnToParent(parent.id, parent.boardId || boardId, 'subtaskSaved', { savedSubtaskId: details.task.id })
+            : router.dismissTo({ pathname: '/tasks/[taskId]', params: { taskId, boardId, updated: '1' } })
         }
       />
     );
@@ -53,20 +81,78 @@ export default function EditTaskScreen() {
   return <CheckingAccess />;
 }
 
+/** The subtask, its parent, and its status and assignee, as the Edit subtask design shows them. */
+function SubtaskContext({ details }: { details: TaskDetails }) {
+  const { task, parent } = details;
+  return (
+    <View style={styles.context} testID="subtask-context">
+      <Text style={styles.contextKey} testID="subtask-parent">
+        {task.readableId} · Parent: {parent?.readableId ?? 'another board'}
+      </Text>
+      {parent ? (
+        <Text style={styles.hint} numberOfLines={2} testID="subtask-parent-title">
+          {parent.title}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function statusLine(details: TaskDetails) {
+  const assignees = currentAssignees(details.task, details.members)
+    .map((a) => assigneeLabel(a.userName))
+    .join(', ');
+  return `Status: ${details.task.columnName} · Assignee: ${assignees || UNASSIGNED}`;
+}
+
+/** US-14: a Reader opening Edit subtask sees the saved subtask and why it can't be changed. */
+function SubtaskReaderView({ details, onLeave }: { details: TaskDetails; onLeave: () => void }) {
+  const { task, projectName } = details;
+  return (
+    <TaskScreen
+      title="Subtask"
+      breadcrumb={breadcrumbFor(projectName, task.readableId)}
+      onClose={onLeave}
+      testID="subtask-reader-view"
+    >
+      <SubtaskContext details={details} />
+      <Text style={styles.readTitle} testID="task-title">
+        {task.title}
+      </Text>
+      {task.description ? <Text style={styles.readDescription}>{task.description}</Text> : null}
+      <Text style={styles.hint}>{statusLine(details)}</Text>
+      <View style={styles.note} testID="reader-note">
+        <Text style={styles.noteText}>{SCHEDULE_READER_VIEW}</Text>
+      </View>
+      <Button label="Back" variant="outline" size="lg" block onPress={onLeave} testID="back-button" />
+    </TaskScreen>
+  );
+}
+
 function EditTaskForm({
   details,
   onLeave,
   onSaved,
+  onDelete,
   recheckAccess,
 }: {
   details: TaskDetails;
   onLeave: () => void;
   onSaved: () => void;
+  /** Only for a subtask: opens the delete confirmation. */
+  onDelete?: () => void;
   recheckAccess: () => Promise<'kept' | 'lost' | 'unverified'>;
 }) {
   const repository = useBoardRepository();
   const { task, projectName } = details;
-  const form = useEditTaskForm({ task, updateTask: repository.updateTask, onSaved, recheckAccess });
+  const subtask = isSubtask(task);
+  const form = useEditTaskForm({
+    task,
+    updateTask: repository.updateTask,
+    onSaved,
+    recheckAccess,
+    messages: subtask ? subtaskEditMessages : undefined,
+  });
   const [prioritySheet, setPrioritySheet] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [focused, setFocused] = useState<'title' | 'description' | null>(null);
@@ -82,16 +168,16 @@ function EditTaskForm({
 
   return (
     <TaskScreen
-      title="Edit task"
+      title={subtask ? 'Edit subtask' : 'Edit task'}
       breadcrumb={breadcrumbFor(projectName, task.readableId)}
       onClose={cancel}
       closeDisabled={saving}
       testID="edit-task-screen"
     >
-      {errors.form ? <ErrorBanner>{errors.form}</ErrorBanner> : null}
+      {subtask ? <SubtaskContext details={details} /> : errors.form ? <ErrorBanner>{errors.form}</ErrorBanner> : null}
 
       <View style={styles.field}>
-        <Text style={styles.label}>Title *</Text>
+        <Text style={styles.label}>{subtask ? `Title * · Maximum ${TITLE_MAX_LENGTH} characters` : 'Title *'}</Text>
         <TextInput
           value={values.title}
           onChangeText={form.setTitle}
@@ -197,6 +283,15 @@ function EditTaskForm({
         <Text style={[styles.hint, styles.requiredNote]}>Only Title is required.</Text>
       </View>
 
+      {subtask ? (
+        <Text style={styles.hint} testID="subtask-status-line">
+          {statusLine(details)}
+        </Text>
+      ) : null}
+
+      {/* Edit subtask design: the failure sits right above Save, which tries again. */}
+      {subtask && errors.form ? <ErrorBanner>{errors.form}</ErrorBanner> : null}
+
       <View style={styles.actions}>
         <Button
           label="Cancel"
@@ -218,6 +313,18 @@ function EditTaskForm({
         />
       </View>
 
+      {onDelete ? (
+        <Button
+          label="Delete subtask"
+          variant="outline"
+          size="lg"
+          block
+          disabled={saving}
+          onPress={onDelete}
+          testID="delete-subtask-button"
+        />
+      ) : null}
+
       <SelectionSheet
         visible={prioritySheet}
         title="Priority"
@@ -235,6 +342,8 @@ function EditTaskForm({
       />
       <DiscardChangesDialog
         visible={confirmDiscard}
+        title={subtask ? DISCARD_SUBTASK_TITLE : undefined}
+        text={subtask ? DISCARD_SUBTASK_TEXT : undefined}
         onKeepEditing={() => setConfirmDiscard(false)}
         onDiscard={() => {
           setConfirmDiscard(false);
@@ -261,4 +370,17 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   action: { flex: 1 },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
+  context: { gap: 4 },
+  contextKey: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
+  readTitle: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: colors.foreground },
+  readDescription: { fontSize: 15, lineHeight: 22, color: colors.mutedForeground },
+  note: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.muted,
+  },
+  noteText: { fontSize: 14, lineHeight: 20, color: colors.foreground },
 });

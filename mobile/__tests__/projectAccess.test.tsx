@@ -91,13 +91,12 @@ describe('A member opens their project', () => {
   it('opens the project from the list, its boards, and a board’s tasks', async () => {
     const { router } = await open('/', mine(project('WRITER'), other), mine(project('WRITER'), other), ...board());
 
-    expect(await screen.findByText('Only projects you can access')).toBeOnTheScreen();
-    expect(screen.getByText('Choose a project from your list.')).toBeOnTheScreen();
+    expect(await screen.findByText('Projects you belong to')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`open-${PROJECT_ID}`));
 
     await waitFor(() => expect(router).toHavePathname(projectUrl));
-    expect(await screen.findByRole('header', { name: 'Project boards' })).toBeOnTheScreen();
-    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Website redesign · Writer');
+    expect(await screen.findByRole('header', { name: 'Website redesign' })).toBeOnTheScreen();
+    expect(screen.getByTestId('project-subtitle')).toHaveTextContent('Workspace · Writer');
     const card = screen.getByTestId(`board-${BOARD_ID}`);
     expect(within(card).getByText('Sprint board')).toBeOnTheScreen();
     expect(within(card).getByText('Board · Website redesign')).toBeOnTheScreen();
@@ -127,8 +126,9 @@ describe('A member opens their project', () => {
 
     expect(await screen.findByRole('header', { name: 'Checking access' })).toBeOnTheScreen();
     expect(screen.getByText('Please wait…')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Loading your permitted workspace…')).toBeOnTheScreen();
-    expect(screen.getByText('Private boards and tasks remain hidden until access is confirmed.')).toBeOnTheScreen();
+    // US-6: the workspace's own wording; Back to projects waits for the answer.
+    expect(screen.getByLabelText('Opening your workspace…')).toBeOnTheScreen();
+    expect(screen.getByTestId('back-to-projects')).toBeDisabled();
     expect(screen.queryByText(/Website redesign|Sprint board/)).not.toBeOnTheScreen();
 
     await act(async () => answer(ok(mine(project('READER')).body)));
@@ -141,8 +141,8 @@ describe('A non-member is refused', () => {
     const { router } = await open(projectUrl, mine(other), mine(other));
 
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
-    expect(screen.getByText('You don’t have access, or this project is unavailable.')).toBeOnTheScreen();
-    expect(screen.getByText('Return to your projects. If you need access, contact a project Owner.')).toBeOnTheScreen();
+    expect(screen.getByText('Your access may have changed.')).toBeOnTheScreen();
+    expect(screen.getByText('Return to your projects. Contact an Owner if you need access.')).toBeOnTheScreen();
     expect(screen.queryByText(/Website redesign|Sprint board/)).not.toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('back-to-projects'));

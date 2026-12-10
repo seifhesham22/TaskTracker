@@ -137,19 +137,23 @@ export function DiscardChangesDialog({
   visible,
   onKeepEditing,
   onDiscard,
+  title = 'Discard changes?',
+  text = 'Your unsaved changes will be lost.',
 }: {
   visible: boolean;
   onKeepEditing: () => void;
   onDiscard: () => void;
+  title?: string;
+  text?: string;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeepEditing}>
       <View style={styles.overlay}>
         <View style={styles.dialog} accessibilityViewIsModal testID="discard-dialog">
           <Text style={styles.dialogTitle} accessibilityRole="header">
-            Discard changes?
+            {title}
           </Text>
-          <Text style={styles.dialogText}>Your unsaved changes will be lost.</Text>
+          <Text style={styles.dialogText}>{text}</Text>
           <Button label="Keep editing" size="lg" block onPress={onKeepEditing} testID="keep-editing" />
           <Button label="Discard changes" variant="outline" size="lg" block onPress={onDiscard} testID="discard-changes" />
         </View>

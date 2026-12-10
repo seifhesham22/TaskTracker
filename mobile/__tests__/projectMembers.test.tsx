@@ -166,7 +166,9 @@ beforeEach(() => {
 
 describe('Project members', () => {
   it('opens from the project list and shows every member with their role', async () => {
-    const { router, fetchMock } = await open('/', read(TEAM), read(TEAM));
+    // The list, the workspace, then the members: each reads the user's projects.
+    const { router, fetchMock } = await open('/', read(TEAM), read(TEAM), read(TEAM));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open Website redesign' }));
     await fireEvent.press(
       await screen.findByRole('button', {
         name: 'Members of Website redesign',

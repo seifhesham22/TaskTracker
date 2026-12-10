@@ -28,6 +28,7 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can move tasks.");
+            task.Project.EnsureNotArchived();
 
             var targetCategory = await db.boardColumns
                 .Where(c => c.Id == input.ColumnId && c.BoardId == task.BoardId)
@@ -49,6 +50,7 @@ namespace TaskTracker.API.Features.Tasks.MoveTask
                     .SingleAsync(ct);
 
                 task.MoveTo(input.ColumnId, await positions.GetNextPositionAsync(input.ColumnId, ct));
+                task.RecordStatusChange(currentCategory, targetCategory, userId);
                 await notifier.TaskStatusChangedAsync(task, currentCategory, targetCategory, userId, ct);
                 task.Project.Touch();
                 await db.SaveChangesAsync(ct);

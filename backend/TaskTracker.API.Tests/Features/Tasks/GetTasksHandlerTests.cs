@@ -103,6 +103,25 @@ public class GetTasksHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Without_a_board_leaves_out_the_tasks_of_archived_projects_which_still_open_by_board()
+    {
+        var active = await GivenProjectAsync();
+        var archived = await GivenProjectAsync();
+        await using (var db = database.CreateDbContext())
+            await TestData.AddMemberAsync(db, archived.ProjectId, ProjectRole.Writer, active.MemberId);
+        var activeTask = await CreateTaskAsync(active.BoardId, "Active");
+        var archivedTask = await CreateTaskAsync(archived.BoardId, "Archived");
+        await using (var db = database.CreateDbContext())
+            await TestData.ArchiveProjectAsync(db, archived.ProjectId);
+
+        var all = await GetTasksAsync(userId: active.MemberId);
+        var onBoard = await GetTasksAsync(archived.BoardId, active.MemberId);
+
+        Assert.Equal(activeTask.Id, Assert.Single(all).Id);
+        Assert.Equal(archivedTask.Id, Assert.Single(onBoard).Id);
+    }
+
+    [Fact]
     public async Task A_user_who_is_not_a_member_of_the_board_gets_not_found()
     {
         var project = await GivenProjectAsync();
