@@ -4,6 +4,8 @@ import { useAuth } from '../auth/useAuth';
 import { useProjectBoards } from '../hooks/useProjectBoards';
 import { CreateBoardForm } from '../components/board/CreateBoardForm';
 import { ProjectBoardsView } from '../components/board/ProjectBoardsView';
+import { ProjectForecastDisplay } from '../components/project/ProjectForecastDisplay';
+import { useProjectForecast } from '../hooks/useProjectForecast';
 import './ProjectBoardsPage.css';
 
 export function ProjectBoardsPage() {
@@ -28,6 +30,9 @@ export function ProjectBoardsPage() {
     clearSubmitError,
     reload,
   } = useProjectBoards(projectId || '', user?.id);
+
+  // Load forecast for this project
+  const forecastData = projectId ? useProjectForecast(projectId) : null;
 
   const initialCreateMode = searchParams.get('create') === 'true';
   const [isCreateMode, setIsCreateMode] = useState(initialCreateMode);

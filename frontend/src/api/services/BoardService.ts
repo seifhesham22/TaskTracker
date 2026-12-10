@@ -575,6 +575,32 @@ export class BoardService {
     });
   }
 
+  async deleteSubtask(taskId: string): Promise<TaskItem> {
+    const mutation = `
+      mutation DeleteSubtask($taskId: UUID!) {
+        deleteSubtask(taskId: $taskId) {
+          ${GRAPHQL_TASK_FIELDS}
+        }
+      }
+    `;
+
+    const result = await this.client.post<GraphQLResponse<{ deleteSubtask?: RawTask }>>(
+      '/graphql',
+      { query: mutation, variables: { taskId } },
+    );
+
+    if (result.errors && result.errors.length > 0) {
+      const firstError = result.errors[0];
+      throw new ApiError(firstError.message || 'Failed to delete subtask.', firstError.extensions?.code);
+    }
+
+    if (!result.data?.deleteSubtask) {
+      throw new ApiError('Delete subtask operation failed. No data returned.');
+    }
+
+    return this.mapRawTask(result.data.deleteSubtask);
+  }
+
   async moveTask(input: MoveTaskInput): Promise<TaskItem> {
     const mutation = `
       mutation MoveTask($input: MoveTaskInput!) {

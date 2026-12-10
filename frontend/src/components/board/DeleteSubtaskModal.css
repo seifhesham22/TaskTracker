@@ -1,0 +1,53 @@
+/* Delete Subtask Modal Styles */
+.delete-subtask-modal {
+  width: 40rem;
+}
+
+.subtask-confirm-container {
+  margin-top: 1rem;
+}
+
+.subtask-warning-text {
+  background-color: var(--color-warning-bg);
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.subtask-confirm-input-group {
+  margin-top: 1rem;
+}
+
+.subtask-confirm-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--color-border);
+  border-radius: 0.25rem;
+  font-size: 1rem;
+}
+
+.subtask-confirm-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+}
+
+.subtask-modal-footnote {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+  margin-top: 1rem;
+}
+
+.subtask-button.danger {
+  background-color: var(--color-error-bg);
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.subtask-button.danger:hover:not(:disabled) {
+  background-color: var(--color-error);
+  color: white;
+}

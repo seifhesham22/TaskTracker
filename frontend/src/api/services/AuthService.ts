@@ -38,6 +38,30 @@ export interface ProjectMemberSummary {
   readonly role: string;
 }
 
+export interface ForecastTaskBrief {
+  readonly id: string;
+  readonly readableId: string;
+  readonly title: string;
+}
+
+export interface ProjectForecast {
+  status: 'SUCCESS' | 'INCOMPLETE';
+  plannedFinishDate?: string; // ISO date string when complete, undefined otherwise
+  finishTask?: ForecastTaskBrief | null;
+  remainingTaskCount: number;
+  incompleteReason?: string | null;
+  warnings?: Array<{ type: string; message: string }>;
+  missingDueDateCount: number;
+  missingDueDateTasks: readonly Array<{ id: string; readableId: string; title: string }>;
+  overdueCount: number;
+  overdueTasks: readonly Array<{ id: string; readableId: string; title: string; dueDate: string }>;
+  dependencyConflicts: readonly Array<{
+    blockingTask: { readableId: string; title: string; dueDate: string };
+    blockedTask: { readableId: string; title: string; startDate: string };
+    overlapDays: number;
+  }>;
+}
+
 export interface ProjectSummary {
   readonly id: string;
   readonly key: string;
@@ -46,6 +70,7 @@ export interface ProjectSummary {
   readonly role: string;
   readonly boards: readonly ProjectBoardSummary[];
   readonly projectMembers?: readonly ProjectMemberSummary[];
+  forecast?: ProjectForecast;
 }
 
 export class AuthError extends Error {
@@ -229,7 +254,6 @@ export class AuthService {
           role
           boards {
             id
-            name
           }
           projectMembers {
             userId
@@ -251,5 +275,11 @@ export class AuthService {
     }
 
     return response.data?.projects ?? [];
+  }
+
+  async getProjectForecast(projectId: string): Promise<null> {
+    // TODO: Add GraphQL query for projectSummary.forecast once backend endpoint is available
+    // For now, return null - this will be implemented when the backend contract is ready
+    return null;
   }
 }

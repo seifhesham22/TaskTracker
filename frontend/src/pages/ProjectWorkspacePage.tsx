@@ -1,9 +1,11 @@
 import { Link, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { WorkspaceAccessStateView } from '../components/project/WorkspaceAccessStateView';
+import { ProjectForecastDisplay } from '../components/project/ProjectForecastDisplay';
 import { useActiveProject } from '../context/activeProjectContextDef';
 import { PROJECT_LIST_COPY, ProjectListFormatter } from '../domain/projectList';
 import { useProjectWorkspace } from '../hooks/useProjectWorkspace';
+import { useProjectForecast } from '../hooks/useProjectForecast';
 import './ProjectWorkspacePage.css';
 
 export function ProjectWorkspacePage() {
@@ -12,6 +14,9 @@ export function ProjectWorkspacePage() {
   const { user } = useAuth();
   const { setActiveProject } = useActiveProject();
   const { project, accessState, reload } = useProjectWorkspace(projectId, user?.id);
+  
+  // Get forecast for this project (may be null if not in projectSummary)
+  const forecastDisplay = projectId ? useProjectForecast(projectId) : null;
 
   if (accessState !== 'permitted' || !project) {
     const nonPermittedState = accessState === 'permitted' ? 'unavailable' : accessState;
@@ -38,6 +43,17 @@ export function ProjectWorkspacePage() {
             {ProjectListFormatter.formatWorkspaceRoleSubtitle(project.role)}
           </p>
         </header>
+
+        {/* Project Finish Forecast Section */}
+        {projectId && forecastDisplay && (
+          <div className="project-forecast-section" data-testid="project-forecast-display">
+            <ProjectForecastDisplay 
+              projectId={projectId}
+              projectName={project.name}
+              forecastData={forecastDisplay}
+            />
+          </div>
+        )}
 
         <div
           className="workspace-status-box"
