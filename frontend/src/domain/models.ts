@@ -350,3 +350,30 @@ export interface ProjectScheduleData {
   readonly tasks: readonly TaskItem[];
   readonly dependencies: readonly ScheduleDependency[];
 }
+
+// -----------------------------------------------------------------------------
+// Task Comment Types
+// https://github.com/Freeride/TaskTracker/blob/main/backend/docs/api/queries/taskComments.md
+// https://github.com/Freeride/TaskTracker/blob/main/backend/docs/mutations/addTaskComment.md
+// ----------------------------------------------------------------------------
+
+export interface TaskComment {
+  readonly id: string;
+  readonly taskId: string;
+  readonly body: string;
+  readonly createdAt: string; // ISO date-time string in UTC with time of day
+  readonly author: {
+    readonly id: string;
+    readonly email: string;
+  };
+}
+
+export interface TaskCommentPage {
+  readonly items: readonly TaskComment[];
+  readonly totalCount: number;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalPages: number;
+  readonly hasNextPage: boolean;
+  readonly hasPreviousPage: boolean;
+}
