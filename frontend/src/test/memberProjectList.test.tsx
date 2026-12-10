@@ -61,7 +61,10 @@ describe('[US-6] Frontend web - Member project list', () => {
     vi.spyOn(api.auth, 'getProjects').mockImplementation(
       () =>
         new Promise((resolve) => {
-          resolveProjects = resolve;
+          // Small delay to simulate network request start before callback is available
+          setTimeout(() => {
+            resolveProjects = resolve;
+          }, 50);
         }),
     );
 
@@ -72,6 +75,8 @@ describe('[US-6] Frontend web - Member project list', () => {
     expect(screen.getByText('Loading your projects…')).toBeInTheDocument();
     expect(screen.queryByTestId('projects-empty-state')).not.toBeInTheDocument();
 
+    // Wait for the resolve callback to be registered before calling it
+    await new Promise(resolve => setTimeout(resolve, 100));
     resolveProjects([productLaunchProject]);
 
     expect(await screen.findByText('Product launch')).toBeInTheDocument();

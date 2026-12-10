@@ -241,10 +241,10 @@ export function ProjectTimelinePage() {
       }
 
       if (task.boardId) {
-        navigate(`/boards/${task.boardId}?${query.toString()}`);
+        navigate(`/projects/${activeProjectId}/boards/${task.boardId}?${query.toString()}`);
         return;
       }
-      navigate(`/tasks?${query.toString()}`);
+      navigate(`/projects/${activeProjectId}/tasks?${query.toString()}`);
     },
     [activeProjectId, navigate]
   );
