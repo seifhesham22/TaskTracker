@@ -62,6 +62,15 @@ export interface ProjectForecast {
   }>;
 }
 
+export interface StatusCount {
+  readonly status: 'BACKLOG' | 'TO_DO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
+  readonly count: number;
+  readonly subtaskCount: number;
+  readonly percent: number;
+}
+
+export type ProjectSummaryStatus = StatusCount & { status: string };
+
 export interface ProjectSummary {
   readonly id: string;
   readonly key: string;
