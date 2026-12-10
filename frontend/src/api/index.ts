@@ -12,6 +12,7 @@ import { ProjectMemberService } from './services/ProjectMemberService';
 import { ProjectService } from './services/ProjectService';
 import { SystemService } from './services/SystemService';
 import { WorkloadService } from './services/WorkloadService';
+import * as SprintServiceTypes from './services/SprintService';
 
 const httpClient = new FetchHttpClient(
   appConfig.apiBaseUrl,
@@ -27,6 +28,7 @@ export const api = {
   project: new ProjectService(httpClient),
   projectMember: new ProjectMemberService(httpClient),
   workload: new WorkloadService(httpClient),
+  sprint: new SprintServiceTypes.SprintService(httpClient),
 } as const;
 
 export type Api = typeof api;
@@ -54,3 +56,5 @@ export type {
   LoginResult,
   ProjectSummary,
 } from './services/AuthService';
+
+export * from './services/SprintService';
