@@ -1,4 +1,5 @@
 import { ApiError } from '../api/errors';
+import { AuthError } from '../api/services/AuthService';
 
 export type ProjectAccessState =
   | 'checking'
@@ -38,6 +39,19 @@ export class ProjectAccessClassifier implements IProjectAccessClassifier {
   }
 
   private isSessionExpired(error: unknown): boolean {
+    if (error instanceof AuthError) {
+      if (error.code === 'AUTH_NOT_AUTHENTICATED') return true;
+      const msg = error.message.toLowerCase();
+      if (
+        msg.includes('unauthenticated') ||
+        msg.includes('token expired') ||
+        msg.includes('session expired') ||
+        msg.includes('not authenticated') ||
+        msg.includes('not authorized to access this resource')
+      ) {
+        return true;
+      }
+    }
     if (error instanceof ApiError) {
       if (error.status === 401) return true;
       const msg = error.message.toLowerCase();
@@ -59,6 +73,9 @@ export class ProjectAccessClassifier implements IProjectAccessClassifier {
   }
 
   private isForbidden(error: unknown): boolean {
+    if (error instanceof AuthError) {
+      return error.code === 'AUTH_NOT_AUTHORIZED' || error.code === 'FORBIDDEN';
+    }
     if (error instanceof ApiError) {
       if (error.status === 403) return true;
       if (Array.isArray(error.body)) {
@@ -72,6 +89,11 @@ export class ProjectAccessClassifier implements IProjectAccessClassifier {
   }
 
   private isNotFound(error: unknown): boolean {
+    if (error instanceof AuthError) {
+      if (error.code === 'NOT_FOUND') return true;
+      const msg = error.message.toLowerCase();
+      return msg.includes('not found') || msg.includes('unavailable') || msg.includes("doesn't exist");
+    }
     if (error instanceof ApiError) {
       if (error.status === 404) return true;
       const msg = error.message.toLowerCase();
