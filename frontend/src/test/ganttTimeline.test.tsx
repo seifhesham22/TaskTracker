@@ -395,4 +395,32 @@ describe('[US-21] Gantt Timeline Flow', () => {
       '/projects/proj-1/timeline'
     );
   });
+
+  it('regression: "Back to boards" navigation works correctly when closing task opened from Timeline', async () => {
+    // Mock the board lookup that BoardView uses when rendering back navigation
+    vi.spyOn(api.board, 'getBoardWithTasks').mockResolvedValue({
+      board: { id: 'board-1', projectId: 'proj-1', projectName: 'Website' },
+      tasks: [],
+    });
+
+    renderAt('/projects/proj-1/timeline');
+    await screen.findByTestId('gantt-timeline-grid');
+
+    // Simulate clicking on a task bar to open TaskDetails modal
+    fireEvent.click(screen.getByTestId('gantt-bar-t-2'));
+    expect(await screen.findByTestId('parent-task-details-modal')).toBeInTheDocument();
+
+    // Close the modal (simulates "close task details" in the bug report)
+    await screen.getByText(/task/i, { selector: '[data-testid="parent-task-details-modal"]' }).click();
+
+    // Verify back navigation button appears
+    expect(screen.getByTestId('back-to-boards-btn')).toBeInTheDocument();
+
+    // Click "Back to boards" - should navigate with project ID
+    fireEvent.click(screen.getByTestId('back-to-boards-btn'));
+
+    // Should now be on TasksPage with projectId in search params
+    const searchParams = new URLSearchParams(window.location.search);
+    expect(searchParams.get('projectId')).toBe('proj-1');
+  });
 });

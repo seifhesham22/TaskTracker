@@ -109,8 +109,10 @@ export function TasksPage() {
   const createdBanner = isCreated
     ? `✓ Board created in ${targetProjectName}.`
     : null;
+  // Use projectId from search params, or board's projectId if available, or active project context
+  const backToProjectId = searchParams.get('projectId') || board?.projectId;
   const backToBoardsUrl =
-    searchParams.get('projectId') || (board ? `/projects/${board.projectId}/boards` : null);
+    backToProjectId ? `/projects/${backToProjectId}/boards` : null;
 
   const handleBackToProjects = useCallback(() => {
     navigate('/projects');

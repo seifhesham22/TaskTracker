@@ -79,16 +79,14 @@ export function ProjectsPage() {
           )}
 
           <div className="projects-grid">
-            {projects.map((project) => {
-              return (
-                <ProjectListCard
-                  key={project.id}
-                  project={project}
-                  onSelectProject={handleSelectProject}
-                  onSelectBoard={handleSelectBoard}
-                />
-              );
-            })}
+            {projects.map((project) => (
+              <ProjectListCard
+                key={project.id}
+                project={project}
+                onSelectProject={handleSelectProject}
+                onSelectBoard={handleSelectBoard}
+              />
+            ))}
           </div>
 
           <div className="projects-footer-actions">
@@ -136,7 +134,8 @@ export function ProjectsPage() {
         </>
       )}
           </div>
-        )}
+        </>
+      )}
 
         {isLoading && <ProjectsStateView variant="loading" />}
 
