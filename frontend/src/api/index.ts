@@ -10,6 +10,7 @@ import { BacklogService } from './services/BacklogService';
 import { BoardService } from './services/BoardService';
 import { ProjectMemberService } from './services/ProjectMemberService';
 import { ProjectService } from './services/ProjectService';
+import * as NotificationServiceTypes from './services/NotificationService';
 import { SystemService } from './services/SystemService';
 import { WorkloadService } from './services/WorkloadService';
 import * as SprintServiceTypes from './services/SprintService';
@@ -31,6 +32,7 @@ export const api = {
   workload: new WorkloadService(httpClient),
   sprint: new SprintServiceTypes.SprintService(httpClient),
   projectSummary: new ProjectSummaryService(httpClient),
+  notification: new NotificationServiceTypes.NotificationService(httpClient),
 } as const;
 
 export type Api = typeof api;

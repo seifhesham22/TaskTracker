@@ -1,4 +1,6 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'; import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach } from 'vitest';
+import vi from 'vitest';
 import userEvent from '@testing-library/user-event';
 
 import { SprintPlanningPage } from './SprintPlanningPage';

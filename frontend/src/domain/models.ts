@@ -316,6 +316,48 @@ export interface ProjectWorkloadData {
   readonly members: readonly MemberWorkloadItem[];
   readonly unassigned: readonly WorkloadTaskItem[];
   readonly totalOpenTasks: number;
+  readonly isOverloaded: boolean;
+}
+
+export interface ProjectSummary {
+  readonly projectId: string;
+  readonly totalCount: number;
+  readonly subtaskCount: number;
+  readonly statuses: ReadonlyArray<{
+    status: 'BACKLOG' | 'TO_DO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
+    count: number;
+    subtaskCount: number;
+    percent: number;
+  }>;
+  forecast?: {
+    status: 'SUCCESS' | 'INCOMPLETE' | 'NO_REMAINING_WORK';
+    plannedFinishDate?: string;
+    finishTask?: {
+      id: string;
+      readableId: string;
+      title: string;
+    } | null;
+    remainingTaskCount: number;
+    incompleteReason?: string | null;
+    missingDueDateCount: number;
+    missingDueDateTasks: Array<{
+      id: string;
+      readableId: string;
+      title: string;
+    }>;
+    overdueCount: number;
+    overdueTasks: Array<{
+      id: string;
+      readableId: string;
+      title: string;
+      dueDate: string;
+    }>;
+    dependencyConflicts: Array<{
+      blockingTask: { readableId: string; title: string; dueDate: string };
+      blockedTask: { readableId: string; title: string; startDate: string };
+      overlapDays: number;
+    }>;
+  } | null;
 }
 
 export interface RankTaskInput {

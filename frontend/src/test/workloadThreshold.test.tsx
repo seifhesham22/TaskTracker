@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../api';
 import { routes } from '../app/routes';
-import type { ProjectWorkloadData } from '../domain/models';
+import type { ProjectWorkloadData, ProjectSummary } from '../domain/models';
 
 describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
   const projectId = '01a18766-48a1-7b2e-9c3f-5d6e7f809a1b';

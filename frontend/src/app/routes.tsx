@@ -3,6 +3,7 @@ import { ProtectedRoute } from '../auth/ProtectedRoute';
 import { AppLayout } from '../layouts/AppLayout';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { NotificationInboxPage } from '../pages/NotificationInboxPage';
 import { ProjectBacklogPage } from '../pages/ProjectBacklogPage';
 import { ProjectBoardsPage } from '../pages/ProjectBoardsPage';
 import { ProjectMembersPage } from '../pages/ProjectMembersPage';
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <TasksPage /> },
+          { path: 'notifications', element: <NotificationInboxPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           { path: 'projects/:projectId', element: <ProjectWorkspacePage /> },
           { path: 'projects/:projectId/boards', element: <ProjectBoardsPage /> },
