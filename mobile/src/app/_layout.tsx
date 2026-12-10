@@ -45,9 +45,11 @@ function RootNavigator() {
         <Stack.Screen name="tasks/[taskId]/index" options={{ headerShown: false, title: 'Task details' }} />
         <Stack.Screen name="tasks/[taskId]/edit" options={{ headerShown: false, title: 'Edit task' }} />
         <Stack.Screen name="tasks/[taskId]/subtask" options={{ headerShown: false, title: 'Create subtask' }} />
+        <Stack.Screen name="tasks/[taskId]/delete" options={{ headerShown: false, title: 'Delete subtask' }} />
         <Stack.Screen name="tasks/[taskId]/status" options={{ headerShown: false, title: 'Task status' }} />
         <Stack.Screen name="tasks/[taskId]/assignee" options={{ headerShown: false, title: 'Task assignee' }} />
         <Stack.Screen name="tasks/[taskId]/dependencies" options={{ headerShown: false, title: 'Task dependencies' }} />
+        <Stack.Screen name="tasks/[taskId]/schedule" options={{ headerShown: false, title: 'Task schedule' }} />
         <Stack.Screen name="projects/new" options={{ headerShown: false, title: 'Create a project' }} />
         <Stack.Screen name="projects/[projectId]/index" options={{ headerShown: false, title: 'Project boards' }} />
         <Stack.Screen name="projects/[projectId]/boards/new" options={{ headerShown: false, title: 'Create a board' }} />
@@ -55,6 +57,8 @@ function RootNavigator() {
         <Stack.Screen name="projects/[projectId]/members/add" options={{ headerShown: false, title: 'Add a member' }} />
         <Stack.Screen name="projects/[projectId]/members/remove" options={{ headerShown: false, title: 'Remove member' }} />
         <Stack.Screen name="projects/[projectId]/backlog" options={{ headerShown: false, title: 'Project backlog' }} />
+        <Stack.Screen name="projects/[projectId]/timeline" options={{ headerShown: false, title: 'Project timeline' }} />
+        <Stack.Screen name="projects/[projectId]/forecast" options={{ headerShown: false, title: 'Project summary' }} />
         <Stack.Screen name="projects/[projectId]/workload/index" options={{ headerShown: false, title: 'Team workload' }} />
         <Stack.Screen
           name="projects/[projectId]/workload/member/[userId]"

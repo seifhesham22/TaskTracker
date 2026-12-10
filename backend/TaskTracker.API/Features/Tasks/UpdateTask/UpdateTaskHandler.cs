@@ -16,6 +16,9 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
         {
             var (task, role) = await tasks.GetAsync(input.TaskId, userId, ct);
             role.EnsureCanEdit("Only writers and owners of the project can edit tasks.");
+            task.Project.EnsureNotArchived();
+
+            var before = task.Fields();
 
             if (input.Title.HasValue)
                 task.Rename(input.Title.Value ?? string.Empty);
@@ -25,9 +28,6 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
 
             if (input.Priority.HasValue)
                 task.Priority = input.Priority.Value;
-
-            var oldStartDate = task.StartDate;
-            var oldDueDate = task.DueDate;
 
             if (input.StartDate.HasValue && input.DueDate.HasValue)
                 task.Reschedule(input.StartDate.Value, input.DueDate.Value);
@@ -39,9 +39,11 @@ namespace TaskTracker.API.Features.Tasks.UpdateTask
             if (input.StoryPoints.HasValue)
                 task.SetStoryPoints(input.StoryPoints.Value);
 
-            if (task.StartDate != oldStartDate || task.DueDate != oldDueDate)
+            if (task.RecordEdit(before, userId))
             {
-                await notifier.TaskDatesChangedAsync(task, oldStartDate, oldDueDate, userId, ct);
+                if (task.StartDate != before.StartDate || task.DueDate != before.DueDate)
+                    await notifier.TaskDatesChangedAsync(task, before.StartDate, before.DueDate, userId, ct);
+
                 task.Project.Touch();
             }
 

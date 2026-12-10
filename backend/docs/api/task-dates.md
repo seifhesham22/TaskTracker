@@ -69,7 +69,7 @@ const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0'
 const overdue = task.dueDate !== null && task.dueDate.slice(0, 10) < today && task.status !== 'DONE';
 ```
 
-The Gantt chart's "today" line uses the same local date.
+The Gantt chart's "today" line uses the same local date. The project's [forecast](forecast.md) takes it in its `today` argument, so its `overdueTasks` match the app's overdue flags for the remaining tasks. The forecast never moves a date to today.
 
 ## Examples
 

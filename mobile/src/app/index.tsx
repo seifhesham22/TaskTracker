@@ -1,39 +1,62 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../auth/AuthContext';
-import { AuthScreen, ErrorText, ScreenTitle } from '../components/auth/AuthForm';
-import { BoardState } from '../components/board/BoardState';
-import { SuccessBanner } from '../components/task/TaskScreen';
+import { ErrorText } from '../components/auth/AuthForm';
+import {
+  AlertNote,
+  BUTTON_HEIGHT,
+  CardButton,
+  ItemCard,
+  ProjectCardSkeletons,
+  StatusNote,
+} from '../components/projects/ProjectParts';
+import { SuccessBanner, TaskScreen } from '../components/task/TaskScreen';
 import { Button } from '../components/ui';
-import { BoardLoadError } from '../data/BoardRepository';
 import { useBoardRepository } from '../data/BoardRepositoryContext';
-import { LOGOUT_FAILED } from '../domain/authErrors';
 import { onAccessLost, reportAccessConfirmed, reportAccessLost } from '../data/projectAccess';
-import { CHOOSE_PROJECT, PROJECTS_SUBTITLE, sameId } from '../domain/access';
-import { PROJECT_CREATED, PROJECTS_REFRESH_FAILED, projectAccessLabel } from '../domain/createProject';
+import { accessProblemOf, sameId } from '../domain/access';
+import { LOGOUT_FAILED } from '../domain/authErrors';
+import { PROJECT_CREATED, projectAccessLabel } from '../domain/createProject';
 import type { ProjectSummary } from '../domain/models';
+import {
+  LOADING_PROJECTS,
+  NO_PROJECTS,
+  PROJECTS_REFRESH_FAILED,
+  PROJECTS_SUBTITLE,
+  projectsLoadMessage,
+} from '../domain/projectList';
 import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
-import { colors, radius } from '../theme/tokens';
+import { colors } from '../theme/tokens';
 
 type ProjectsState =
+  /** Nothing confirmed yet: no project is shown, not even one from before. */
   | { status: 'loading' }
   | { status: 'ready'; projects: ProjectSummary[] }
   | { status: 'error'; message: string };
 
 type LogoutState = 'idle' | 'loggingOut' | 'failed';
 
-/** The signed-in landing screen: the user's projects, and logging out. */
+/**
+ * US-6: the signed-in landing screen, the user's projects as the backend's `projects` lists them
+ * (only the projects they are a member of, by name), each opening its workspace. Read again when
+ * the screen comes into view, when the app comes back to the foreground, on pull-to-refresh and
+ * with Refresh projects, so a project the user was removed from leaves the list.
+ */
 export default function ProjectsScreen() {
   const router = useRouter();
   const { logout } = useAuth();
   const repository = useBoardRepository();
   const [state, setState] = useState<ProjectsState>({ status: 'loading' });
   const [refreshFailed, setRefreshFailed] = useState(false);
+  /** A read the user asked for (pull or Refresh projects) is under way. */
+  const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
   /** The projects in the list on screen, to notice one that is gone. */
   const shownIds = useRef<string[]>([]);
+  /** Set when a project is being opened, so a second tap doesn't open it twice. */
+  const opening = useRef(false);
 
   // A project lost on any screen leaves the list at once, before the next read confirms it.
   useEffect(
@@ -66,25 +89,33 @@ export default function ProjectsScreen() {
         projects.forEach((p) => reportAccessConfirmed(p.id));
         shownIds.current = projects.map((p) => p.id);
         setRefreshFailed(false);
+        setRefreshing(false);
+        // An empty list is an answer, not a failure: the user is in no project.
         setState({ status: 'ready', projects });
       },
       (error: unknown) => {
         if (request !== latest.current) return;
-        const message =
-          error instanceof BoardLoadError ? error.message : 'Something went wrong while loading your projects.';
-        // A failed refresh keeps the projects already shown.
+        setRefreshing(false);
+        // An expired session is signing the user out: nothing to say here.
+        if (accessProblemOf(error) === 'expired') return;
+        // A failed refresh keeps the projects already confirmed; a lost one still leaves (above).
         setRefreshFailed(true);
-        setState((current) => (current.status === 'ready' ? current : { status: 'error', message }));
+        setState((current) =>
+          current.status === 'ready' ? current : { status: 'error', message: projectsLoadMessage(error) },
+        );
       },
     );
   }, [repository]);
 
-  // Read from the backend each time the list comes into view, so a new project shows at once.
+  // Read from the backend each time the list comes into view: back from a workspace, a project
+  // the user lost meanwhile is gone, and a newly created one shows at once.
   useFocusEffect(
     useCallback(() => {
+      opening.current = false;
       load();
       return () => {
         latest.current += 1;
+        setRefreshing(false);
       };
     }, [load]),
   );
@@ -92,10 +123,26 @@ export default function ProjectsScreen() {
   // Back from the background: a project the user was removed from in the meantime drops off.
   useForegroundRefresh(load);
 
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    load();
+  }, [load]);
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    load();
+  };
+
   /** Leaves the list; the note about a created project has been seen by then. */
   const leaveTo = (href: Parameters<typeof router.push>[0]) => {
     if (created) router.setParams({ created: undefined });
     router.push(href);
+  };
+
+  const openProject = (projectId: string) => {
+    if (opening.current) return;
+    opening.current = true;
+    leaveTo({ pathname: '/projects/[projectId]', params: { projectId } });
   };
 
   const onLogout = async () => {
@@ -110,18 +157,105 @@ export default function ProjectsScreen() {
   };
 
   const loggingOut = logoutState === 'loggingOut';
+  const projects = state.status === 'ready' ? state.projects : [];
 
   return (
-    <AuthScreen testID="projects-screen">
-      <ScreenTitle title="Your projects" subtitle={PROJECTS_SUBTITLE} />
+    <TaskScreen
+      title="Your projects"
+      refreshing={refreshing}
+      onRefresh={state.status === 'loading' ? undefined : refresh}
+      testID="projects-screen"
+    >
+      <Text style={styles.subtitle}>{PROJECTS_SUBTITLE}</Text>
+
+      {created ? <SuccessBanner>{PROJECT_CREATED}</SuccessBanner> : null}
+
+      {state.status === 'loading' ? (
+        <>
+          <StatusNote announce role="progressbar" testID="projects-loading">
+            {LOADING_PROJECTS}
+          </StatusNote>
+          <ProjectCardSkeletons />
+        </>
+      ) : null}
+
+      {state.status === 'error' ? (
+        <>
+          <AlertNote testID="projects-load-error">{state.message}</AlertNote>
+          <Button label="Try again" size="lg" block style={styles.button} onPress={retry} testID="projects-retry" />
+        </>
+      ) : null}
+
+      {state.status === 'ready' && projects.length === 0 ? (
+        <>
+          <StatusNote announce testID="projects-empty">
+            {NO_PROJECTS}
+          </StatusNote>
+          <Button
+            label="Create project"
+            size="lg"
+            block
+            style={styles.button}
+            onPress={() => leaveTo('/projects/new')}
+            testID="create-project-button"
+          />
+        </>
+      ) : null}
+
+      {state.status === 'ready' && projects.length > 0 ? (
+        <>
+          {refreshFailed ? <AlertNote testID="projects-refresh-error">{PROJECTS_REFRESH_FAILED}</AlertNote> : null}
+          <View style={styles.list} testID="projects-list">
+            {projects.map((project) => (
+              <ItemCard
+                key={project.id}
+                title={project.name}
+                detail={projectAccessLabel(project.role)}
+                extra={project.description}
+                testID={`project-${project.id}`}
+                action={
+                  <CardButton
+                    label="Open project"
+                    accessibilityLabel={`Open ${project.name}`}
+                    onPress={() => openProject(project.id)}
+                    testID={`open-${project.id}`}
+                  />
+                }
+              />
+            ))}
+          </View>
+          <Button
+            label={refreshFailed ? 'Try again' : 'Refresh projects'}
+            variant="outline"
+            size="lg"
+            block
+            loading={refreshing}
+            style={styles.button}
+            onPress={refresh}
+            testID="projects-refresh"
+          />
+          {refreshFailed ? null : (
+            <Button
+              label="Create project"
+              variant="outline"
+              size="lg"
+              block
+              style={styles.button}
+              onPress={() => leaveTo('/projects/new')}
+              testID="create-project-button"
+            />
+          )}
+        </>
+      ) : null}
 
       <View style={styles.logout}>
         <Button
           label={loggingOut ? 'Logging out…' : 'Log out'}
-          variant="outline"
+          variant="ghost"
           size="lg"
           block
           loading={loggingOut}
+          style={styles.button}
           onPress={() => void onLogout()}
           testID="logout-button"
         />
@@ -129,143 +263,18 @@ export default function ProjectsScreen() {
         {logoutState === 'failed' ? (
           <>
             <ErrorText testID="logout-error">{LOGOUT_FAILED}</ErrorText>
-            <Button label="Try again" size="lg" block onPress={() => void onLogout()} testID="logout-retry" />
+            <Button label="Try again" size="lg" block style={styles.button} onPress={() => void onLogout()} testID="logout-retry" />
           </>
         ) : null}
       </View>
-
-      {created ? (
-        <View style={styles.notice}>
-          <SuccessBanner>{PROJECT_CREATED}</SuccessBanner>
-        </View>
-      ) : null}
-      {state.status === 'ready' && refreshFailed ? (
-        <View style={styles.notice}>
-          <ErrorText testID="projects-refresh-error">{PROJECTS_REFRESH_FAILED}</ErrorText>
-          <Button label="Try again" variant="outline" size="lg" block onPress={load} testID="projects-refresh" />
-        </View>
-      ) : null}
-
-      {state.status === 'loading' ? (
-        <View style={styles.center}>
-          <ActivityIndicator accessibilityLabel="Loading projects" />
-        </View>
-      ) : null}
-
-      {state.status === 'error' ? (
-        <View style={styles.center}>
-          <BoardState
-            type="error"
-            title="Couldn’t load your projects"
-            description={state.message}
-            onAction={() => {
-              setState({ status: 'loading' });
-              load();
-            }}
-          />
-        </View>
-      ) : null}
-
-      {state.status === 'ready' && state.projects.length === 0 ? (
-        <Text style={styles.empty}>No projects yet. Create your first project to get started.</Text>
-      ) : null}
-
-      {state.status === 'ready'
-        ? state.projects.map((project) => (
-            <View key={project.id} style={styles.card} testID={`project-${project.id}`}>
-              <Text style={styles.cardTitle}>{project.name}</Text>
-              <Text style={styles.cardText}>{projectAccessLabel(project.role)}</Text>
-              {project.description ? <Text style={styles.cardText}>{project.description}</Text> : null}
-              <Button
-                label="Open project"
-                variant="outline"
-                size="lg"
-                block
-                accessibilityLabel={`Open ${project.name}`}
-                onPress={() => leaveTo({ pathname: '/projects/[projectId]', params: { projectId: project.id } })}
-                testID={`open-${project.id}`}
-                style={styles.cardButton}
-              />
-              <Button
-                label="View backlog"
-                variant="outline"
-                size="lg"
-                block
-                accessibilityLabel={`View the backlog of ${project.name}`}
-                onPress={() =>
-                  leaveTo({
-                    pathname: '/projects/[projectId]/backlog',
-                    params: { projectId: project.id, projectName: project.name },
-                  })
-                }
-                testID={`backlog-${project.id}`}
-              />
-              {project.role === 'OWNER' ? (
-                // US-29: owner only, as the backend's `workload` is.
-                <Button
-                  label="Team workload"
-                  variant="outline"
-                  size="lg"
-                  block
-                  accessibilityLabel={`Team workload of ${project.name}`}
-                  onPress={() =>
-                    leaveTo({ pathname: '/projects/[projectId]/workload', params: { projectId: project.id } })
-                  }
-                  testID={`workload-${project.id}`}
-                />
-              ) : null}
-              <Button
-                label="Members"
-                variant="outline"
-                size="lg"
-                block
-                accessibilityLabel={`Members of ${project.name}`}
-                onPress={() =>
-                  leaveTo({ pathname: '/projects/[projectId]/members', params: { projectId: project.id } })
-                }
-                testID={`members-${project.id}`}
-              />
-            </View>
-          ))
-        : null}
-
-      {state.status === 'ready' && state.projects.length > 0 ? (
-        <Text style={styles.hint} testID="choose-project">
-          {CHOOSE_PROJECT}
-        </Text>
-      ) : null}
-
-      {state.status === 'ready' ? (
-        <Button
-          label="Create project"
-          size="lg"
-          block
-          onPress={() => leaveTo('/projects/new')}
-          style={styles.create}
-          testID="create-project-button"
-        />
-      ) : null}
-    </AuthScreen>
+    </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  logout: { marginTop: 24, gap: 12 },
+  subtitle: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground, marginTop: -8 },
   hint: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
-  empty: { marginTop: 24, fontSize: 16, lineHeight: 24, color: colors.foreground },
-  notice: { marginTop: 20, gap: 12 },
-  create: { marginTop: 16, height: 48 },
-  center: { alignItems: 'center', paddingVertical: 32 },
-  card: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    gap: 4,
-  },
-  cardTitle: { fontSize: 18, lineHeight: 28, fontWeight: '600', color: colors.foreground },
-  cardText: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
-  cardButton: { marginTop: 8 },
+  list: { gap: 12 },
+  button: { height: BUTTON_HEIGHT },
+  logout: { marginTop: 'auto', paddingTop: 16, gap: 12 },
 });

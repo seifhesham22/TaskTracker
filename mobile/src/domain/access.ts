@@ -41,8 +41,20 @@ export const SESSION_EXPIRED_SCREEN = {
   subtitle: 'Log in again to continue.',
   note: 'Private project content is hidden until your session and membership are verified.',
 };
-export const PROJECTS_SUBTITLE = 'Only projects you can access';
-export const CHOOSE_PROJECT = 'Choose a project from your list.';
+/**
+ * US-6: the project workspace's own wording (“Member project list” handoff). Opening a project and
+ * a refusal there are told the same way whether the project was revoked, deleted or never existed.
+ */
+export const OPENING_WORKSPACE = {
+  title: 'Checking access',
+  subtitle: 'Please wait…',
+  status: 'Opening your workspace…',
+};
+export const WORKSPACE_UNAVAILABLE = {
+  title: 'Project unavailable',
+  subtitle: 'Your access may have changed.',
+  body: 'Return to your projects. Contact an Owner if you need access.',
+};
 
 /**
  * - `denied`: the backend refused (not a member, or the target is gone). Generic on purpose.
@@ -79,7 +91,7 @@ export type AccessDenial = 'unavailable' | 'revoked';
 
 /** Internal screens the app may return to after logging in again. Anything else is dropped. */
 const RETURNABLE =
-  /^\/(boards\/[0-9a-f-]{36}|tasks\/[0-9a-f-]{36}|projects\/[0-9a-f-]{36}(\/backlog|\/members)?)(\?boardId=[0-9a-f-]{36})?$/i;
+  /^\/(boards\/[0-9a-f-]{36}|tasks\/[0-9a-f-]{36}|projects\/[0-9a-f-]{36}(\/backlog|\/members|\/timeline|\/forecast)?)(\?boardId=[0-9a-f-]{36})?$/i;
 
 export function safeReturnPath(path: string | null | undefined): string | null {
   return path && RETURNABLE.test(path) ? path : null;

@@ -1,6 +1,6 @@
 # tasks
 
-Returns tasks in the order they were created (`TES-1`, `TES-2`, …). Give a `boardId` for the tasks of one board, or leave it out for the tasks of every project the user is a member of. A board with no tasks returns an empty list.
+Returns tasks in the order they were created (`TES-1`, `TES-2`, …). Give a `boardId` for the tasks of one board, or leave it out for the tasks of every active project the user is a member of. A board with no tasks returns an empty list.
 
 The board screen can **search** the titles and **filter** by status, priority and assignee. Without `search` and `where`, the full list comes back.
 
@@ -14,7 +14,7 @@ The board screen can **search** the titles and **filter** by status, priority an
 
 | Argument  | Type   | Required | Notes |
 | --------- | ------ | -------- | ----- |
-| `boardId` | `UUID` | no       | Only the tasks of this board. Left out: the tasks of all the user's projects, never anyone else's |
+| `boardId` | `UUID` | no       | Only the tasks of this board. Left out: the tasks of all the user's active projects, never anyone else's. [Archived projects](../README.md#archived-projects) are left out; their boards still answer with a `boardId` |
 | `search`  | `String` | no     | Part of the title, any case. `%` and `_` are plain characters. Spaces around it are ignored; an empty search lists everything. At most 200 characters |
 | `where`   | `TaskFilterInput` | no | The filters, written by the client. See [Filters](#filters) |
 

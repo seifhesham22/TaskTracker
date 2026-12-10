@@ -33,6 +33,7 @@ namespace TaskTracker.API.Features.Tasks.AddTaskDependency
                     "A task can only block a task of the same project.");
 
             role.EnsureCanEdit("Only writers and owners of the project can add dependencies.");
+            blocking.Project.EnsureNotArchived();
 
             if (!await ExistsAsync(dependency, ct))
             {

@@ -1,3 +1,5 @@
+using TaskTracker.API.Features.Projects.GetProjectSummary;
+
 namespace TaskTracker.API.Features.Projects.Nodes
 {
     [GraphQLName("ProjectSummary")]
@@ -5,5 +7,12 @@ namespace TaskTracker.API.Features.Projects.Nodes
         Guid ProjectId,
         int TotalCount,
         int SubtaskCount,
-        IReadOnlyList<StatusCountNode> Statuses);
+        IReadOnlyList<StatusCountNode> Statuses)
+    {
+        public Task<ProjectForecastNode> GetForecastAsync(
+            DateTimeOffset? today,
+            [Service] GetProjectForecastHandler handler,
+            CancellationToken cancellationToken)
+            => handler.HandleAsync(ProjectId, today, cancellationToken);
+    }
 }

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AccessProblem, CheckingAccess } from '../../../components/access/AccessScreens';
@@ -20,7 +20,8 @@ import { unfinishedBlockers } from '../../../domain/blockers';
 import { countLabel } from '../../../domain/dependencies';
 import { formatFullDate, isoToDateKey } from '../../../domain/format';
 import { PRIORITY_LABELS, type Task, type TaskDetails } from '../../../domain/models';
-import { isDone } from '../../../domain/subtask';
+import { SUBTASK_DELETED, SUBTASK_SAVED, isDone, isSubtask } from '../../../domain/subtask';
+import { SCHEDULE_READER_VIEW } from '../../../domain/taskSchedule';
 import { useTaskDetails } from '../../../hooks/useTaskDetails';
 import { colors, radius } from '../../../theme/tokens';
 
@@ -37,11 +38,17 @@ type Completion =
 
 /** A task as the backend has it: details, subtasks, Mark complete, Add subtask and Edit task. */
 export default function TaskDetailsScreen() {
-  const { taskId, boardId, updated, created } = useLocalSearchParams<{
+  const { taskId, boardId, updated, created, subtaskSaved, subtaskDeleted, deletedSubtaskId, savedSubtaskId } =
+    useLocalSearchParams<{
     taskId: string;
     boardId: string;
     updated?: string;
     created?: string;
+    /** US-14: back from saving or deleting one of this task's subtasks. */
+    subtaskSaved?: string;
+    subtaskDeleted?: string;
+    deletedSubtaskId?: string;
+    savedSubtaskId?: string;
   }>();
   const router = useRouter();
   // A screen that only shows the task: also checked now and then while it is left open.
@@ -62,7 +69,20 @@ export default function TaskDetailsScreen() {
       key={state.details.task.id}
       details={state.details}
       boardId={boardId}
-      banner={updated === '1' ? 'Task updated' : created === '1' ? 'Subtask created' : null}
+      banner={
+        subtaskDeleted
+          ? SUBTASK_DELETED
+          : subtaskSaved
+            ? SUBTASK_SAVED
+            : updated === '1'
+              ? 'Task updated'
+              : created === '1'
+                ? 'Subtask created'
+                : null
+      }
+      deletedSubtaskId={deletedSubtaskId}
+      saveToken={subtaskSaved}
+      savedSubtaskId={savedSubtaskId}
       reload={reload}
       refreshing={state.refreshing}
       onRefresh={refresh}
@@ -75,6 +95,9 @@ function TaskDetailsView({
   details,
   boardId,
   banner,
+  deletedSubtaskId,
+  saveToken,
+  savedSubtaskId,
   reload,
   refreshing,
   onRefresh,
@@ -83,6 +106,11 @@ function TaskDetailsView({
   details: TaskDetails;
   boardId: string;
   banner: string | null;
+  /** US-14: a subtask the backend confirmed it deleted, coming back from Delete subtask. */
+  deletedSubtaskId?: string;
+  /** US-14: set anew each time one of its subtasks is saved: `savedSubtaskId` is that subtask. */
+  saveToken?: string;
+  savedSubtaskId?: string;
   reload: () => void;
   refreshing: boolean;
   onRefresh: () => void;
@@ -92,6 +120,23 @@ function TaskDetailsView({
   const repository = useBoardRepository();
   const { task: saved, projectName, subtasks, parent, doneColumnId } = details;
   const [completion, setCompletion] = useState<Completion>({ status: 'idle' });
+  // Every subtask deleted from here while this screen stays open; one at a time comes back.
+  const [deleted, setDeleted] = useState<string[]>([]);
+  if (deletedSubtaskId && !deleted.includes(deletedSubtaskId)) setDeleted([...deleted, deletedSubtaskId]);
+
+  // US-14: after a subtask is saved, screen-reader focus goes to its row, but only once the parent
+  // has been read again (`stale` is what was on screen when the save came back), so it lands on
+  // the saved title. Opened afresh (`stale: null`), what is shown was read after the save.
+  const [seenSave, setSeenSave] = useState(saveToken);
+  const [focusRequest, setFocusRequest] = useState<{ id: string; stale: TaskDetails | null } | null>(() =>
+    saveToken && savedSubtaskId ? { id: savedSubtaskId, stale: null } : null,
+  );
+  if (saveToken !== seenSave) {
+    setSeenSave(saveToken);
+    setFocusRequest(saveToken && savedSubtaskId ? { id: savedSubtaskId, stale: details } : null);
+  }
+  const focusSubtaskId = focusRequest && details !== focusRequest.stale ? focusRequest.id : null;
+  const focused = useCallback(() => setFocusRequest(null), []);
   // A ref, not state, so a second tap in the same frame can't send a second request.
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -104,7 +149,9 @@ function TaskDetailsView({
 
   // Only a successful response changes the status shown; until then it's the saved one.
   const task = completion.status === 'completed' ? { ...saved, ...completion.task } : saved;
-  const openTask = (id: string) => router.push({ pathname: '/tasks/[taskId]', params: { taskId: id, boardId } });
+  // A parent and its subtasks may be on different boards: each opens with its own.
+  const openTask = (id: string, onBoard?: string) =>
+    router.push({ pathname: '/tasks/[taskId]', params: { taskId: id, boardId: onBoard || boardId } });
 
   /** US-17: the task's status, with its blockers; `reverted` after a move that was refused. */
   const openStatus = (reverted = false) =>
@@ -154,12 +201,21 @@ function TaskDetailsView({
 
   // After a refusal, the open children as of the latest read. Coming back from a child re-reads
   // the parent, so finished children drop off; when none are left, completion can be tried again.
-  const remaining = completion.status === 'blocked' ? remainingSubtasks(completion.listed, subtasks) : [];
+  // US-14: a deleted subtask no longer counts, so it leaves the refusal's list too (a listed child
+  // missing from the fresh read is otherwise kept, as it may be on another board).
+  const listed =
+    completion.status === 'blocked'
+      ? completion.listed.filter((s) => !deleted.some((d) => d.toLowerCase() === s.id.toLowerCase()))
+      : [];
+  const remaining = completion.status === 'blocked' ? remainingSubtasks(listed, subtasks) : [];
   const blocked = completion.status === 'blocked' && remaining.length > 0;
 
   const done = task.status === 'DONE';
   const completing = completion.status === 'completing';
   const allSubtasksDone = subtasks.length > 0 && subtasks.every(isDone);
+  // US-14: a subtask is edited and deleted from Edit subtask, which a Reader can't open.
+  const subtask = isSubtask(task);
+  const canChangeSubtask = !subtask || details.canEdit;
 
   return (
     <TaskScreen
@@ -177,7 +233,7 @@ function TaskDetailsView({
         <IncompleteSubtasks
           subtasks={remaining}
           known={subtasks}
-          onOpen={openTask}
+          onOpen={(id) => openTask(id, subtasks.find((s) => s.id.toLowerCase() === id.toLowerCase())?.boardId)}
           onBack={() => setCompletion({ status: 'idle' })}
         />
       ) : (
@@ -206,7 +262,7 @@ function TaskDetailsView({
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`Subtask of ${parent.readableId}, ${parent.title}`}
-                onPress={() => openTask(parent.id)}
+                onPress={() => openTask(parent.id, parent.boardId)}
                 hitSlop={8}
                 testID="parent-link"
               >
@@ -235,7 +291,18 @@ function TaskDetailsView({
             </Text>
           </View>
 
-          <SubtaskList subtasks={subtasks} onOpen={(subtask) => openTask(subtask.id)} />
+          <SubtaskList
+            subtasks={subtasks}
+            members={details.members}
+            onOpen={(child) => openTask(child.id, child.boardId)}
+            focusId={focusSubtaskId}
+            onFocused={focused}
+          />
+          {!details.canEdit && (subtasks.length > 0 || subtask) ? (
+            <View style={styles.note} testID="reader-note">
+              <Text style={styles.noteText}>{SCHEDULE_READER_VIEW}</Text>
+            </View>
+          ) : null}
 
           <View style={styles.section} testID="dependencies-summary">
             <Text style={styles.sectionHeading} accessibilityRole="header">
@@ -292,14 +359,26 @@ function TaskDetailsView({
               testID="mark-complete-button"
             />
           </View>
+          {canChangeSubtask ? (
+            <Button
+              label={subtask ? 'Edit subtask' : 'Edit task'}
+              variant="outline"
+              size="lg"
+              block
+              disabled={completing}
+              onPress={() => router.push({ pathname: '/tasks/[taskId]/edit', params: { taskId: task.id, boardId } })}
+              testID="edit-task-button"
+            />
+          ) : null}
           <Button
-            label="Edit task"
+            label="Task schedule"
             variant="outline"
             size="lg"
             block
+            accessibilityLabel="Task schedule: planned start date and due date"
             disabled={completing}
-            onPress={() => router.push({ pathname: '/tasks/[taskId]/edit', params: { taskId: task.id, boardId } })}
-            testID="edit-task-button"
+            onPress={() => router.push({ pathname: '/tasks/[taskId]/schedule', params: { taskId: task.id, boardId } })}
+            testID="schedule-button"
           />
           <Button
             label="Change status"

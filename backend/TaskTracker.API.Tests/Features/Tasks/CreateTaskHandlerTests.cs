@@ -3,6 +3,7 @@ using TaskTracker.API.Data;
 using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Domain.Exceptions;
+using TaskTracker.API.Features.Projects.ArchiveProject;
 using TaskTracker.API.Features.Tasks;
 using TaskTracker.API.Features.Tasks.CreateTask;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
@@ -316,6 +317,41 @@ public class CreateTaskHandlerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_task_cannot_be_created_in_an_archived_project_even_with_an_invalid_title()
+    {
+        var project = await GivenProjectAsync();
+        await using (var db = database.CreateDbContext())
+            await TestData.ArchiveProjectAsync(db, project.ProjectId);
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() => CreateTaskAsync(TitleOnly(project.BoardId, "   ")));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        await using var check = database.CreateDbContext();
+        Assert.False(await check.Set<TaskItem>().AnyAsync(t => t.BoardId == project.BoardId));
+    }
+
+    [Fact]
+    public async Task A_task_sent_while_the_project_is_being_archived_is_not_created_and_takes_no_number()
+    {
+        var project = await GivenProjectAsync();
+        await CreateTaskAsync(TitleOnly(project.BoardId, "Before"));
+        await using var db = database.CreateDbContext(new RunOnceAfterQuery(
+            sql => sql.Contains("FROM projects") && sql.Contains("LIMIT 2"),
+            () => ArchiveAsync(project)));
+
+        var error = await Assert.ThrowsAsync<ProjectArchivedException>(() =>
+            CreateTaskAsAsync(db, TitleOnly(project.BoardId, "Never saved"), project.MemberId));
+
+        Assert.Equal("Project 'Test project' is archived, so it can't change. The owner can restore it to make changes again.", error.Message);
+        await using var check = database.CreateDbContext();
+        Assert.Equal(new[] { "Before" }, await check.Set<TaskItem>()
+            .Where(t => t.BoardId == project.BoardId)
+            .Select(t => t.Title)
+            .ToListAsync());
+        Assert.Equal(1, await check.projects.Where(p => p.Id == project.ProjectId).Select(p => p.LastTaskNumber).SingleAsync());
+    }
+
+    [Fact]
     public async Task Returns_not_found_for_a_deleted_parent()
     {
         var project = await GivenProjectAsync();
@@ -417,10 +453,45 @@ public class CreateTaskHandlerTests(PostgresFixture database)
         Assert.False(await db.Set<TaskItem>().AnyAsync(t => t.BoardId == project.BoardId));
     }
 
+    [Fact]
+    public async Task Saves_a_description_of_10000_characters()
+    {
+        var project = await GivenProjectAsync();
+        var description = new string('x', TaskItem.DescriptionMaxLength);
+
+        var task = await CreateTaskAsync(TitleOnly(project.BoardId) with { Description = description });
+
+        Assert.Equal(description, task.Description);
+        await using var db = database.CreateDbContext();
+        Assert.Equal(description, (await db.Set<TaskItem>().SingleAsync(t => t.Id == task.Id)).GetDescription());
+    }
+
+    [Fact]
+    public async Task Refuses_a_description_longer_than_10000_characters_and_creates_nothing()
+    {
+        var project = await GivenProjectAsync();
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => CreateTaskAsync(TitleOnly(project.BoardId, "Never saved") with
+        {
+            Description = new string('x', TaskItem.DescriptionMaxLength + 1)
+        }));
+
+        Assert.Equal("Description cannot be longer than 10000 characters.", error.Message);
+        await using var db = database.CreateDbContext();
+        Assert.False(await db.Set<TaskItem>().AnyAsync(t => t.BoardId == project.BoardId));
+    }
+
     private async Task<TestProject> GivenProjectAsync()
     {
         await using var db = database.CreateDbContext();
         return await TestData.CreateProjectAsync(db);
+    }
+
+    private async Task ArchiveAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        await new ArchiveProjectHandler(db, new ProjectMembershipService(database))
+            .HandleAsync(new ArchiveProjectInput(project.ProjectId), project.MemberId, CancellationToken.None);
     }
 
     private async Task<TaskDto> CreateTaskAsync(CreateTaskInput input)

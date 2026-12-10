@@ -30,6 +30,7 @@ namespace TaskTracker.API.Shared.Sprints
             (await membership.GetRoleAsync(sprint.ProjectId, userId, ct))
                 .EnsureCanWrite(notFound, "Only writers and owners of the project can change the tasks of a sprint.");
 
+            sprint.Project.EnsureNotArchived();
             sprint.EnsureOpen();
 
             var found = await db.Set<TaskItem>()

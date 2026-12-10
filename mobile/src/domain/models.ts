@@ -85,6 +85,8 @@ export interface Board {
   membersUnavailable?: string;
   /** The signed-in user's role in the project (OWNER, WRITER, READER), if known. */
   projectRole?: string | null;
+  /** US-14: every board of the project, from `projects`, when it could be read. */
+  projectBoardIds?: string[];
 }
 
 export interface BoardData {
@@ -107,9 +109,9 @@ export interface TaskDetails {
   task: Task;
   projectName: string;
   boardName: string;
-  /** Tasks whose parentTaskId is this task, by task number. */
+  /** Tasks whose parentTaskId is this task, by task number, on any board of the project. */
   subtasks: Task[];
-  /** The task this one is a subtask of, if it's on the same board. */
+  /** The task this one is a subtask of, on any board of the project; null if it can't be read. */
   parent: Task | null;
   /** The board's first Done column, where completing the task moves it; null if it has none. */
   doneColumnId: string | null;

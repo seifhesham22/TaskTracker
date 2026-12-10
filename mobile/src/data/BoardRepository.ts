@@ -1,7 +1,10 @@
 import type { BacklogItem, BacklogQuery } from '../domain/backlog';
 import type { MemberRole, ProjectMemberDetails, ProjectMembers } from '../domain/members';
+import type { ProjectForecast } from '../domain/forecast';
+import type { ProjectTimeline } from '../domain/timeline';
 import type { ProjectWorkload } from '../domain/workload';
 import type { BoardTasksVariables } from '../api/boardTasks';
+import type { DeletedSubtask } from '../api/tasks';
 
 import type {
   BoardData,
@@ -96,6 +99,18 @@ export interface BoardRepository {
    */
   getWorkload(projectId: string): Promise<ProjectWorkload>;
   /**
+   * US-21: every task of the project with its saved dates, and every dependency between them, from
+   * the backend's `schedule` (any member). Rejects with the backend's error (NOT_FOUND for a non-member).
+   */
+  getSchedule(projectId: string): Promise<ProjectTimeline>;
+  /**
+   * US-28: the project's planned finish estimate, calculated by the backend (`projectSummary` →
+   * `forecast`, any member), with `today` the viewer's own day as midnight UTC. Rejects with the
+   * backend's error (NOT_FOUND for a non-member), or UnusableForecastError for an answer that
+   * can't be shown as it is.
+   */
+  getForecast(projectId: string, today: string): Promise<ProjectForecast>;
+  /**
    * US-36: one board's tasks matching a title search and filters, from the backend's `tasks`
    * (all matches at once, in creation order). Rejects with the backend's error.
    */
@@ -110,4 +125,9 @@ export interface BoardRepository {
   unassignTask(taskId: string, userId: string): Promise<Task>;
   /** Rejects with the backend's error; `toEditTaskErrors` turns it into messages. */
   updateTask(taskId: string, changes: UpdateTaskChanges): Promise<Task>;
+  /**
+   * US-14: deletes this one subtask with the backend's `deleteSubtask`; its parent and the parent's
+   * other subtasks stay. Rejects with the backend's error (`toDeleteSubtaskFailure`).
+   */
+  deleteSubtask(taskId: string): Promise<DeletedSubtask>;
 }

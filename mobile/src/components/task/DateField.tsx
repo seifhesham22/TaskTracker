@@ -1,6 +1,6 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState, type Ref } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dateKeyToDate, formatFullDate, toDateKey } from '../../domain/format';
@@ -18,6 +18,10 @@ export function DateField({
   onChange,
   invalid,
   disabled,
+  readOnly,
+  placeholder = 'Pick a date',
+  formatValue = formatFullDate,
+  ref,
   testID,
 }: {
   label: string;
@@ -25,6 +29,13 @@ export function DateField({
   onChange: (dateKey: string | null) => void;
   invalid?: boolean;
   disabled?: boolean;
+  /** Shows the day without a way to change it (no picker), e.g. for a Reader. */
+  readOnly?: boolean;
+  /** Shown when no day is set. */
+  placeholder?: string;
+  /** How a valid day key is shown; “Nov 16, 2026” by default. */
+  formatValue?: (dateKey: string) => string;
+  ref?: Ref<ViewInstance>;
   testID: string;
 }) {
   const [iosOpen, setIosOpen] = useState(false);
@@ -50,11 +61,28 @@ export function DateField({
     }
   };
 
-  const shown = readable ? formatFullDate(readable) : value ? value : null;
+  const shown = readable ? formatValue(readable) : value ? value : null;
+
+  if (readOnly) {
+    return (
+      <View
+        ref={ref}
+        accessible
+        accessibilityLabel={`${label}: ${shown ?? placeholder}`}
+        style={styles.box}
+        testID={testID}
+      >
+        <Text style={styles.value} numberOfLines={1}>
+          {shown ?? placeholder}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <>
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown ?? 'Not set'}`}
         accessibilityHint="Opens a date picker."
@@ -65,7 +93,7 @@ export function DateField({
         testID={testID}
       >
         <Text style={[styles.value, !shown && styles.placeholder]} numberOfLines={1}>
-          {shown ?? 'Pick a date'}
+          {shown ?? placeholder}
         </Text>
       </Pressable>
 

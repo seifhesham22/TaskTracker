@@ -69,6 +69,7 @@ mutation {
 | --------------------------------- | ----------------- | ------- |
 | Task does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED` | Only writers and owners of the project can move tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | Column is not on the task's board | `NOT_FOUND`       | Column '…' was not found on board '…'. |
 | Moving a task into an `IN_PROGRESS` or `DONE` column while a task that blocks it is not done | `BAD_USER_INPUT` | TES-8 is blocked by these 2 unfinished tasks: TES-3 (Design the API), TES-5 (Set up the database). It can't be started until they are done. |
 | Moving a parent into a Done column while a subtask is not done | `BAD_USER_INPUT` | TES-5 can't be completed while these 2 subtasks are not done: TES-6 (Write tests), TES-7 (Review). |
@@ -119,3 +120,4 @@ When the task is blocked, the error lists the unfinished blockers in `extensions
 
 - Get the columns of a board with the [`board`](../queries/board.md) query, or `SELECT "Id", "Name" FROM board_columns ORDER BY "Position";`.
 - Moving a task that blocks others into a `DONE` column, or out of one, notifies the assignees of the open tasks it blocks (`BLOCKING_TASK_DONE` or `BLOCKING_TASK_REOPENED`). Other moves notify nobody. See [Notifications](../notifications.md).
+- A move to a column with another status is recorded in the task's [history](../queries/taskHistory.md) as `STATUS`, with the status before and after. A move to the same column, or to another column with the same status, records nothing.

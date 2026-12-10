@@ -24,7 +24,7 @@ The response is the same [`Task`](../types.md#task) type the [`tasks`](../querie
 | ------------- | -------------- | -------- | ----- |
 | `taskId`      | `UUID`         | yes      | Must be an existing task |
 | `title`       | `String`       | no       | Not empty or only spaces, max 200 characters. Spaces around it are removed |
-| `description` | `String`       | no       | `null` clears it |
+| `description` | `String`       | no       | `null` clears it. At most 10,000 characters, counted after the spaces around it are removed |
 | `priority`    | [`TaskPriority`](../types.md#taskpriority) | no | `null` clears it |
 | `startDate`   | `DateTime`     | no       | A day, e.g. `2026-11-02T00:00:00Z`. `null` clears it. See [Task dates](../task-dates.md) |
 | `dueDate`     | `DateTime`     | no       | A day. Not before the start day; the same day is fine. `null` clears it. See [Task dates](../task-dates.md) |
@@ -96,14 +96,17 @@ mutation {
 | ------------------------------------- | ------------------------ | ------- |
 | Title is empty, only spaces, or `null` | `BAD_USER_INPUT`        | Title cannot be empty or only spaces. |
 | Title longer than 200 characters      | `BAD_USER_INPUT`         | Title cannot be longer than 200 characters. |
+| Description longer than 10,000 characters | `BAD_USER_INPUT`     | Description cannot be longer than 10000 characters. |
 | Due date before the start date        | `BAD_USER_INPUT`         | The due date cannot be before the start date. |
 | Story points under 0 or over 100      | `BAD_USER_INPUT`         | Story points must be between 0 and 100. |
 | Task does not exist, was deleted, or the user isn't a member of its project | `NOT_FOUND` | Task '…' was not found. |
 | The user is a `READER` of the project | `AUTH_NOT_AUTHORIZED`    | Only writers and owners of the project can edit tasks. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | `taskId` missing                      | (none)                   | Refused by the schema: the field is required and cannot be null. |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
 ## Notes
 
 - Setting, changing or clearing `startDate` or `dueDate` notifies the other assignees of the task with `TASK_DATES_CHANGED`, with the old and new days. The same day sent again, with any time or offset, changes nothing and notifies nobody, and the other fields never notify. See [Date changes](../notifications.md#date-changes).
-- Two date edits of the same task at the same moment are saved one after the other: the later one is applied on top of the earlier one, and its notification shows the day the earlier one saved.
+- Two edits of the same task at the same moment are saved one after the other: the later one is applied on top of the earlier one, and its history entry, and its date notification, show the value the earlier one saved.
+- Every edit that changes something is recorded in the task's [history](../queries/taskHistory.md): one entry for the edit, with the value before and after of each field that changed. An edit that changes nothing records nothing.

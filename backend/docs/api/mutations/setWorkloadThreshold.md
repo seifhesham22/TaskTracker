@@ -68,6 +68,7 @@ mutation {
 | The threshold is below 1 or above 100 | `BAD_USER_INPUT` | Workload threshold must be between 1 and 100 open tasks. |
 | The project doesn't exist or was deleted, or the user isn't a member of it | `NOT_FOUND` | Project '…' was not found. |
 | The user is a `WRITER` or `READER` | `AUTH_NOT_AUTHORIZED` | Only the owner of the project can change the workload threshold. |
+| The project is archived (see [Archived projects](../README.md#archived-projects)) | `PROJECT_ARCHIVED` | Project '…' is archived, so it can't change. The owner can restore it to make changes again. |
 | No token, or an expired or invalid token | `AUTH_NOT_AUTHENTICATED` | The current user is not authorized to access this resource. |
 
 A missing `projectId` or `threshold`, or a value that isn't a whole number, is refused by the schema before the request runs.

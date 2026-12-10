@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Quartz;
 using TaskTracker.API.Data;
 using TaskTracker.API.Data.DataLoaders;
 using TaskTracker.API.Data.Seeders;
@@ -15,12 +16,14 @@ using TaskTracker.API.Features.Boards.CreateBoard;
 using TaskTracker.API.Features.Boards.GetBoard;
 using TaskTracker.API.Features.Notifications.GetNotifications;
 using TaskTracker.API.Features.Projects.AddProjectMember;
+using TaskTracker.API.Features.Projects.ArchiveProject;
 using TaskTracker.API.Features.Projects.CreateProject;
 using TaskTracker.API.Features.Projects.GetProjects;
 using TaskTracker.API.Features.Projects.GetProjectSummary;
 using TaskTracker.API.Features.Projects.GetSchedule;
 using TaskTracker.API.Features.Projects.GetWorkload;
 using TaskTracker.API.Features.Projects.RemoveProjectMember;
+using TaskTracker.API.Features.Projects.RestoreProject;
 using TaskTracker.API.Features.Projects.SetWorkloadThreshold;
 using TaskTracker.API.Features.Sprints.AddTasksToSprint;
 using TaskTracker.API.Features.Sprints.CloseSprint;
@@ -33,9 +36,11 @@ using TaskTracker.API.Features.Tasks.AddTaskDependency;
 using TaskTracker.API.Features.Tasks.AssignTask;
 using TaskTracker.API.Features.Tasks.UnassignTask;
 using TaskTracker.API.Features.Tasks.CreateTask;
+using TaskTracker.API.Features.Tasks.DeleteOldTaskHistory;
 using TaskTracker.API.Features.Tasks.DeleteSubtask;
 using TaskTracker.API.Features.Tasks.GetBacklog;
 using TaskTracker.API.Features.Tasks.GetTaskComments;
+using TaskTracker.API.Features.Tasks.GetTaskHistory;
 using TaskTracker.API.Features.Tasks.GetTasks;
 using TaskTracker.API.Features.Tasks.MoveTask;
 using TaskTracker.API.Features.Tasks.RankTask;
@@ -122,14 +127,18 @@ builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<GetBacklogHandler>();
 builder.Services.AddScoped<GetTaskCommentsHandler>();
+builder.Services.AddScoped<GetTaskHistoryHandler>();
 builder.Services.AddScoped<GetProjectsHandler>();
 builder.Services.AddScoped<GetWorkloadHandler>();
 builder.Services.AddScoped<GetScheduleHandler>();
 builder.Services.AddScoped<GetProjectSummaryHandler>();
+builder.Services.AddScoped<GetProjectForecastHandler>();
 builder.Services.AddScoped<CreateProjectHandler>();
 builder.Services.AddScoped<AddProjectMemberHandler>();
 builder.Services.AddScoped<RemoveProjectMemberHandler>();
 builder.Services.AddScoped<SetWorkloadThresholdHandler>();
+builder.Services.AddScoped<ArchiveProjectHandler>();
+builder.Services.AddScoped<RestoreProjectHandler>();
 builder.Services.AddScoped<GetBoardHandler>();
 builder.Services.AddScoped<CreateBoardHandler>();
 builder.Services.AddScoped<CreateSprintHandler>();
@@ -163,6 +172,15 @@ builder.Services.AddDataLoader<SprintsByBoardIdDataLoader>();
 builder.Services.AddDataLoader<SprintResultsBySprintIdDataLoader>();
 builder.Services.AddDataLoader<TasksBySprintIdDataLoader>();
 
+builder.Services.AddQuartz(x => x.ScheduleJob<DeleteOldTaskHistoryJob>(
+    trigger => trigger
+        .WithIdentity(DeleteOldTaskHistoryJob.Trigger)
+        .WithCronSchedule(DeleteOldTaskHistoryJob.Schedule, cron => cron.InTimeZone(TimeZoneInfo.Utc)),
+    job => job
+        .WithIdentity(DeleteOldTaskHistoryJob.Key)
+        .DisallowConcurrentExecution()));
+builder.Services.AddQuartzHostedService(x => x.WaitForJobsToComplete = true);
+
 builder.Services
     .AddGraphQLServer()
     .AddQueryType()
@@ -173,6 +191,7 @@ builder.Services
     .AddType<GetTasksQuery>()
     .AddType<GetBacklogQuery>()
     .AddType<GetTaskCommentsQuery>()
+    .AddType<GetTaskHistoryQuery>()
     .AddType<GetProjectsQuery>()
     .AddType<GetWorkloadQuery>()
     .AddType<GetScheduleQuery>()
@@ -181,6 +200,8 @@ builder.Services
     .AddType<AddProjectMemberMutation>()
     .AddType<RemoveProjectMemberMutation>()
     .AddType<SetWorkloadThresholdMutation>()
+    .AddType<ArchiveProjectMutation>()
+    .AddType<RestoreProjectMutation>()
     .AddType<GetBoardQuery>()
     .AddType<CreateBoardMutation>()
     .AddType<CreateSprintMutation>()

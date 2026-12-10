@@ -17,12 +17,18 @@ import { EMPTY_QUERY, backlogVariables, type BacklogItem, type BacklogQuery } fr
 import { addProjectMemberRequest, removeProjectMemberRequest } from '../api/members';
 import { createBoardRequest } from '../api/createBoard';
 import { workloadRequest } from '../api/workload';
+import { scheduleRequest } from '../api/schedule';
+import { forecastRequest } from '../api/forecast';
+import { toProjectTimeline } from '../domain/timeline';
 import { boardTasksRequest } from '../api/boardTasks';
 import { toProjectWorkload } from '../domain/workload';
+import { toProjectForecast } from '../domain/forecast';
 import { createProjectRequest } from '../api/projects';
 import {
   assignTaskRequest,
   createTaskRequest,
+  deleteSubtaskRequest,
+  tasksWhereRequest,
   moveTaskRequest,
   unassignTaskRequest,
   updateTaskRequest,
@@ -52,7 +58,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BOARD_NOT_FOUND = /^Board '([^']+)' was not found\.$/;
 const USER_NOT_FOUND_MESSAGE = /^User '[^']+' was not found\.$/;
 
-/** The signed-in user, whose projects are listed. */
+/**
+ * The signed-in user, or null: used only to know someone is signed in. The backend takes the user
+ * from the access token, so the id is never sent with `projects`.
+ */
 export function getSignedInUserId(): string | null {
   return getSession()?.user.id ?? null;
 }
@@ -88,7 +97,7 @@ type ProjectLookup = { project: ProjectNode } | { unavailable: string };
 async function findProject(userId: string | null, projectId: string): Promise<ProjectLookup> {
   if (!userId) return { unavailable: MEMBERS_NEED_SIGN_IN };
   try {
-    const project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+    const project = (await projectsRequest()).find((p) => p.id === projectId);
     return project ? { project } : { unavailable: MEMBERS_NOT_IN_PROJECT };
   } catch {
     return { unavailable: MEMBERS_LOAD_FAILED };
@@ -114,7 +123,7 @@ export function createBackendBoardRepository(): BoardRepository {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       try {
-        return (await projectsRequest(userId)).map(toProjectSummary);
+        return (await projectsRequest()).map(toProjectSummary);
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -125,7 +134,7 @@ export function createBackendBoardRepository(): BoardRepository {
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       let project;
       try {
-        project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+        project = (await projectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -153,7 +162,7 @@ export function createBackendBoardRepository(): BoardRepository {
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       let project;
       try {
-        project = (await projectsRequest(userId)).find((p) => p.id === projectId);
+        project = (await projectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         const failure = toBoardLoadError(error);
         throw failure.message === BOARD_LOAD_SERVER
@@ -186,7 +195,7 @@ export function createBackendBoardRepository(): BoardRepository {
     async getKnownAccounts(projectId) {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
-      const projects = await projectsRequest(userId);
+      const projects = await projectsRequest();
       const project = projects.find((p) => p.id === projectId);
       return {
         accounts: projects.flatMap((p) => p.projectMembers.map((m) => m.userName)),
@@ -206,7 +215,7 @@ export function createBackendBoardRepository(): BoardRepository {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       try {
-        return toBoardSummaries(await projectsRequest(userId));
+        return toBoardSummaries(await projectsRequest());
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -236,6 +245,7 @@ export function createBackendBoardRepository(): BoardRepository {
           members: project ? toProjectMembers(project) : [],
           membersUnavailable: 'unavailable' in lookup ? lookup.unavailable : undefined,
           projectRole: project?.role ?? null,
+          projectBoardIds: project?.boards.map((b) => b.id),
         },
         tasks: tasks.map(toTask),
       };
@@ -250,8 +260,27 @@ export function createBackendBoardRepository(): BoardRepository {
       // The backend keeps the relationship as each task's parentTaskId, so a task's subtasks are
       // the board's tasks that point at it.
       const sameId = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
-      const subtasks = tasks.filter((t) => sameId(t.parentTaskId, task.id)).sort((a, b) => a.number - b.number);
-      const parent = task.parentTaskId ? (tasks.find((t) => sameId(task.parentTaskId, t.id)) ?? null) : null;
+      let subtasks = tasks.filter((t) => sameId(t.parentTaskId, task.id));
+      let parent = task.parentTaskId ? (tasks.find((t) => sameId(task.parentTaskId, t.id)) ?? null) : null;
+
+      // US-14: a parent and its subtasks may be on different boards of the project. With one board,
+      // the board's tasks are all of them; with more, the others are read with `tasks` filtered to
+      // the project's boards, so the parent and its subtasks are found wherever they are.
+      const projectBoards = board.projectBoardIds ?? [];
+      const otherBoards = projectBoards.filter((id) => !sameId(id, board.id));
+      if (otherBoards.length > 0) {
+        try {
+          const [children, elsewhere] = await Promise.all([
+            tasksWhereRequest({ parentTaskId: { eq: task.id }, boardId: { in: projectBoards } }),
+            task.parentTaskId && !parent ? tasksWhereRequest({ boardId: { in: otherBoards } }) : Promise.resolve([]),
+          ]);
+          subtasks = [...subtasks, ...children.filter((c) => !subtasks.some((s) => sameId(s.id, c.id)))];
+          parent ??= elsewhere.find((t) => sameId(task.parentTaskId, t.id)) ?? null;
+        } catch {
+          // The board was read and access confirmed: show what it has rather than nothing.
+        }
+      }
+      subtasks.sort((a, b) => a.number - b.number);
       const doneColumnId = board.columns.find((c) => c.category === 'DONE')?.id ?? null;
       return {
         task,
@@ -300,6 +329,14 @@ export function createBackendBoardRepository(): BoardRepository {
       return toProjectWorkload(await workloadRequest(projectId));
     },
 
+    async getSchedule(projectId: string) {
+      return toProjectTimeline(await scheduleRequest(projectId));
+    },
+
+    async getForecast(projectId: string, today: string) {
+      return toProjectForecast(await forecastRequest(projectId, today));
+    },
+
     async searchBoardTasks(variables) {
       return boardTasksRequest(variables);
     },
@@ -327,6 +364,10 @@ export function createBackendBoardRepository(): BoardRepository {
 
     async updateTask(taskId: string, changes: UpdateTaskChanges) {
       return updateTaskRequest(taskId, changes);
+    },
+
+    async deleteSubtask(taskId: string) {
+      return deleteSubtaskRequest(taskId);
     },
 
     async createTask(input: CreateTaskInput) {

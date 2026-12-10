@@ -1,8 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
-import type { ColumnCategory, Task } from '../../domain/models';
+import { UNASSIGNED, assigneeLabel, currentAssignees } from '../../domain/assignee';
+import type { ColumnCategory, ProjectMember, Task } from '../../domain/models';
 import { isDone } from '../../domain/subtask';
-import { colors, radius, touchTarget } from '../../theme/tokens';
+import { colors, radius } from '../../theme/tokens';
+import { Button } from '../ui';
 
 const STATUS_MARK: Record<ColumnCategory, string> = {
   BACKLOG: '○',
@@ -23,17 +26,49 @@ export function StatusChip({ task }: { task: Task }) {
   );
 }
 
+/** “To do · Mina”: the subtask's status and assignees, as each row of the design shows them. */
+export function subtaskMeta(subtask: Task, members: ProjectMember[]) {
+  const assignees = currentAssignees(subtask, members)
+    .map((a) => assigneeLabel(a.userName))
+    .join(', ');
+  return `${subtask.columnName} · ${assignees || UNASSIGNED}`;
+}
+
 /**
- * “Subtasks  1 / 3 done”, then each subtask indented under the parent, labelled with its key and
- * status. Tapping one opens it.
+ * US-14 design: “Subtasks · 2 items” (with how many are done), then a card per subtask with its
+ * key and title, its status and assignee, and an Open subtask button.
+ *
+ * `focusId`: once that subtask's row is on screen, screen-reader focus moves to its Open subtask
+ * button (after it was saved), then `onFocused` is called.
  */
-export function SubtaskList({ subtasks, onOpen }: { subtasks: Task[]; onOpen: (task: Task) => void }) {
+export function SubtaskList({
+  subtasks,
+  members = [],
+  onOpen,
+  focusId,
+  onFocused,
+}: {
+  subtasks: Task[];
+  members?: ProjectMember[];
+  onOpen: (task: Task) => void;
+  focusId?: string | null;
+  onFocused?: () => void;
+}) {
   const done = subtasks.filter(isDone).length;
+  const rows = useRef(new Map<string, ViewInstance>());
+  useEffect(() => {
+    if (!focusId) return;
+    const row = rows.current.get(focusId.toLowerCase());
+    if (!row) return;
+    AccessibilityInfo.sendAccessibilityEvent(row, 'focus');
+    onFocused?.();
+  }, [focusId, subtasks, onFocused]);
+
   return (
     <View style={styles.section} testID="subtasks">
       <View style={styles.header}>
         <Text style={styles.heading} accessibilityRole="header">
-          Subtasks
+          Subtasks · {subtasks.length} {subtasks.length === 1 ? 'item' : 'items'}
         </Text>
         <Text style={styles.progress} testID="subtask-progress" accessibilityLabel={`${done} of ${subtasks.length} done`}>
           {done} / {subtasks.length} done
@@ -42,27 +77,31 @@ export function SubtaskList({ subtasks, onOpen }: { subtasks: Task[]; onOpen: (t
       {subtasks.length === 0 ? (
         <Text style={styles.empty}>No subtasks yet.</Text>
       ) : (
-        <View style={styles.children}>
-          {subtasks.map((subtask) => (
-            <Pressable
-              key={subtask.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${subtask.readableId}, ${subtask.columnName}, ${subtask.title}`}
-              accessibilityHint="Opens the subtask."
-              onPress={() => onOpen(subtask)}
-              style={({ pressed }) => [styles.child, pressed && styles.childPressed]}
-              testID={`subtask-${subtask.id}`}
-            >
-              <Text style={styles.childMeta}>
-                {subtask.readableId} · {subtask.columnName}
+        subtasks.map((subtask) => {
+          const meta = subtaskMeta(subtask, members);
+          return (
+            <View key={subtask.id} style={styles.card} testID={`subtask-row-${subtask.id}`}>
+              <Text style={styles.cardTitle}>
+                {subtask.readableId} · {subtask.title}
               </Text>
-              <Text style={styles.childTitle}>
-                {isDone(subtask) ? '✓' : '○'} {subtask.title}
-              </Text>
-              <Text style={styles.openLink}>Open subtask →</Text>
-            </Pressable>
-          ))}
-        </View>
+              <Text style={styles.cardMeta}>{meta}</Text>
+              <Button
+                ref={(node) => {
+                  if (node) rows.current.set(subtask.id.toLowerCase(), node);
+                  else rows.current.delete(subtask.id.toLowerCase());
+                }}
+                label="Open subtask"
+                accessibilityLabel={`Open subtask ${subtask.readableId}, ${subtask.title}. ${meta}`}
+                variant="outline"
+                size="lg"
+                block
+                style={styles.open}
+                onPress={() => onOpen(subtask)}
+                testID={`subtask-${subtask.id}`}
+              />
+            </View>
+          );
+        })
       )}
     </View>
   );
@@ -79,32 +118,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.muted,
   },
   chipText: { fontSize: 12, lineHeight: 18, fontWeight: '500', color: colors.foreground },
-  section: { gap: 10 },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  heading: { fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.foreground },
-  progress: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
-  // The line on the left and the indent show that these belong to the task above.
-  children: { marginLeft: 6, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: colors.border, gap: 8 },
-  child: {
-    minHeight: touchTarget + 8,
+  section: { gap: 12 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    backgroundColor: colors.muted,
+  },
+  heading: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.foreground },
+  progress: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
+  empty: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
+  card: {
+    padding: 12,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     backgroundColor: colors.card,
-    gap: 2,
   },
-  childPressed: { backgroundColor: colors.muted },
-  childMeta: { fontSize: 11, lineHeight: 16, color: colors.mutedForeground },
-  childTitle: { fontSize: 14, lineHeight: 20, color: colors.foreground },
-  openLink: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '500',
-    color: colors.foreground,
-    textDecorationLine: 'underline',
-    marginTop: 2,
-  },
+  cardTitle: { fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.foreground },
+  cardMeta: { fontSize: 12, lineHeight: 16, color: colors.mutedForeground },
+  open: { marginTop: 6 },
 });

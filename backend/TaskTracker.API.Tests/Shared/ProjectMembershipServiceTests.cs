@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TaskTracker.API.Domain.Entities;
 using TaskTracker.API.Domain.Enums;
 using TaskTracker.API.Shared.Membership;
 using TaskTracker.API.Tests.Infrastructure;
@@ -57,6 +58,49 @@ public class ProjectMembershipServiceTests(PostgresFixture database)
         Assert.Null(await Membership.GetRoleOnBoardAsync(project.BoardId, project.MemberId, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(ProjectRole.Reader)]
+    [InlineData(ProjectRole.Writer)]
+    public async Task Gives_the_role_of_a_member_by_task(ProjectRole role)
+    {
+        var project = await GivenProjectAsync();
+        var memberId = await GivenMemberAsync(project, role);
+        var taskId = await GivenTaskAsync(project);
+
+        Assert.Equal(role, await Membership.GetRoleOnTaskAsync(taskId, memberId, CancellationToken.None));
+        Assert.Equal(ProjectRole.Owner, await Membership.GetRoleOnTaskAsync(taskId, project.MemberId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Gives_no_role_on_a_task_to_someone_outside_its_project()
+    {
+        var project = await GivenProjectAsync();
+        var other = await GivenProjectAsync();
+        var taskId = await GivenTaskAsync(project);
+
+        Assert.Null(await Membership.GetRoleOnTaskAsync(taskId, other.MemberId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Gives_no_role_on_a_task_that_does_not_exist_was_deleted_or_is_in_a_deleted_project()
+    {
+        var project = await GivenProjectAsync();
+        var deletedTaskId = await GivenTaskAsync(project);
+        var other = await GivenProjectAsync();
+        var taskOfDeletedProjectId = await GivenTaskAsync(other);
+        await using (var db = database.CreateDbContext())
+        {
+            await db.Set<TaskItem>().Where(t => t.Id == deletedTaskId)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsDeleted, true));
+            await db.projects.Where(p => p.Id == other.ProjectId)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsDeleted, true));
+        }
+
+        Assert.Null(await Membership.GetRoleOnTaskAsync(Guid.NewGuid(), project.MemberId, CancellationToken.None));
+        Assert.Null(await Membership.GetRoleOnTaskAsync(deletedTaskId, project.MemberId, CancellationToken.None));
+        Assert.Null(await Membership.GetRoleOnTaskAsync(taskOfDeletedProjectId, other.MemberId, CancellationToken.None));
+    }
+
     [Fact]
     public async Task Lists_the_projects_the_user_is_a_member_of_and_no_others()
     {
@@ -81,5 +125,14 @@ public class ProjectMembershipServiceTests(PostgresFixture database)
     {
         await using var db = database.CreateDbContext();
         return await TestData.AddMemberAsync(db, project.ProjectId, role);
+    }
+
+    private async Task<Guid> GivenTaskAsync(TestProject project)
+    {
+        await using var db = database.CreateDbContext();
+        var task = new TaskItem(project.ProjectId, project.BoardId, project.BacklogColumnId, "Task", "V");
+        db.Add(task);
+        await db.SaveChangesAsync();
+        return task.Id;
     }
 }
