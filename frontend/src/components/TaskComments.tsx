@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { TaskComposer } from './TaskComposer';
 import './TaskComments.css';
 
@@ -37,12 +37,9 @@ export function TaskComments({
   onRefresh,
   onAddComment,
 }: TaskCommentsProps) {
-  const [displayComments, setDisplayComments] = useState<readonly TaskCommentData[]>(comments);
+  const [localComments, setLocalComments] = useState<readonly TaskCommentData[]>([]);
 
-  useEffect(() => {
-    setDisplayComments(comments);
-  }, [comments]);
-
+  const displayComments = [...comments, ...localComments];
   const emptyState = displayComments.length === 0 && !loading;
   const orderedComments = [...displayComments].sort((left, right) =>
     new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
@@ -53,7 +50,7 @@ export function TaskComments({
 
     const result = await onAddComment(body);
     const created = result as Partial<TaskCommentData> | undefined;
-    setDisplayComments((current) => [...current, {
+    setLocalComments((current) => [...current, {
       id: created?.id || `local-${Date.now()}`,
       taskId: created?.taskId || taskId,
       body: created?.body || body,

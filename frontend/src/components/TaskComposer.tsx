@@ -24,7 +24,6 @@ export function TaskComposer({ taskId, onRefresh, onAddComment }: TaskComposerPr
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [failedToConfirm, setFailedToConfirm] = useState(false);
-  const [pendingPost, setPendingPost] = useState(true);
   const [sendError, setSendError] = useState<string | null>(null);
 
   // Check if textarea has content beyond whitespace
@@ -43,7 +42,6 @@ export function TaskComposer({ taskId, onRefresh, onAddComment }: TaskComposerPr
     const submittedDraft = draft;
     setSending(true);
     setDraft('');
-    setPendingPost(false);
     setSendError(null);
     setFailedToConfirm(false);
 
@@ -53,7 +51,6 @@ export function TaskComposer({ taskId, onRefresh, onAddComment }: TaskComposerPr
       } else {
         await new Promise((resolve) => setTimeout(resolve, 300));
       }
-      setPendingPost(true);
       setFailedToConfirm(false);
       onRefresh?.();
     } catch (error: unknown) {

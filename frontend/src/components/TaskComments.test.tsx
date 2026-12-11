@@ -222,9 +222,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
     expect(submitBtn).toBeDisabled();
   });
 
-  it('rejects content exceeding 10,000 characters', async () => {
-    const user = userEvent.setup();
-
+  it('rejects content exceeding 10,000 characters', () => {
     render(
       <TaskComments
         taskId="task-123"
@@ -275,9 +273,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
     expect(screen.getByText(/11 \/ 10,000 characters maximum/)).toBeInTheDocument();
   });
 
-  it('accepts exactly 10,000 characters', async () => {
-    const user = userEvent.setup();
-
+  it('accepts exactly 10,000 characters', () => {
     render(
       <TaskComments
         taskId="task-123"
