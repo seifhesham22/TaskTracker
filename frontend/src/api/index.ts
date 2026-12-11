@@ -37,6 +37,9 @@ export const api = {
 
 export type Api = typeof api;
 
+// Re-export types from services that need them for components
+export * from './services/NotificationService';
+
 export {
   ApiConfigurationError,
   ApiError,
@@ -62,3 +65,11 @@ export type {
 } from './services/AuthService';
 export * from './services/SprintService';
 export * from './services/ProjectSummaryService';
+
+// Export notification types for NotificationCard component
+export type {
+  NotificationType,
+  DateChanges,
+  SavedTask,
+  NotificationEvent,
+} from './types';

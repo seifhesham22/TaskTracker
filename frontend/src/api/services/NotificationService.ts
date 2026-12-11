@@ -8,12 +8,8 @@ export type NotificationType =
   | 'TASK_ASSIGNED'
   | 'TASK_UNASSIGNED'
   | 'BLOCKING_TASK_DONE'
-  | 'BLOCKED_TASK_STARTED'
-  | 'TASK_DATES_CHANGED'
-  | 'SPRINT_ADDED'
-  | 'SPRINT_REMOVED'
-  | 'SPRINT_CLOSED'
-  | 'BOARD_CREATED';
+  | 'BLOCKING_TASK_REOPENED'
+  | 'TASK_DATES_CHANGED';
 
 export interface User {
   readonly id: string; // UUID
