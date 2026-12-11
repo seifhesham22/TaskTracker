@@ -9,6 +9,7 @@ export function BoardHeader({
   subtitle,
   loading,
   onSearch,
+  onSprints,
 }: {
   onBack: () => void;
   title?: string;
@@ -16,6 +17,8 @@ export function BoardHeader({
   loading?: boolean;
   /** US-36: opens the board's task search and filters. */
   onSearch?: () => void;
+  /** Opens this board's persisted sprint list. */
+  onSprints?: () => void;
 }) {
   return (
     <View style={styles.header}>
@@ -40,6 +43,15 @@ export function BoardHeader({
           </>
         ) : null}
       </View>
+      {onSprints ? (
+        <Button
+          label="Sprints"
+          variant="outline"
+          size="sm"
+          onPress={onSprints}
+          testID="board-sprints-button"
+        />
+      ) : null}
       {onSearch ? (
         <Button
           variant="ghost"
