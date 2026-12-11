@@ -1,332 +1,159 @@
 .projects-page {
-  box-sizing: border-box;
+  padding: 32px 40px;
+  max-width: 1200px;
   width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 32px 24px;
-  background: #ffffff;
-  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-.projects-card-container {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 24px;
-  gap: 16px;
-  width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
-  background: #ffffff;
-  border: 1px solid #e5e5e5;
-  border-radius: 16px;
 }
 
 .projects-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  margin: 0;
+  margin-bottom: 32px;
+}
+
+.projects-eyebrow {
+  font-family: 'Geist', var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--muted-foreground, #636363);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0 0 8px 0;
 }
 
 .projects-title {
-  font-family: 'Geist', var(--font-sans, sans-serif);
-  font-size: 24px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 32px;
   font-weight: 600;
-  line-height: 35px;
-  color: #0a0a0a;
-  margin: 0;
+  line-height: 40px;
+  color: var(--foreground, #0a0a0a);
+  margin: 0 0 8px 0;
 }
 
 .projects-subtitle {
-  font-family: 'Geist', var(--font-sans, sans-serif);
-  font-size: 14px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 16px;
   font-weight: 400;
-  line-height: 20px;
-  color: #636363;
+  line-height: 24px;
+  color: var(--muted-foreground, #636363);
   margin: 0;
 }
 
-.projects-state-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-}
-
-.projects-status-box {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 12px;
-  gap: 4px;
-  width: 100%;
-  background: #f5f5f5;
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  font-size: 14px;
-  line-height: 20px;
-  color: #0a0a0a;
-}
-
-.projects-status-box p,
-.projects-error-box p {
-  margin: 0;
-}
-
-.projects-error-box {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 12px;
-  gap: 4px;
-  width: 100%;
-  background: #f5f5f5;
-  border: 1px solid #c10007;
-  border-radius: 8px;
-  font-size: 14px;
-  line-height: 20px;
-  color: #c10007;
-}
-
-.projects-skeleton-card {
-  width: 100%;
-  height: 100px;
-  background: #f5f5f5;
-  border-radius: 10px;
-}
-
-.projects-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 24px;
 }
 
 .project-card {
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  padding: 12px;
-  gap: 6px;
-  width: 100%;
+  padding: 24px;
   background: #ffffff;
-  border: 1px solid #e5e5e5;
-  border-radius: 10px;
-  transition: border-color 0.15s ease;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .project-card:hover {
   border-color: #d4d4d4;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
 .project-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
+  margin-bottom: 12px;
 }
 
 .project-card-title {
-  font-family: 'Geist', var(--font-sans, sans-serif);
-  font-size: 15px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 20px;
   font-weight: 600;
-  line-height: 22px;
-  color: #0a0a0a;
+  line-height: 28px;
+  color: var(--foreground, #0a0a0a);
   margin: 0;
 }
 
 .project-card-badges {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .project-badge-key {
-  font-size: 11px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 12px;
   font-weight: 600;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f5f5;
-  color: #0a0a0a;
+  background: var(--muted, #f5f5f5);
+  color: var(--foreground, #0a0a0a);
 }
 
 .project-badge-role {
-  font-size: 11px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 12px;
   font-weight: 500;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
   background: #eff6ff;
   color: #1d4ed8;
 }
 
-.project-role-text {
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 17px;
-  color: #636363;
-  margin: 0;
-}
-
 .project-card-desc {
-  font-size: 13px;
-  line-height: 18px;
-  color: #636363;
-  margin: 2px 0 4px;
-}
-
-.project-card-actions {
-  display: flex;
-  width: 100%;
-  margin-top: 4px;
-}
-
-.project-open-btn,
-.projects-secondary-btn {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  width: 100%;
-  min-height: 48px;
-  background: #ffffff;
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  font-family: 'Geist', var(--font-sans, sans-serif);
+  font-family: 'Geist', var(--font-sans);
   font-size: 14px;
-  font-weight: 500;
   line-height: 20px;
-  color: #0a0a0a;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.project-open-btn:hover,
-.projects-secondary-btn:hover:not(:disabled) {
-  background: #f5f5f5;
-  border-color: #d4d4d4;
-}
-
-.projects-secondary-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.projects-primary-btn,
-.projects-create-btn {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  width: 100%;
-  min-height: 48px;
-  background: #171717;
-  border: 1px solid #171717;
-  border-radius: 8px;
-  font-family: 'Geist', var(--font-sans, sans-serif);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  color: #ffffff;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.projects-primary-btn:hover,
-.projects-create-btn:hover {
-  background: #262626;
-}
-
-.project-open-btn:focus-visible,
-.projects-secondary-btn:focus-visible,
-.projects-primary-btn:focus-visible,
-.projects-create-btn:focus-visible,
-.project-members-link:focus-visible,
-.project-boards-link:focus-visible,
-.project-backlog-link:focus-visible,
-.project-workload-link:focus-visible,
-.project-board-link:focus-visible {
-  outline: 2px solid #0a0a0a;
-  outline-offset: 2px;
-}
-
-.projects-footer-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
+  color: var(--muted-foreground, #636363);
+  margin: 0 0 16px 0;
 }
 
 .project-boards-section {
-  width: 100%;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid #e5e5e5;
+  margin-top: auto;
+  border-top: 1px solid var(--border, #e5e5e5);
+  padding-top: 16px;
+}
+
+.project-boards-title {
+  font-family: 'Geist', var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-foreground, #636363);
+  margin: 0 0 8px 0;
 }
 
 .project-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
-.project-boards-title {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #636363;
-  margin: 0;
-}
-
-.project-section-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.project-members-link,
-.project-boards-link,
-.project-backlog-link,
-.project-workload-link {
-  font-size: 12px;
+.project-backlog-link {
+  font-family: 'Geist', var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
   color: #0a0a0a;
   text-decoration: none;
   padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid #e5e5e5;
-  background: #ffffff;
+  border: 1px solid #d4d4d4;
 }
 
-.project-members-link:hover,
-.project-boards-link:hover,
-.project-backlog-link:hover,
-.project-workload-link:hover {
+.project-backlog-link:hover {
   background: #f5f5f5;
 }
 
 .project-boards-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
   list-style: none;
   padding: 0;
@@ -336,7 +163,8 @@
 .project-board-link {
   display: inline-flex;
   align-items: center;
-  font-size: 13px;
+  font-family: 'Geist', var(--font-sans);
+  font-size: 14px;
   font-weight: 500;
   color: #2563eb;
   text-decoration: none;
@@ -346,13 +174,137 @@
   text-decoration: underline;
 }
 
-@media (max-width: 640px) {
-  .projects-page {
-    padding: 16px;
-  }
+.projects-empty,
+.projects-loading,
+.projects-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  font-family: 'Geist', var(--font-sans);
+}
 
-  .projects-card-container {
-    padding: 16px;
-    border-radius: 12px;
-  }
+.projects-status-banner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px;
+  gap: 4px;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto 16px;
+  background: #f5f5f5;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-family: 'Geist', var(--font-sans);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 20px;
+  color: #0a0a0a;
+}
+
+.projects-status-banner p {
+  margin: 0;
+}
+
+.project-role-text {
+  font-family: 'Geist', var(--font-sans);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 17px;
+  color: #636363;
+  margin: 0 0 12px 0;
+}
+
+.project-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.project-members-link {
+  font-family: 'Geist', var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground, #636363);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.project-members-link:hover {
+  color: var(--foreground, #0a0a0a);
+  text-decoration: underline;
+}
+
+.project-open-btn {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  height: 48px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-family: 'Geist', var(--font-sans);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  color: #0a0a0a;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  margin-bottom: 16px;
+}
+
+.project-open-btn:hover {
+  background: #f5f5f5;
+}
+
+.projects-create-btn {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  max-width: 600px;
+  height: 48px;
+  margin: 24px auto 0;
+  background: #171717;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-family: 'Geist', var(--font-sans);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.projects-create-btn:hover {
+  background: #262626;
+}
+
+.projects-loading {
+  font-size: 16px;
+  color: var(--muted-foreground, #636363);
+}
+
+.projects-error {
+  color: var(--destructive, #e7000b);
+  gap: 16px;
 }

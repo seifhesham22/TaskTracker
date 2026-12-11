@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ASSIGN_TASK_MUTATION,
   BoardService,
-  GET_SCHEDULE_QUERY,
   GRAPHQL_TASK_FIELDS,
   UNASSIGN_TASK_MUTATION,
   UPDATE_TASK_MUTATION,
@@ -1192,54 +1191,6 @@ describe('BoardService', () => {
           },
         })
       );
-    });
-  });
-
-  describe('getSchedule', () => {
-    it('queries project schedule matching backend GraphQL contract', async () => {
-      expect(GET_SCHEDULE_QUERY).toContain('query GetSchedule($projectId: UUID!)');
-      expect(GET_SCHEDULE_QUERY).toContain('schedule(projectId: $projectId)');
-      expect(GET_SCHEDULE_QUERY).toContain('startDate');
-      expect(GET_SCHEDULE_QUERY).toContain('dueDate');
-      expect(GET_SCHEDULE_QUERY).toContain('blockingTaskId');
-
-      const postMock = vi.fn().mockResolvedValue({
-        data: {
-          schedule: {
-            projectId: 'p-1',
-            tasks: [
-              {
-                id: 't-1',
-                readableId: 'TES-24',
-                number: 24,
-                boardId: 'b-1',
-                title: 'Prepare launch checklist',
-                status: ColumnCategory.ToDo,
-                startDate: '2026-12-07T00:00:00Z',
-                dueDate: '2026-12-11T00:00:00Z',
-                parentTaskId: null,
-                assignees: [],
-              },
-            ],
-            dependencies: [{ blockingTaskId: 't-0', blockedTaskId: 't-1' }],
-          },
-        },
-      });
-
-      const mockHttpClient: HttpClient = {
-        get: vi.fn(),
-        post: postMock,
-        put: vi.fn(),
-        delete: vi.fn(),
-      };
-
-      const service = new BoardService(mockHttpClient);
-      const schedule = await service.getSchedule('p-1');
-
-      expect(schedule.projectId).toBe('p-1');
-      expect(schedule.tasks[0].startDate).toBe('2026-12-07T00:00:00Z');
-      expect(schedule.tasks[0].dueDate).toBe('2026-12-11T00:00:00Z');
-      expect(schedule.dependencies).toEqual([{ blockingTaskId: 't-0', blockedTaskId: 't-1' }]);
     });
   });
 });

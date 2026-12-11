@@ -53,7 +53,7 @@ describe('[US-3] Frontend - Create a project acceptance tests', () => {
     renderApp('/projects');
 
     expect(
-      await screen.findByText('No projects yet. Ask a project Owner to add you, or create a project.')
+      await screen.findByText('No projects yet. Create your first project to get started.')
     ).toBeInTheDocument();
     expect(screen.getByTestId('create-project-btn')).toHaveTextContent('Create project');
   });

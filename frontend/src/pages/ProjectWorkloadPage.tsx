@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { useActiveProject } from '../context/activeProjectContextDef';
@@ -8,7 +8,6 @@ import { WorkloadComparisonList } from '../components/workload/WorkloadCompariso
 import { WorkloadDrillDownView } from '../components/workload/WorkloadDrillDownView';
 import { WorkloadSkeleton } from '../components/workload/WorkloadSkeleton';
 import { WorkloadAccessRestrictedView } from '../components/workload/WorkloadAccessRestrictedView';
-import { WorkloadThresholdEditor } from '../components/workload/WorkloadThresholdEditor';
 import './ProjectWorkloadPage.css';
 
 export function ProjectWorkloadPage() {
@@ -55,35 +54,9 @@ export function ProjectWorkloadPage() {
     selectMember,
     selectUnassigned,
     backToOverview,
-    setViewMode,
-    setWorkloadThreshold,
   } = useWorkload({
     projectId: activeProjectId,
   });
-  const [isThresholdSaving, setIsThresholdSaving] = useState(false);
-  const [thresholdSaveError, setThresholdSaveError] = useState<string | null>(null);
-  const [savedThreshold, setSavedThreshold] = useState<number | null>(null);
-
-  const handleThresholdSave = async (value: number) => {
-    setIsThresholdSaving(true);
-    setThresholdSaveError(null);
-    try {
-      await setWorkloadThreshold(value);
-      setSavedThreshold(value);
-      setViewMode('overview');
-    } catch (saveError: unknown) {
-      setThresholdSaveError(
-        saveError instanceof Error ? saveError.message : 'Couldn’t save workload threshold.'
-      );
-    } finally {
-      setIsThresholdSaving(false);
-    }
-  };
-
-  const handleThresholdCancel = () => {
-    setThresholdSaveError(null);
-    setViewMode('overview');
-  };
 
   const projectName = activeProject?.name || 'Project';
 
@@ -95,7 +68,7 @@ export function ProjectWorkloadPage() {
     navigate(backLink);
   };
 
-  // State management for view modes - direct calls to setViewMode from hook
+  // State 07: Role or access restriction (Owner only)
   const isOwner = activeProject ? activeProject.role?.toUpperCase() === 'OWNER' : true;
   if (accessRestricted || (!isLoading && activeProject && !isOwner)) {
     return (
@@ -152,7 +125,7 @@ export function ProjectWorkloadPage() {
         {!isLoading && !error && data && (
           <>
             {/* State 02: Member Drill-Down */}
-            {(viewMode === 'member_drilldown' || viewMode === 'unassigned_drilldown') && selectedMember && (
+            {viewMode === 'member_drilldown' && selectedMember && (
               <WorkloadDrillDownView
                 title={`${selectedMember.userName}’s open tasks`}
                 projectName={projectName}
@@ -162,7 +135,7 @@ export function ProjectWorkloadPage() {
             )}
 
             {/* State 03: Unassigned Open Work Drill-Down */}
-            {viewMode === 'unassigned_drilldown' && !selectedMember && (
+            {viewMode === 'unassigned_drilldown' && (
               <WorkloadDrillDownView
                 title="Unassigned work"
                 projectName={projectName}
@@ -171,7 +144,7 @@ export function ProjectWorkloadPage() {
               />
             )}
 
-            {/* Overview Mode or Threshold Edit Mode: State 01, 05, or 04 */}
+            {/* Overview Mode: State 01 or State 05 */}
             {viewMode === 'overview' && (
               <>
                 <header className="workload-card-header">
@@ -217,42 +190,9 @@ export function ProjectWorkloadPage() {
                       onSelectMember={selectMember}
                       onSelectUnassigned={selectUnassigned}
                     />
-
-                    {/* Workload threshold display */}
-                    <div
-                      className="workload-threshold-display"
-                      role="status"
-                      aria-label="Workload threshold information"
-                      style={{ color: '#0A0A0A' }}
-                    >
-                      Current threshold: {savedThreshold ?? data.workloadThreshold}%
-                    </div>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        className="workload-btn-secondary"
-                        data-testid="workload-edit-threshold-btn"
-                        onClick={() => setViewMode('edit_threshold')}
-                      >
-                        Edit threshold
-                      </button>
-                    )}
                   </>
                 )}
               </>
-            )}
-
-            {/* Threshold Edit Mode (State 04) - separate container */}
-            {viewMode === 'edit_threshold' && !isLoading && !error && data && (
-              <div className="workload-drilldown-container" data-testid="workload-threshold-edit-container">
-                <WorkloadThresholdEditor
-                  currentThreshold={savedThreshold ?? data.workloadThreshold ?? 3}
-                  onSave={(value) => void handleThresholdSave(value)}
-                  onCancel={handleThresholdCancel}
-                  isSaving={isThresholdSaving}
-                  saveError={thresholdSaveError}
-                />
-              </div>
             )}
           </>
         )}

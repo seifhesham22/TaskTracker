@@ -103,16 +103,13 @@ export function TasksPage() {
   }, [board, setActiveProject]);
 
   const isCreated = searchParams.get('created') === 'true';
-  const initialSelectedTaskId = searchParams.get('taskId');
   const queryProjectName = searchParams.get('projectName');
   const targetProjectName = queryProjectName || board?.projectName || 'project';
   const createdBanner = isCreated
     ? `✓ Board created in ${targetProjectName}.`
     : null;
-  // Use projectId from search params, or board's projectId if available, or active project context
-  const backToProjectId = searchParams.get('projectId') || board?.projectId;
   const backToBoardsUrl =
-    backToProjectId ? `/projects/${backToProjectId}/boards` : null;
+    searchParams.get('projectId') || (board ? `/projects/${board.projectId}/boards` : null);
 
   const handleBackToProjects = useCallback(() => {
     navigate('/projects');
@@ -135,7 +132,6 @@ export function TasksPage() {
         onLogin={handleLogin}
         createdBanner={createdBanner}
         backToBoardsUrl={backToBoardsUrl}
-        initialSelectedTaskId={initialSelectedTaskId}
         isCreatingTask={isCreatingTask}
         createTaskError={createTaskError}
         savingTaskIds={savingTaskIds}

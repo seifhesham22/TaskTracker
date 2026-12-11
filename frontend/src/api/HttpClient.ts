@@ -2,7 +2,6 @@ import { ApiConfigurationError, ApiError } from './errors';
 
 export type RequestOptions = Omit<RequestInit, 'body' | 'method'> & {
   body?: unknown;
-  query?: Record<string, string | number>;
 };
 
 /** Abstraction the services depend on, so the transport can be swapped or mocked. */
@@ -48,18 +47,10 @@ export class FetchHttpClient implements HttpClient {
   }
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-    const { body, headers, query } = options;
+    const { body, headers, ...rest } = options;
 
-    // Build URL with query parameters if provided
-    let urlPath = path;
-    if (query && Object.keys(query).length > 0) {
-      const queryString = new URLSearchParams(query as Record<string, string>).toString();
-      if (queryString) {
-        urlPath += `?${queryString}`;
-      }
-    }
-
-    const response = await this.fetchFn(this.buildUrl(urlPath), {
+    const response = await this.fetchFn(this.buildUrl(path), {
+      ...rest,
       method,
       headers: this.buildHeaders(headers, body !== undefined),
       body: body !== undefined ? JSON.stringify(body) : undefined,

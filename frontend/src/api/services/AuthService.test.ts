@@ -132,55 +132,6 @@ describe('AuthService', () => {
 
       const result = await service.getProjects('u-1');
       expect(result).toEqual(mockProjects);
-      expect(post).toHaveBeenCalledWith(
-        '/graphql',
-        expect.objectContaining({
-          query: expect.stringContaining('projects(userId: $userId'),
-          variables: { userId: 'u-1', archived: false },
-        }),
-      );
-    });
-
-    it('supports omitting userId so backend resolves member from token', async () => {
-      const mockProjects = [
-        {
-          id: 'p-2',
-          key: 'PRD',
-          name: 'Product launch',
-          role: 'WRITER',
-          boards: [{ id: 'b-2', name: 'Sprint 4' }],
-        },
-      ];
-      const post = vi.fn().mockResolvedValue({
-        data: { projects: mockProjects },
-      });
-      const service = new AuthService(createMockHttpClient(post));
-
-      const result = await service.getProjects();
-      expect(result).toEqual(mockProjects);
-      expect(post).toHaveBeenCalledWith(
-        '/graphql',
-        expect.objectContaining({
-          query: expect.not.stringContaining('$userId'),
-        }),
-      );
-    });
-
-    it('throws AuthError with AUTH_NOT_AUTHENTICATED code on GraphQL auth failure', async () => {
-      const post = vi.fn().mockResolvedValue({
-        errors: [
-          {
-            message: 'The current user is not authorized to access this resource.',
-            extensions: { code: 'AUTH_NOT_AUTHENTICATED' },
-          },
-        ],
-      });
-      const service = new AuthService(createMockHttpClient(post));
-
-      await expect(service.getProjects('u-1')).rejects.toMatchObject({
-        name: 'AuthError',
-        code: 'AUTH_NOT_AUTHENTICATED',
-      });
     });
   });
 });
