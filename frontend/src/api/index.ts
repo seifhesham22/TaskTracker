@@ -73,3 +73,12 @@ export type {
   SavedTask,
   NotificationEvent,
 } from './types';
+
+// Export task history types
+export type {
+  TaskHistoryField,
+  TaskHistoryEntry,
+  TaskFieldChange,
+  TaskHistoryPage,
+  User,
+} from './types';

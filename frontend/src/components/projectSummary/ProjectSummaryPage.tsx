@@ -1,7 +1,9 @@
 import { api } from '../../api';
-import type { ProjectSummaryStatus } from '../services/AuthService';
+import type { ProjectSummaryStatus } from '../../api/types';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
+import Link from '@reach-ui/react-router-link';
+import TaskCard from '../projectSummary/TaskCard';
 
 /**
  * Project Progress Summary page (Figma spec: T1WOR-219)

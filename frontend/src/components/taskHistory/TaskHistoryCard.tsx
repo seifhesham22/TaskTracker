@@ -27,19 +27,18 @@ const TaskHistoryCard: React.FC<TaskHistoryCardProps> = ({ entry }) => {
   return (
     <HistoryCard>
       {/* State 13 - Actor + time formatting */}
-      <HistoryCardHeader>
-        {actor ? (
-          <>
-            <ActorAvatar>{actor.email.charAt(0).toUpperCase()}</ActorAvatar>
-            <ActorTimeContainer>
-              <ActorName>{actor.name}</ActorName>
-              <ActorTime>{formatDateForDisplay(createdAt)}</ActorTime>
-            </ActorTimeContainer>
-          </>
-        ) : (
-          <EmptyActor>Initial task creation</EmptyActor>
-        )}
-      </HistoryCardHeader>
+      {actor ? (
+        <>
+          <ActorAvatar>{actor.email.charAt(0).toUpperCase()}</ActorAvatar>
+          <ActorTimeContainer>
+            <ActorName>{actor.name}</ActorName>
+            <ActorTime>{formatDateForDisplay(createdAt)}</ActorTime>
+          </ActorTimeContainer>
+        </>
+      ) : (
+        <EmptyActor>Initial task creation</EmptyActor>
+      )}
+    </HistoryCardHeader>
 
       {/* State 01 - Changes display */}
       <ChangeList>

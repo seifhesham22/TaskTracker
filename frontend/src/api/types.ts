@@ -94,3 +94,64 @@ export interface NotificationResponse {
     event: NotificationEvent;
   }>;
 }
+
+/**
+ * Task history field - what changed in a task history entry.
+ * Matches backend enum TaskHistoryField.
+ */
+export type TaskHistoryField =
+  | 'TITLE'
+  | 'DESCRIPTION'
+  | 'PRIORITY'
+  | 'STATUS'
+  | 'START_DATE'
+  | 'DUE_DATE'
+  | 'STORY_POINTS'
+  | 'ASSIGNEE_ADDED'
+  | 'ASSIGNEE_REMOVED';
+
+/**
+ * Task history entry - one saved change of a task.
+ * Matches backend type TaskHistoryEntry.
+ */
+export interface TaskHistoryEntry {
+  readonly id: string; // UUID of the history entry
+  readonly taskId: string; // UUID of the task that was changed
+  readonly createdAt: string; // ISO 8601 datetime when change was saved (UTC)
+  readonly actor?: User | null; // Who made the change (null if account deleted)
+  readonly changes: readonly TaskFieldChange[]; // Array of field changes, never empty
+}
+
+/**
+ * Task field change - one field changed in a history entry.
+ * Matches backend type TaskFieldChange.
+ */
+export interface TaskFieldChange {
+  readonly field: TaskHistoryField; // Which field changed
+  readonly oldValue?: string | null; // Value before (null if not set, always null for assignee changes)
+  readonly newValue?: string | null; // Value after (null if cleared, always null for assignee changes)
+  readonly assignee?: User | null; // For ASSIGNEE_ADDED/ASSIGNEE_REMOVED: the member. null otherwise or if deleted.
+}
+
+/**
+ * Task history page - one page of a task's history.
+ * Matches backend type TaskHistoryPage.
+ */
+export interface TaskHistoryPage {
+  readonly items: readonly TaskHistoryEntry[]; // Entries newest first, empty after last page
+  readonly totalCount: number; // Total entries across all pages
+  readonly totalPages: number; // 0 if task never changed
+  readonly page: number; // Page number requested (1-based)
+  readonly pageSize: number; // Page size requested
+  readonly hasNextPage: boolean; // true if more pages exist
+  readonly hasPreviousPage: boolean; // true if previous page exists
+}
+
+/**
+ * User information - matches backend type User.
+ * Used for actor and assignee fields in history entries.
+ */
+export interface User {
+  readonly id: string; // UUID
+  readonly email: string; // Also the user's account name
+}

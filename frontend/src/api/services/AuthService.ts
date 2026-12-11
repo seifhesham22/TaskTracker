@@ -77,6 +77,21 @@ export interface ProjectSummary {
   readonly name: string;
   readonly description?: string | null;
   readonly role: string;
+  readonly isArchived?: boolean;
+  readonly archivedAt?: string | null;
+  readonly boards: readonly ProjectBoardSummary[];
+  readonly projectMembers?: readonly ProjectMemberSummary[];
+  forecast?: ProjectForecast;
+}
+
+export interface ProjectSummaryWithArchived {
+  readonly id: string;
+  readonly key: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly role: string;
+  readonly isArchived: boolean;
+  readonly archivedAt: string | null;
   readonly boards: readonly ProjectBoardSummary[];
   readonly projectMembers?: readonly ProjectMemberSummary[];
   forecast?: ProjectForecast;
@@ -231,16 +246,20 @@ export class AuthService {
     }
   }
 
-  async getProjects(userId?: string): Promise<readonly ProjectSummary[]> {
+  async getProjects(userId?: string, archived?: boolean): Promise<readonly ProjectSummary[]> {
+    const isArchivedFilter = archived !== undefined ? `$archived: ${archived}` : '';
+    
     const query = userId
       ? `
-      query Projects($userId: UUID!) {
-        projects(userId: $userId) {
+      query Projects($userId: UUID!, $archived: Boolean) {
+        projects(userId: $userId, archived: $archived) {
           id
           key
           name
           description
           role
+          isArchived
+          archivedAt
           boards {
             id
             name
@@ -254,13 +273,15 @@ export class AuthService {
       }
     `
       : `
-      query Projects {
-        projects {
+      query Projects($archived: Boolean) {
+        projects(archived: $archived) {
           id
           key
           name
           description
           role
+          isArchived
+          archivedAt
           boards {
             id
           }
@@ -275,7 +296,9 @@ export class AuthService {
 
     const response = await this.httpClient.post<GraphQLResponse<{ projects: ProjectSummary[] }>>(
       '/graphql',
-      userId ? { query, variables: { userId } } : { query },
+      userId 
+        ? { query, variables: { userId, archived: archived ?? false } } 
+        : { query, variables: { archived: archived ?? false } },
     );
 
     if (response.errors && response.errors.length > 0) {
@@ -286,9 +309,8 @@ export class AuthService {
     return response.data?.projects ?? [];
   }
 
-  async getProjectForecast(projectId: string): Promise<null> {
+  async getProjectForecast(_projectId: string): Promise<void> {
     // TODO: Add GraphQL query for projectSummary.forecast once backend endpoint is available
     // For now, return null - this will be implemented when the backend contract is ready
-    return null;
   }
 }

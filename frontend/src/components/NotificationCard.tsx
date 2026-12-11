@@ -1,5 +1,5 @@
 import { css } from '@emotion/react';
-import type { NotificationEvent, User } from '../../api';
+import type { NotificationEvent } from '../../api';
 
 /**
  * US-34 Notification Card Component
@@ -189,7 +189,6 @@ const loadingSkeletonCss = css`
   height: 18px;
   background-color: #EDEDED;
   border-radius: 4px;
-  animation: shimmer 1.5s infinite ease-in-out;
 `;
 
 const skeletonBlockCss = css`
@@ -203,91 +202,6 @@ const skeletonLineCss = css`
   height: 14px;
   background-color: #EDEDED;
   border-radius: 4px;
-`;
-
-const skeletonTitleLineCss = css`
-  width: calc(100% - 24px);
-  height: 18px;
-  background-color: #EDEDED;
-  border-radius: 4px;
-`;
-
-const shimmerKeyframes = css`
-  @keyframes shimmer {
-    0% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.7;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-`;
-
-/**
- * Archived project notice (state 12)
- */
-const archivedProjectBannerCss = css`
-  display: inline-block;
-  margin-top: 4px;
-  padding: 4px 8px;
-  background-color: rgba(99, 99, 99, 0.1);
-  color: #636363;
-  font-size: 12px;
-  border-radius: var(--radius-sm);
-`;
-
-/**
- * Card footer with timestamp and action button
- */
-const cardFooterCss = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-`;
-
-/**
- * Timestamp styling (states 01-09)
- */
-const timestampCss = css`
-  color: #636363;
-  font-size: 12px;
-  font-family: 'Geist', system-ui, -apple-system, sans-serif;
-`;
-
-/**
- * Action button styling (states 01-09)
- */
-const actionButtonCss = css`
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background-color: var(--geist-foreground-subtle);
-  padding: 8px 12px;
-  border-radius: 12px;
-`;
-
-/**
- * Action button text (states 01-09)
- */
-const actionButtonTextCss = css`
-  font-size: 12px;
-  font-weight: 600;
-  color: #FFFFFF;
-`;
-
-/**
- * Redaction notice for inaccessible projects (state 09)
- */
-const redactionNoticeCss = css`
-  margin-top: 8px;
-  padding: 6px 10px;
-  background-color: rgba(99, 99, 99, 0.08);
-  color: #636363;
-  font-size: 12px;
-  border-radius: var(--radius-sm);
 `;
 
 export function NotificationCard({
@@ -305,10 +219,10 @@ export function NotificationCard({
           <div css={cardHeaderCss}>
             Loading...
           </div>
-          <skeletonBlockCss>
-            <skeletonLineCss />
-            <skeletonTitleLineCss />
-          </skeletonBlockCss>
+          <div css={skeletonBlockCss}>
+            <div css={skeletonLineCss} />
+            <div css={skeletonLineCss} />
+          </div>
         </div>
       </div>
     );
@@ -326,7 +240,15 @@ export function NotificationCard({
       >
         <div css={cardContentCss}>
           <div css={cardHeaderCss}>
-            <span css={archivedProjectBannerCss}>
+            <span style={{
+              display: 'inline-block',
+              marginTop: '4px',
+              padding: '4px 8px',
+              backgroundColor: 'rgba(99, 99, 99, 0.1)',
+              color: '#636363',
+              fontSize: '12px',
+              borderRadius: '4px'
+            }}>
               Updates from archived projects can still be opened while you are a member.
             </span>
           </div>
@@ -352,7 +274,14 @@ export function NotificationCard({
             <span css={actorNameCss}>{event.actor.email}</span>
           ) : (
             /* State 07: Anonymous actor placeholder */
-            <span css={anonymousLabelCss}>Anonymous</span>
+            <span style={{
+              fontWeight: '600',
+              fontFamily: "'Geist', system-ui, -apple-system, sans-serif",
+              backgroundColor: 'var(--geist-foreground-subtle)',
+              padding: '2px 8px',
+              borderRadius: '12px',
+              color: '#FFFFFF'
+            }}>Anonymous</span>
           )}
 
           {/* Event title (states 01-06, 08) */}
@@ -370,7 +299,7 @@ export function NotificationCard({
           {/* State 04: BLOCKING_TASK_COMPLETED with helper banner */}
           {event.eventType === 'BLOCKING_TASK_COMPLETED' && (
             <div css={helperBannerCss}>
-              <span css={warningIconCss}>⚠️</span>
+              <span style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '8px', backgroundColor: '#3B82F6' }}>⚠️</span>
               <span css={eventBodyCss}>
                 Other prerequisites may still block your work.
               </span>
@@ -386,12 +315,12 @@ export function NotificationCard({
               }}
               css={actionButtonCss}
             >
-              <span css={actionButtonTextCss}>View Task</span>
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>View Task</span>
             </button>
           ) : (
             /* States 01-06: Mark as Done */
             <div css={actionButtonCss}>
-              <span css={actionButtonTextCss}>Mark as Done</span>
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>Mark as Done</span>
             </div>
           )}
         </div>
@@ -399,7 +328,11 @@ export function NotificationCard({
 
       <div css={cardFooterCss}>
         {/* Timestamp (states 01-09) */}
-        <time dateTime={event.createdAt || new Date().toISOString()} css={timestampCss}>
+        <time dateTime={event.createdAt || new Date().toISOString()} style={{
+          color: '#636363',
+          fontSize: '12px',
+          fontFamily: "'Geist', system-ui, -apple-system, sans-serif"
+        }}>
           {new Date(event.createdAt || new Date().toISOString()).toLocaleString(undefined, {
             dateStyle: 'medium',
             timeStyle: 'short',
@@ -416,9 +349,9 @@ export function NotificationCard({
             css={actionButtonCss}
           >
             {event.eventType === 'BLOCKING_TASK_DONE' ? (
-              <span css={actionButtonTextCss}>View Task</span>
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>View Task</span>
             ) : (
-              <span css={actionButtonTextCss}>Mark as Done</span>
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>Mark as Done</span>
             )}
           </button>
         ) : null}

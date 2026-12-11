@@ -74,9 +74,9 @@ const TaskHistoryPage: React.FC<TaskHistoryPageProps> = ({ taskId }) => {
     };
 
     // Subscribe to network/apollo events if available
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+     
     window.addEventListener('error', handleApiUnavailable);
-    return () => window.removeEventListener('error', handleApiUnused);
+    return () => window.removeEventListener('error', handleApiUnavailable);
   }, []);
 
   /**
@@ -267,6 +267,116 @@ const TaskHistoryPageContainer = styled.div`
   margin: 0 auto;
   padding: 20px;
 `;
+
+const EmptyState = styled.div`
+  padding: 32px;
+  text-align: center;
+  color: #636363;
+`;
+const EmptyStateTitle = styled.h3`
+  color: #FFFFFF;
+  margin-bottom: 8px;
+`;
+const EmptyStateMessage = styled.p`
+  color: #636363;
+  margin: 0;
+`;
+const MultiFieldChangesIndicator = styled.div`
+  padding: 12px 16px;
+  background-color: #171717;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  color: #FFFFFF;
+`;
+const MultiFieldChangesText = styled.span``;
+const ActorTimeContainer = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+`;
+const ActorAvatar = styled.div`
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #E5E5E5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: #0A0A0A;
+`;
+const ActorTimeText = styled.span`
+  color: #FFFFFF;
+  font-size: 14px;
+`;
+const ChangeRow = styled.div`
+  padding: 8px 0;
+  border-bottom: 1px solid #EDEDED;
+`;
+const ChangeRowLabel = styled.span`
+  color: #E5E5E5;
+  font-weight: 600;
+`;
+const ChangeRowText = styled.span`
+  color: #FFFFFF;
+`;
+const LoadingSkeletonContainer = styled.div``;
+const SkeletonHeader = styled.div``;
+const SkeletonContent = styled.div``;
+const HistoryCard = styled.div`
+  padding: 12px 16px;
+  background-color: #0A0A0A;
+  border-radius: 16px;
+  border: 1px solid #EDEDED;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+`;
+const DescriptionExpandButton = styled.button`
+  background: none;
+  border: none;
+  color: #E5E5E5;
+  cursor: pointer;
+  padding: 4px 8px;
+`;
+const ArchivedBanner = styled.div`
+  margin-top: 16px;
+  padding: 12px 16px;
+  background-color: #171717;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+const ArchivedBadge = styled.span`
+  padding: 2px 8px;
+  background-color: #C10007;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+`;
+const ArchivedText = styled.span`
+  color: #636363;
+  font-size: 14px;
+`;
+const ReadOnlyBanner = styled.div`
+  margin-top: 8px;
+  padding: 12px 16px;
+  background-color: #0A0A0A;
+  border: 1px solid #EDEDED;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+const ReadOnlyIcon = styled.span`
+  font-size: 16px;
+`;
+const ReadOnlyText = styled.span`
+  color: #636363;
+  font-size: 14px;
+`;
+const EmptyStateMessageContainer = styled.div``;
 
 const TaskHeader = styled.div`
   display: flex;
