@@ -70,10 +70,10 @@ function SprintCard({
   const range = sprintDateRange(sprint.startDate, sprint.endDate);
   const duration = sprintDurationLabel(sprint.durationDays);
   const detail = sprint.status === 'PLANNED'
-    ? `${duration} · Dates not set · ${plural(sprint.tasks.length, 'task')} · ${plural(sprint.totalStoryPoints, 'point')}`
+    ? `${duration} · Dates not set · ${plural(sprint.tasks.length, 'task')}`
     : sprint.status === 'CLOSED'
-      ? `${duration} · ${range ?? 'Dates unavailable'} · ${plural(sprint.finishedTasks.length + sprint.unfinishedTasks.length, 'task')} · ${plural(sprint.totalStoryPoints, 'point')} · ${sprint.finishedTasks.length} finished / ${sprint.unfinishedTasks.length} unfinished`
-      : `${duration} · ${range ?? 'Dates unavailable'} · ${plural(sprint.tasks.length, 'task')} · ${plural(sprint.totalStoryPoints, 'point')}`;
+      ? `${duration} · ${range ?? 'Dates unavailable'} · ${plural(sprint.finishedTasks.length + sprint.unfinishedTasks.length, 'task')} · ${sprint.finishedTasks.length} finished / ${sprint.unfinishedTasks.length} unfinished`
+      : `${duration} · ${range ?? 'Dates unavailable'} · ${plural(sprint.tasks.length, 'task')}`;
   const title = `${sprint.name} · ${sprint.status === 'PLANNED' ? 'Planned' : sprint.status === 'ACTIVE' ? 'Active' : 'Closed'}`;
   return (
     <View style={styles.sprintCard} testID={`sprint-card-${sprint.id}`}>
@@ -269,9 +269,13 @@ export function SprintDetailScreen() {
   const { boardId, sprintId } = useSprintRouteParams();
   const router = useRouter();
   const { state, retry, refresh } = useBoardSprints(boardId);
-  const [storedBacklog, setStoredBacklog] = useState<{ key: string; status: 'loading' } | { key: string; status: 'error'; message: string } | { key: string; status: 'ready'; page: BacklogPageNode; items: BacklogPageNode['items']; loadingMore: boolean }>({ key: '', status: 'loading' });
-  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: '', ids: [] });
-  const [pending, setPending] = useState<'add' | string | null>(null);
+  const [storedBacklog, setStoredBacklog] = useState<{ key: string; status: 'loading' } | { key: string; status: 'error'; message: string } | { key: string; status: 'ready'; page: BacklogPageNode }>({ key: '', status: 'loading' });
+  const [selection, setSelection] = useState<{ key: string; items: BacklogPageNode['items'] }>({ key: '', items: [] });
+  const [backlogPageState, setBacklogPageState] = useState<{ key: string; page: number }>({ key: '', page: 1 });
+  const [updatedSprintTasks, setUpdatedSprintTasks] = useState<{ key: string; tasks: Sprint['tasks'] } | null>(null);
+  const [removingTask, setRemovingTask] = useState<Sprint['tasks'][number] | null>(null);
+  const [conflict, setConflict] = useState<{ taskId: string; sprintName: string } | null>(null);
+  const [pending, setPending] = useState<'add' | 'remove' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [backlogReload, setBacklogReload] = useState(0);
 
@@ -279,23 +283,36 @@ export function SprintDetailScreen() {
   const projectId = state.status === 'ready' ? state.workspace.project.id : '';
   const workspace = state.status === 'ready' ? state.workspace : null;
   const sprintStatus = sprint?.status;
-  const backlogRequestKey = `${projectId}:${boardId}:${sprintId}:${backlogReload}`;
+  const planningKey = `${projectId}:${boardId}:${sprintId}`;
+  const selectedPage = backlogPageState.key === planningKey ? backlogPageState.page : 1;
+  const backlogRequestKey = `${planningKey}:${selectedPage}:${backlogReload}`;
   const backlog = storedBacklog.key === backlogRequestKey ? storedBacklog : { key: backlogRequestKey, status: 'loading' as const };
-  const selectedIds = selection.key === `${boardId}:${sprintId}` ? selection.ids : [];
-  const updateSelectedIds = (update: (ids: string[]) => string[]) => setSelection((current) => {
-    const key = `${boardId}:${sprintId}`;
-    const ids = current.key === key ? current.ids : [];
-    return { key, ids: update(ids) };
+  const selectedTasks = selection.key === planningKey ? selection.items : [];
+  const selectedIds = selectedTasks.map((task) => task.id);
+  const updateSelectedTasks = (update: (items: BacklogPageNode['items']) => BacklogPageNode['items']) => setSelection((current) => {
+    const items = current.key === planningKey ? current.items : [];
+    return { key: planningKey, items: update(items) };
   });
   useEffect(() => {
     if (!projectId || !sprintId || !sprintStatus || sprintStatus === 'CLOSED') return;
     let active = true;
-    sprintBacklogRequest(projectId, boardId, 1).then(
-      (page) => { if (active) setStoredBacklog({ key: backlogRequestKey, status: 'ready', page, items: page.items, loadingMore: false }); },
+    sprintBacklogRequest(projectId, boardId, selectedPage).then(
+      (page) => {
+        if (!active) return;
+        if (page.totalPages === 0 && selectedPage !== 1) {
+          setBacklogPageState({ key: planningKey, page: 1 });
+          return;
+        }
+        if (page.totalPages > 0 && selectedPage > page.totalPages) {
+          setBacklogPageState({ key: planningKey, page: page.totalPages });
+          return;
+        }
+        setStoredBacklog({ key: backlogRequestKey, status: 'ready', page });
+      },
       (error: unknown) => { if (active) setStoredBacklog({ key: backlogRequestKey, status: 'error', message: sprintErrorMessage(error) }); },
     );
     return () => { active = false; };
-  }, [boardId, backlogRequestKey, projectId, sprintId, sprintStatus, workspace]);
+  }, [boardId, backlogRequestKey, planningKey, projectId, selectedPage, sprintId, sprintStatus, workspace]);
 
   if (state.status === 'loading') return <TaskScreen title="Sprint" testID="sprint-detail-loading"><Text style={styles.meta}>Loading sprint...</Text><Skeleton width="100%" height={88} /></TaskScreen>;
   if (state.status === 'error') return <TaskScreen title="Sprint"><LoadProblem message={state.message} onRetry={retry} /><BackButton boardId={boardId} /></TaskScreen>;
@@ -307,45 +324,50 @@ export function SprintDetailScreen() {
   const ownerCanChange = owner && !project.isArchived;
   const activeSprint = board.sprints.find((item) => item.status === 'ACTIVE');
   const isAnotherSprintActive = !!activeSprint && activeSprint.id !== sprint.id;
+  const sprintTasks = updatedSprintTasks?.key === planningKey ? updatedSprintTasks.tasks : sprint.tasks;
+  const conflictSprint = conflict ? board.sprints.find((item) => item.id !== sprint.id && item.name === conflict.sprintName) : null;
 
-  const loadMore = async () => {
-    if (backlog.status !== 'ready' || !backlog.page.hasNextPage || backlog.loadingMore) return;
-    setStoredBacklog({ ...backlog, loadingMore: true });
-    try {
-      const next = await sprintBacklogRequest(project.id, board.id, backlog.page.page + 1);
-      setStoredBacklog((current) => current.status === 'ready' && current.key === backlogRequestKey ? { ...current, page: next, items: [...current.items, ...next.items], loadingMore: false } : current);
-    } catch (error) {
-      setStoredBacklog((current) => current.status === 'ready' && current.key === backlogRequestKey ? { ...current, loadingMore: false } : current);
-      setNotice({ tone: 'error', text: sprintErrorMessage(error) });
-    }
+  const setPage = (page: number) => {
+    setNotice(null);
+    setConflict(null);
+    setBacklogPageState({ key: planningKey, page });
   };
 
   const planTasks = async () => {
     if (selectedIds.length === 0 || selectedIds.length > 100 || pending) return;
-    setPending('add'); setNotice(null);
+    setPending('add'); setNotice(null); setConflict(null);
     try {
-      await addTasksToSprintRequest(sprint.id, selectedIds);
-      setSelection({ key: `${boardId}:${sprintId}`, ids: [] });
+      const result = await addTasksToSprintRequest(sprint.id, selectedIds);
+      setUpdatedSprintTasks({ key: planningKey, tasks: result.tasks });
+      setSelection({ key: planningKey, items: [] });
       setNotice({ tone: 'success', text: 'Tasks added to the sprint.' });
-      await refresh();
+      if (await refresh()) setUpdatedSprintTasks(null);
       setBacklogReload((value) => value + 1);
     } catch (error) {
       setNotice({ tone: 'error', text: sprintErrorMessage(error) });
+      const match = /^([^\s]+) is already in sprint '(.+)'\. Remove it from that sprint first\.$/.exec(sprintErrorMessage(error));
+      if (match) setConflict({ taskId: match[1], sprintName: match[2] });
       void refresh();
+      setBacklogReload((value) => value + 1);
     } finally { setPending(null); }
   };
 
-  const removeTask = async (taskId: string) => {
+  const removeTask = async () => {
+    const task = removingTask;
+    if (!task) return;
     if (pending) return;
-    setPending(taskId); setNotice(null);
+    setPending('remove'); setNotice(null);
     try {
-      await removeTasksFromSprintRequest(sprint.id, [taskId]);
+      const result = await removeTasksFromSprintRequest(sprint.id, [task.id]);
+      setUpdatedSprintTasks({ key: planningKey, tasks: result.tasks });
+      setRemovingTask(null);
       setNotice({ tone: 'success', text: 'Task returned to the backlog. Its status and other task details were preserved.' });
-      await refresh();
+      if (await refresh()) setUpdatedSprintTasks(null);
       setBacklogReload((value) => value + 1);
     } catch (error) {
       setNotice({ tone: 'error', text: sprintErrorMessage(error) });
       void refresh();
+      setBacklogReload((value) => value + 1);
     } finally { setPending(null); }
   };
 
@@ -355,52 +377,80 @@ export function SprintDetailScreen() {
   const dateRange = sprintDateRange(sprint.startDate, sprint.endDate);
 
   return (
-    <TaskScreen title={sprint.name} breadcrumb={`${project.name} / ${board.name}`} refreshing={state.refreshing} onRefresh={() => { void refresh(); }} testID="sprint-detail-screen">
-      <StatusNote testID="sprint-status">{`${sprint.status} · ${sprint.status === 'PLANNED' ? `${sprintDurationLabel(sprint.durationDays)} · Dates not set` : dateRange ?? 'Dates unavailable'} · ${plural(sprint.tasks.length, 'task')} · ${plural(sprint.totalStoryPoints, 'point')}`}</StatusNote>
+    <TaskScreen title="Sprint planning" breadcrumb={`${project.name} / ${board.name}`} refreshing={state.refreshing} onRefresh={() => { void refresh(); setBacklogReload((value) => value + 1); }} testID="sprint-detail-screen">
+      <StatusNote testID="sprint-status">{`${sprint.name} · ${sprint.status} · ${sprint.status === 'PLANNED' ? `${sprintDurationLabel(sprint.durationDays)} · Dates not set` : dateRange ?? 'Dates unavailable'} · ${plural(sprintTasks.length, 'task')}`}</StatusNote>
       {project.isArchived ? <StatusNote>Archived project · Read only. The Owner can restore it to allow changes.</StatusNote> : null}
-      {notice ? notice.tone === 'success' ? <SuccessBanner>{notice.text}</SuccessBanner> : <ErrorBanner>{notice.text}</ErrorBanner> : null}
 
-      {sprint.status === 'CLOSED' ? (
+      {conflict ? (
+        <>
+          <ErrorBanner>{`Nothing added. ${conflict.taskId} is already in ${conflict.sprintName}. Remove it there first.`}</ErrorBanner>
+          <View style={styles.resultCard} testID="sprint-conflict-selection">
+            <Text style={styles.cardTitle}>{`Selection kept · ${plural(selectedTasks.length, 'item')}`}</Text>
+            {selectedTasks.map((task) => <Text style={styles.resultTask} key={task.id}>{task.readableId} {task.title}</Text>)}
+          </View>
+          {conflictSprint ? <Button label={`View ${conflictSprint.name}`} size="lg" block onPress={() => router.push({ pathname: '/sprints/[boardId]/detail', params: { boardId, sprintId: conflictSprint.id } })} testID="view-conflicting-sprint" /> : <StatusNote>The other sprint is no longer available on this board. Refresh the sprint list before retrying.</StatusNote>}
+          <Button label="Back to planning" variant="outline" size="lg" block onPress={() => { setConflict(null); setNotice(null); }} testID="back-from-sprint-conflict" />
+        </>
+      ) : sprint.status === 'CLOSED' ? (
         <>
           <StatusNote announce testID="sprint-result-saved">{`Sprint result saved · ${sprint.finishedTasks.length} finished / ${sprint.unfinishedTasks.length} unfinished`}</StatusNote>
           <ResultList title="Finished" tasks={sprint.finishedTasks} />
           <ResultList title="Returned to backlog" tasks={sprint.unfinishedTasks} />
           <Text style={styles.meta}>Saved membership at closure. Task details show their current status.</Text>
         </>
+      ) : removingTask ? (
+        <>
+          <Text style={styles.sectionTitle}>{`Remove from ${sprint.name}?`}</Text>
+          <StatusNote>{`${removingTask.readableId} · ${removingTask.title}`}</StatusNote>
+          <Text style={styles.bodyText}>This item returns to the backlog. Its status and story points stay the same.</Text>
+          {notice?.tone === 'error' ? <ErrorBanner>{notice.text}</ErrorBanner> : null}
+          <Button label={pending === 'remove' ? 'Removing...' : 'Remove from sprint'} size="lg" block loading={pending === 'remove'} disabled={pending !== null || !canEditTasks} onPress={() => void removeTask()} testID="confirm-remove-sprint-task" />
+          <Button label="Keep in sprint" variant="outline" size="lg" block disabled={pending !== null} onPress={() => { setRemovingTask(null); setNotice(null); }} testID="cancel-remove-sprint-task" />
+        </>
       ) : (
         <>
-          <Text style={styles.sectionTitle}>Sprint tasks · {sprint.tasks.length}</Text>
-          {sprint.tasks.length === 0 ? <StatusNote testID="sprint-no-tasks">No tasks in this sprint yet.</StatusNote> : null}
-          {sprint.tasks.map((task) => (
-            <SprintTaskRow key={task.id} task={task} action={canEditTasks ? 'Remove' : undefined} disabled={pending !== null} onPress={canEditTasks ? () => void removeTask(task.id) : undefined} />
+          {notice ? notice.tone === 'success' ? <SuccessBanner>{notice.text}</SuccessBanner> : <ErrorBanner>{notice.text}</ErrorBanner> : null}
+          <Text style={styles.sectionTitle}>Sprint tasks</Text>
+          {sprintTasks.length === 0 ? <StatusNote testID="sprint-no-tasks">No tasks in this sprint yet.</StatusNote> : null}
+          {sprintTasks.map((task) => (
+            <SprintTaskRow key={task.id} task={task} action={canEditTasks ? 'Remove' : undefined} disabled={pending !== null} onPress={canEditTasks ? () => { setRemovingTask(task); setNotice(null); } : undefined} />
           ))}
           <Text style={styles.sectionTitle}>Backlog · Available to plan</Text>
           {backlog.status === 'loading' ? <StatusNote>Loading backlog...</StatusNote> : null}
           {backlog.status === 'error' ? <><ErrorBanner>{backlog.message}</ErrorBanner><Button label="Retry backlog" variant="outline" size="lg" block onPress={() => setBacklogReload((value) => value + 1)} /></> : null}
-          {backlog.status === 'ready' && backlog.items.length === 0 ? <StatusNote testID="sprint-backlog-empty">No unassigned tasks on this board.</StatusNote> : null}
-          {backlog.status === 'ready' ? backlog.items.map((task) => (
+          {backlog.status === 'ready' && backlog.page.totalCount === 0 ? <StatusNote testID="sprint-backlog-empty">No unassigned backlog items on this board.</StatusNote> : null}
+          {backlog.status === 'ready' && backlog.page.totalCount > 0 ? <Text style={styles.meta} testID="sprint-backlog-page">{`Backlog · ${(backlog.page.page - 1) * backlog.page.pageSize + 1}–${Math.min(backlog.page.page * backlog.page.pageSize, backlog.page.totalCount)} of ${backlog.page.totalCount} items · Page ${backlog.page.page} of ${backlog.page.totalPages}`}</Text> : null}
+          {backlog.status === 'ready' && backlog.page.totalCount > 0 && backlog.page.items.length === 0 ? <StatusNote>No tasks are on this page. Refresh the backlog or go to a previous page.</StatusNote> : null}
+          {backlog.status === 'ready' ? backlog.page.items.map((task) => (
             <SprintTaskRow
               key={task.id}
               task={task}
               selected={canEditTasks ? selectedIds.includes(task.id) : undefined}
               disabled={pending !== null || !canEditTasks}
-              onPress={canEditTasks ? () => updateSelectedIds((ids) => ids.includes(task.id) ? ids.filter((id) => id !== task.id) : ids.length < 100 ? [...ids, task.id] : ids) : undefined}
+              onPress={canEditTasks ? () => updateSelectedTasks((items) => items.some((item) => item.id === task.id)
+                ? items.filter((item) => item.id !== task.id)
+                : items.length < 100 ? [...items, task] : items) : undefined}
             />
           )) : null}
-          {backlog.status === 'ready' && backlog.page.hasNextPage ? <Button label={backlog.loadingMore ? 'Loading...' : 'Load more backlog tasks'} variant="outline" size="lg" block loading={backlog.loadingMore} disabled={pending !== null} onPress={() => void loadMore()} testID="load-more-sprint-backlog" /> : null}
+          {selectedTasks.length > 0 ? <View style={styles.resultCard} testID="sprint-selection-summary">
+            <Text style={styles.cardTitle}>{`Selected: ${plural(selectedTasks.length, 'item')} · up to 100 per batch`}</Text>
+            {selectedTasks.map((task) => <Text style={styles.resultTask} key={task.id}>{task.readableId} {task.title}</Text>)}
+          </View> : <StatusNote testID="sprint-selection-count">Selected: 0 items · up to 100 per batch</StatusNote>}
+          {backlog.status === 'ready' && backlog.page.hasPreviousPage ? <Button label="Previous page" variant="outline" size="lg" block disabled={pending !== null} onPress={() => setPage(backlog.page.page - 1)} testID="previous-sprint-backlog-page" /> : null}
+          {backlog.status === 'ready' && backlog.page.hasNextPage ? <Button label="Next page" variant="outline" size="lg" block disabled={pending !== null} onPress={() => setPage(backlog.page.page + 1)} testID="next-sprint-backlog-page" /> : null}
           {canEditTasks ? <Button label={pending === 'add' ? 'Adding tasks...' : `Add selected tasks (${selectedIds.length})`} size="lg" block loading={pending === 'add'} disabled={selectedIds.length === 0 || pending !== null} onPress={() => void planTasks()} testID="add-sprint-tasks" /> : <StatusNote testID="sprint-read-only">{project.role === 'READER' ? 'Reader view · Sprint tasks are read only.' : 'Only project members with planning access can change sprint tasks.'}</StatusNote>}
         </>
       )}
 
-      {sprint.status === 'PLANNED' && ownerCanChange ? (
+      {!conflict && !removingTask && sprint.status === 'PLANNED' && ownerCanChange ? (
         <>
           <Button label="Start sprint" size="lg" block disabled={isAnotherSprintActive} onPress={openStart} testID="open-start-sprint" />
           {isAnotherSprintActive ? <StatusNote>{`${activeSprint.name} is active on this board. Close it before starting this sprint.`}</StatusNote> : null}
           <Button label="Delete sprint" variant="outline" size="lg" block onPress={openDelete} testID="open-delete-sprint" />
         </>
       ) : null}
-      {sprint.status === 'ACTIVE' && ownerCanChange ? <><Button label="Close sprint" size="lg" block onPress={openClose} testID="open-close-sprint" /><Button label="Delete sprint" variant="outline" size="lg" block onPress={openDelete} testID="open-delete-sprint" /></> : null}
-      {sprint.status === 'CLOSED' ? <Text style={styles.meta}>Closed {sprint.closedAt ? formatClosedAt(sprint.closedAt) : ''}</Text> : null}
+      {!conflict && !removingTask && sprint.status === 'ACTIVE' && ownerCanChange ? <><Button label="Close sprint" size="lg" block onPress={openClose} testID="open-close-sprint" /><Button label="Delete sprint" variant="outline" size="lg" block onPress={openDelete} testID="open-delete-sprint" /></> : null}
+      {!conflict && !removingTask && sprint.status === 'CLOSED' ? <Text style={styles.meta}>Closed {sprint.closedAt ? formatClosedAt(sprint.closedAt) : ''}</Text> : null}
       <BackButton boardId={boardId} />
     </TaskScreen>
   );

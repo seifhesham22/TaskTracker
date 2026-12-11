@@ -77,7 +77,7 @@ describe('sprint GraphQL requests', () => {
   it('plans tasks from the backlog using the documented board and null-sprint filter with pagination', async () => {
     const fetchMock = mockFetch({ body: { data: { backlog: {
       items: [{ id: TASK_ID, readableId: 'TES-1', title: 'Task', status: 'BACKLOG', priority: null, storyPoints: null, boardId: BOARD_ID, column: { name: 'Backlog' } }],
-      totalCount: 1, page: 2, pageSize: 20, totalPages: 1, hasNextPage: false,
+      totalCount: 21, page: 2, pageSize: 20, totalPages: 2, hasNextPage: false, hasPreviousPage: true,
     } } } });
     await sprintBacklogRequest(PROJECT_ID, BOARD_ID, 2);
     expect(callBody(fetchMock).variables).toEqual({
@@ -88,15 +88,19 @@ describe('sprint GraphQL requests', () => {
     });
   });
 
-  it('adds and removes only the selected task IDs from the actual sprint', async () => {
+  it('adds and removes only the selected task IDs and returns the saved sprint task list', async () => {
+    const savedTask = { id: TASK_ID, readableId: 'TES-1', title: 'Task', status: 'BACKLOG', storyPoints: null, sprintId: SPRINT_ID, column: { category: 'BACKLOG' } };
     const fetchMock = mockFetch(
-      { body: { data: { addTasksToSprint: { id: SPRINT_ID, totalStoryPoints: 0 } } } },
-      { body: { data: { removeTasksFromSprint: { id: SPRINT_ID, totalStoryPoints: 0 } } } },
+      { body: { data: { addTasksToSprint: { id: SPRINT_ID, totalStoryPoints: 0, tasks: [savedTask] } } } },
+      { body: { data: { removeTasksFromSprint: { id: SPRINT_ID, totalStoryPoints: 0, tasks: [] } } } },
     );
-    await addTasksToSprintRequest(SPRINT_ID, [TASK_ID]);
-    await removeTasksFromSprintRequest(SPRINT_ID, [TASK_ID]);
+    const added = await addTasksToSprintRequest(SPRINT_ID, [TASK_ID]);
+    const removed = await removeTasksFromSprintRequest(SPRINT_ID, [TASK_ID]);
     expect(callBody(fetchMock, 0).variables.input).toEqual({ sprintId: SPRINT_ID, taskIds: [TASK_ID] });
     expect(callBody(fetchMock, 1).variables.input).toEqual({ sprintId: SPRINT_ID, taskIds: [TASK_ID] });
+    expect(callBody(fetchMock, 0).query).toContain('tasks { id readableId title status storyPoints sprintId column { category } }');
+    expect(added.tasks).toEqual([savedTask]);
+    expect(removed.tasks).toEqual([]);
   });
 
   it('deletes only planned or active sprints through the backend deletion result', async () => {
