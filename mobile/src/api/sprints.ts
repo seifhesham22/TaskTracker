@@ -36,6 +36,8 @@ export interface Sprint {
   unfinishedTasks: SprintResultTask[];
 }
 
+export type SprintPlanningResult = Pick<Sprint, 'id' | 'totalStoryPoints' | 'tasks'>;
+
 export interface SprintWorkspace {
   board: { id: string; projectId: string; name: string; sprints: Sprint[] };
   project: { id: string; name: string; role: string; isArchived: boolean; boards: { id: string }[] };
@@ -115,22 +117,32 @@ export async function createSprintRequest(input: {
   return data.createSprint;
 }
 
-export async function addTasksToSprintRequest(sprintId: string, taskIds: string[]): Promise<void> {
-  await graphqlRequest<{ addTasksToSprint: { id: string } }>(
+export async function addTasksToSprintRequest(sprintId: string, taskIds: string[]): Promise<SprintPlanningResult> {
+  const data = await graphqlRequest<{ addTasksToSprint: SprintPlanningResult }>(
     `mutation AddTasksToSprint($input: AddTasksToSprintInput!) {
-      addTasksToSprint(input: $input) { id totalStoryPoints }
+      addTasksToSprint(input: $input) {
+        id
+        totalStoryPoints
+        tasks { id readableId title status storyPoints sprintId column { category } }
+      }
     }`,
     { input: { sprintId, taskIds } },
   );
+  return data.addTasksToSprint;
 }
 
-export async function removeTasksFromSprintRequest(sprintId: string, taskIds: string[]): Promise<void> {
-  await graphqlRequest<{ removeTasksFromSprint: { id: string } }>(
+export async function removeTasksFromSprintRequest(sprintId: string, taskIds: string[]): Promise<SprintPlanningResult> {
+  const data = await graphqlRequest<{ removeTasksFromSprint: SprintPlanningResult }>(
     `mutation RemoveTasksFromSprint($input: RemoveTasksFromSprintInput!) {
-      removeTasksFromSprint(input: $input) { id totalStoryPoints }
+      removeTasksFromSprint(input: $input) {
+        id
+        totalStoryPoints
+        tasks { id readableId title status storyPoints sprintId column { category } }
+      }
     }`,
     { input: { sprintId, taskIds } },
   );
+  return data.removeTasksFromSprint;
 }
 
 export async function startSprintRequest(sprintId: string): Promise<Pick<Sprint, 'id' | 'name' | 'status' | 'startDate' | 'endDate'>> {

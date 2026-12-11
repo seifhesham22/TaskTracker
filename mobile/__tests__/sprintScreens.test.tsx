@@ -45,14 +45,21 @@ const workspaceResponse = (sprints: ReturnType<typeof sprint>[] = [], role = 'OW
   } },
 });
 
-const backlogResponse = (items: unknown[] = []) => ({ body: { data: { backlog: {
-  items,
-  totalCount: items.length,
-  page: 1,
-  pageSize: 20,
-  totalPages: items.length ? 1 : 0,
-  hasNextPage: false,
-} } } });
+const backlogResponse = (items: unknown[] = [], options: { page?: number; pageSize?: number; totalCount?: number } = {}) => {
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 20;
+  const totalCount = options.totalCount ?? items.length;
+  const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+  return { body: { data: { backlog: {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+    hasNextPage: page < totalPages,
+    hasPreviousPage: page > 1,
+  } } } };
+};
 
 const callBody = (fetchMock: jest.Mock, index: number) => JSON.parse((fetchMock.mock.calls[index][1] as RequestInit).body as string);
 
@@ -72,8 +79,8 @@ describe('sprint board screens', () => {
     expect(await screen.findByTestId(`sprint-card-${ACTIVE_ID}`)).toBeOnTheScreen();
     expect(screen.getByTestId(`sprint-card-${PLANNED_ID}`)).toBeOnTheScreen();
     expect(screen.getByTestId(`sprint-card-${CLOSED_ID}`)).toBeOnTheScreen();
-    expect(screen.getByText('14 days · 2 weeks · 7–20 Dec 2026 · 1 task · 3 points')).toBeOnTheScreen();
-    expect(screen.getByText('14 days · 2 weeks · Dates not set · 0 tasks · 0 points')).toBeOnTheScreen();
+    expect(screen.getByText('14 days · 2 weeks · 7–20 Dec 2026 · 1 task')).toBeOnTheScreen();
+    expect(screen.getByText('14 days · 2 weeks · Dates not set · 0 tasks')).toBeOnTheScreen();
     expect(screen.getByText(/1 finished \/ 1 unfinished/)).toBeOnTheScreen();
     expect(screen.getByTestId('create-sprint')).toBeOnTheScreen();
   });
@@ -151,7 +158,7 @@ describe('sprint planning and closure', () => {
     const fetchMock = mockFetch(
       workspaceResponse([sprint('PLANNED')]),
       backlogResponse([availableTask]),
-      { body: { data: { addTasksToSprint: { id: PLANNED_ID, totalStoryPoints: 3 } } } },
+      { body: { data: { addTasksToSprint: { id: PLANNED_ID, totalStoryPoints: 3, tasks: [task({ sprintId: PLANNED_ID })] } } } },
       workspaceResponse([sprint('PLANNED', { tasks: [task({ sprintId: PLANNED_ID })], totalStoryPoints: 3 })]),
       backlogResponse([]),
     );
@@ -162,6 +169,112 @@ describe('sprint planning and closure', () => {
     await waitFor(() => expect(callBody(fetchMock, 2).variables.input).toEqual({ sprintId: PLANNED_ID, taskIds: [TASK_ID] }));
     expect(callBody(fetchMock, 1).variables.where).toEqual({ boardId: { eq: BOARD_ID }, sprintId: { eq: null } });
     expect(await screen.findByText('Tasks added to the sprint.')).toBeOnTheScreen();
+    expect(screen.getByTestId('sprint-status')).not.toHaveTextContent(/\b\d+ points?\b/);
+  });
+
+  it('keeps task selection while moving between paginated backlog pages', async () => {
+    const first = { id: TASK_ID, readableId: 'TES-1', title: 'Release checklist', status: 'IN_PROGRESS', priority: null, storyPoints: 3, boardId: BOARD_ID, column: { name: 'In progress' } };
+    const second = { id: '01a18766-8315-7c9c-90fd-5657de973482', readableId: 'TES-2', title: 'Write guide', status: 'BACKLOG', priority: null, storyPoints: null, boardId: BOARD_ID, column: { name: 'Backlog' } };
+    const fetchMock = mockFetch(
+      workspaceResponse([sprint('PLANNED')]),
+      backlogResponse([first], { pageSize: 1, totalCount: 2 }),
+      backlogResponse([second], { page: 2, pageSize: 1, totalCount: 2 }),
+      backlogResponse([first], { pageSize: 1, totalCount: 2 }),
+      { body: { data: { addTasksToSprint: { id: PLANNED_ID, totalStoryPoints: 3, tasks: [task({ sprintId: PLANNED_ID }), task({ id: second.id, readableId: second.readableId, title: second.title, storyPoints: null, sprintId: PLANNED_ID })] } } } },
+      workspaceResponse([sprint('PLANNED', { tasks: [task({ sprintId: PLANNED_ID }), task({ id: second.id, readableId: second.readableId, title: second.title, storyPoints: null, sprintId: PLANNED_ID })] })]),
+      backlogResponse([]),
+    );
+    await renderSprints(`/sprints/${BOARD_ID}/detail?sprintId=${PLANNED_ID}`, { 'sprints/[boardId]/detail': SprintDetailScreen });
+
+    await fireEvent.press(await screen.findByTestId(`select-task-${TASK_ID}`));
+    await fireEvent.press(screen.getByTestId('next-sprint-backlog-page'));
+    expect(await screen.findByTestId('select-task-01a18766-8315-7c9c-90fd-5657de973482')).toBeOnTheScreen();
+    expect(screen.getByTestId('sprint-selection-summary')).toHaveTextContent(/TES-1 Release checklist/);
+    await fireEvent.press(screen.getByTestId('select-task-01a18766-8315-7c9c-90fd-5657de973482'));
+    expect(screen.getByTestId('sprint-selection-summary')).toHaveTextContent(/Selected: 2 items/);
+    await fireEvent.press(screen.getByTestId('previous-sprint-backlog-page'));
+
+    expect((await screen.findByTestId(`select-task-${TASK_ID}`)).props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    expect(screen.getByTestId('sprint-selection-summary')).toHaveTextContent(/TES-2 Write guide/);
+    expect(callBody(fetchMock, 1).variables.page).toBe(1);
+    expect(callBody(fetchMock, 2).variables.page).toBe(2);
+    expect(callBody(fetchMock, 3).variables.page).toBe(1);
+    expect(screen.getByTestId('sprint-backlog-page')).toHaveTextContent('Backlog · 1–1 of 2 items · Page 1 of 2');
+
+    await fireEvent.press(screen.getByTestId('add-sprint-tasks'));
+    expect(await screen.findByText('Tasks added to the sprint.')).toBeOnTheScreen();
+    expect(callBody(fetchMock, 4).variables.input).toEqual({ sprintId: PLANNED_ID, taskIds: [TASK_ID, second.id] });
+  });
+
+  it('keeps Readers read-only on the planning screen', async () => {
+    const availableTask = { id: TASK_ID, readableId: 'TES-1', title: 'Release checklist', status: 'IN_PROGRESS', priority: null, storyPoints: 3, boardId: BOARD_ID, column: { name: 'In progress' } };
+    const fetchMock = mockFetch(workspaceResponse([sprint('PLANNED')], 'READER'), backlogResponse([availableTask]));
+    await renderSprints(`/sprints/${BOARD_ID}/detail?sprintId=${PLANNED_ID}`, { 'sprints/[boardId]/detail': SprintDetailScreen });
+
+    expect(await screen.findByTestId('sprint-read-only')).toHaveTextContent(/Reader view/);
+    expect(screen.queryByTestId(`select-task-${TASK_ID}`)).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('add-sprint-tasks')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId(`task-action-${TASK_ID}`)).not.toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires confirmation before removing a task and cancellation sends no mutation', async () => {
+    const fetchMock = mockFetch(workspaceResponse([sprint('ACTIVE')]), backlogResponse([]));
+    await renderSprints(`/sprints/${BOARD_ID}/detail?sprintId=${ACTIVE_ID}`, { 'sprints/[boardId]/detail': SprintDetailScreen });
+    await fireEvent.press(await screen.findByTestId(`task-action-${TASK_ID}`));
+
+    expect(await screen.findByTestId('confirm-remove-sprint-task')).toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('cancel-remove-sprint-task'));
+    expect(screen.queryByTestId('confirm-remove-sprint-task')).not.toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns a confirmed removal to the refreshed backlog without changing its task details', async () => {
+    const returnedTask = { id: TASK_ID, readableId: 'TES-1', title: 'Release checklist', status: 'IN_PROGRESS', priority: null, storyPoints: 3, boardId: BOARD_ID, column: { name: 'In progress' } };
+    const fetchMock = mockFetch(
+      workspaceResponse([sprint('ACTIVE')]),
+      backlogResponse([]),
+      { body: { data: { removeTasksFromSprint: { id: ACTIVE_ID, totalStoryPoints: 0, tasks: [] } } } },
+      workspaceResponse([sprint('ACTIVE', { tasks: [], totalStoryPoints: 0 })]),
+      backlogResponse([returnedTask]),
+    );
+    await renderSprints(`/sprints/${BOARD_ID}/detail?sprintId=${ACTIVE_ID}`, { 'sprints/[boardId]/detail': SprintDetailScreen });
+    await fireEvent.press(await screen.findByTestId(`task-action-${TASK_ID}`));
+    await fireEvent.press(screen.getByTestId('confirm-remove-sprint-task'));
+
+    expect(await screen.findByText('Task returned to the backlog. Its status and other task details were preserved.')).toBeOnTheScreen();
+    expect(await screen.findByText('In progress · 3 points')).toBeOnTheScreen();
+    expect(callBody(fetchMock, 2).variables.input).toEqual({ sprintId: ACTIVE_ID, taskIds: [TASK_ID] });
+  });
+
+  it('keeps the whole selection after an all-or-nothing conflict and links to the sprint that owns the task', async () => {
+    const availableTask = { id: TASK_ID, readableId: 'TES-1', title: 'Release checklist', status: 'IN_PROGRESS', priority: null, storyPoints: 3, boardId: BOARD_ID, column: { name: 'In progress' } };
+    const sprints = [sprint('ACTIVE'), sprint('PLANNED')];
+    const fetchMock = mockFetch(
+      workspaceResponse(sprints),
+      backlogResponse([availableTask]),
+      { body: gqlError('BAD_USER_INPUT', "TES-1 is already in sprint 'Sprint 4'. Remove it from that sprint first.") },
+      workspaceResponse(sprints),
+      backlogResponse([]),
+      workspaceResponse(sprints),
+      backlogResponse([]),
+    );
+    const router = await renderSprints(`/sprints/${BOARD_ID}/detail?sprintId=${PLANNED_ID}`, {
+      'sprints/[boardId]/detail': SprintDetailScreen,
+    });
+    await fireEvent.press(await screen.findByTestId(`select-task-${TASK_ID}`));
+    await fireEvent.press(screen.getByTestId('add-sprint-tasks'));
+
+    expect(await screen.findByTestId('sprint-conflict-selection')).toHaveTextContent(/Selection kept · 1 item/);
+    expect(screen.getByTestId('sprint-conflict-selection')).toHaveTextContent(/TES-1 Release checklist/);
+    expect(screen.getByTestId('view-conflicting-sprint')).toBeOnTheScreen();
+    expect(callBody(fetchMock, 2).variables.input).toEqual({ sprintId: PLANNED_ID, taskIds: [TASK_ID] });
+    expect(screen.queryByText('Tasks added to the sprint.')).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('view-conflicting-sprint'));
+    await waitFor(() => expect(router).toHavePathname(`/sprints/${BOARD_ID}/detail`));
+    expect(await screen.findByTestId('sprint-status')).toHaveTextContent(/Sprint 4 · ACTIVE/);
   });
 
   it('does not close when the confirmation screen is cancelled', async () => {

@@ -25,11 +25,12 @@ export const BACKLOG_QUERY = `
       pageSize
       totalPages
       hasNextPage
+      hasPreviousPage
     }
   }
 `;
 
-/** BacklogFilterInput: only the two fields the backend offers here, with their `in` operation. */
+/** BacklogFilterInput fields consumed here from the backend's supported filter input. */
 export interface BacklogWhere {
   boardId?: { eq: string };
   sprintId?: { eq: string | null };
@@ -65,6 +66,7 @@ export interface BacklogPageNode {
   pageSize: number;
   totalPages: number;
   hasNextPage: boolean;
+  hasPreviousPage: boolean;
 }
 
 export async function backlogRequest(variables: BacklogVariables): Promise<BacklogPageNode> {
