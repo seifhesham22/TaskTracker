@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { PageHeader } from '../components/PageHeader';
 import type { BacklogItem } from '../domain/models';
 import { formatSprintStatus } from '../domain/sprint';
-import { ProjectAccessView } from '../components/access/ProjectAccessView';
-import { PageHeader } from '../components/PageHeader';
 
 interface SprintPlanningData {
   sprint: null | {
@@ -36,88 +35,69 @@ interface SprintPlanningState {
 }
 
 export function SprintPlanningPage() {
-  const navigate = useNavigate();
-  const params = useParams<{ projectId?: string }>();
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // State for selected backlog items in pagination
   const [selectedBacklogItems, setSelectedBacklogItems] = useState<Set<string>>(new Set());
-  
-  // State for planning view
-  const sprintData: SprintPlanningData | null = useMemo(() => null, []);
-  
-  const state: SprintPlanningState = useMemo(() => ({
-    isLoading: false,
-    error: null,
-    sprintData: null,
-    addMutationError: null,
-    removeMutationError: null,
-    refreshSprintList: async () => {
-      setIsRefreshing(true);
-      // TODO: Implement actual GraphQL fetch
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      setIsRefreshing(false);
-    },
-    assignTask: async (taskId: string) => {
-      // TODO: Implement GraphQL mutation to assign task to sprint
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    },
-  }), []);
+  const [sprintData] = useState<SprintPlanningData | null>(null);
 
-  const projectId = params.projectId || null;
-  
-  // Determine user role from activeProjectContext if available
-  const handleBackToProjects = useCallback(() => {
-    navigate('/projects');
-  }, [navigate]);
-
-  const handleLogin = useCallback(() => {
-    navigate('/login');
-  }, [navigate]);
+  const state: SprintPlanningState = useMemo(
+    () => ({
+      isLoading: false,
+      error: null,
+      sprintData: null,
+      addMutationError: null,
+      removeMutationError: null,
+      refreshSprintList: async () => {
+        await Promise.resolve();
+      },
+      assignTask: async () => {
+        await Promise.resolve();
+      },
+    }),
+    [],
+  );
 
   return (
     <div className="sprint-planning-page" data-testid="sprint-planning-page">
-      {/* Header with Geist typography */}
-      <PageHeader
-        title="Sprint Planning"
-        subtitle="Assign backlog work to sprints"
-      />
+      <PageHeader title="Sprint Planning">
+        Assign backlog work to sprints
+      </PageHeader>
 
-      {/* Error state */}
       {state.error && !state.isLoading && (
         <div className="sprint-error-banner" role="alert">
           <h2>Error: {state.error}</h2>
-          <button onClick={state.refreshSprintList}>Refresh</button>
+          <button type="button" onClick={state.refreshSprintList}>
+            Refresh
+          </button>
         </div>
       )}
 
-      {/* Loading skeleton */}
       {state.isLoading && (
         <div className="sprint-loading-container">
           <div className="sprint-skeleton-card" />
         </div>
       )}
 
-      {/* Empty state for no target sprint */}
       {!state.sprintData && !state.isLoading && !state.error && (
         <div className="sprint-empty-state">
           <h2>No target sprint selected</h2>
-          <p>Please create a new sprint or select a planned/active sprint to assign backlog items.</p>
-          <Link to="/projects" className="btn-primary">Go to Projects</Link>
+          <p>
+            Please create a new sprint or select a planned/active sprint to assign
+            backlog items.
+          </p>
+          <Link to="/projects" className="btn-primary">
+            Go to Projects
+          </Link>
         </div>
       )}
 
-      {/* Normal content: Sprint assignment view */}
       {!state.isLoading && !state.error && (
         <>
-          {/* Target sprint summary card */}
           {sprintData?.sprint && (
             <div className="sprint-target-card">
               <h3>{sprintData.sprint.name}</h3>
               <p>Status: {formatSprintStatus(sprintData.sprint.status)}</p>
               <p>
-                Duration: {sprintData.sprint.durationDays} days · 
-                {(sprintData.sprint.startDate && sprintData.sprint.endDate)
+                Duration: {sprintData.sprint.durationDays} days ·{' '}
+                {sprintData.sprint.startDate && sprintData.sprint.endDate
                   ? `${sprintData.sprint.startDate.slice(0, 10)} - ${sprintData.sprint.endDate.slice(0, 10)}`
                   : 'Dates not set'}
               </p>
@@ -125,16 +105,16 @@ export function SprintPlanningPage() {
             </div>
           )}
 
-          {/* Backlog section */}
           {sprintData && (
             <>
-              {/* Backlog header with pagination count */}
               <section className="backlog-section" aria-label="Unassigned backlog">
-                <h2 className="backlog-header-title">Backlog · {sprintData.itemsPerPage}–{sprintData.itemsPerPage + Math.min(sprintData.pageSize - 1, sprintData.totalCount - 1)} of {sprintData.totalCount} items</h2>
-                
-                {/* Backlog items list */}
+                <h2 className="backlog-header-title">
+                  Backlog · 1–{Math.min(sprintData.pageSize, sprintData.totalCount)} of{' '}
+                  {sprintData.totalCount} items
+                </h2>
+
                 <div className="backlog-items-list" role="list">
-                  {sprintData.items.map((item) => (
+                  {sprintData.backlogItems.map((item) => (
                     <BacklogItemCard
                       key={item.id}
                       item={item}
@@ -152,31 +132,29 @@ export function SprintPlanningPage() {
                   ))}
                 </div>
 
-                {/* Pagination controls */}
                 <BacklogPagination
                   page={sprintData.page}
                   totalPages={sprintData.totalPages}
-                  totalCount={sprintData.totalCount}
                   hasNextPage={sprintData.hasNextPage}
                   hasPreviousPage={sprintData.hasPreviousPage}
-                  onPageChange={(newPage) => {
-                    // TODO: Implement pagination logic with GraphQL API
+                  onPageChange={() => {
+                    // Pagination handler placeholder
                   }}
                 />
               </section>
 
-              {/* Planned items section */}
-              <section className="planned-section" aria-label="Tasks currently assigned to sprint">
-                <h2 className="planned-header-title">Currently assigned to sprint · 0 items</h2>
-                
-                {/* Placeholder for planned tasks */}
+              <section
+                className="planned-section"
+                aria-label="Tasks currently assigned to sprint"
+              >
+                <h2 className="planned-header-title">
+                  Currently assigned to sprint · 0 items
+                </h2>
+
                 <div className="planned-empty-state">
                   <p>No tasks have been assigned to this sprint yet.</p>
                 </div>
               </section>
-
-              {/* Remove buttons section (for planned tasks) */}
-              {/* Will be populated when tasks are assigned */}
             </>
           )}
         </>
@@ -185,10 +163,6 @@ export function SprintPlanningPage() {
   );
 }
 
-/**
- * BacklogItemCard component for sprint planning view.
- * Displays backlog items with selection checkbox and metadata.
- */
 function BacklogItemCard({
   item,
   isSelected,
@@ -222,20 +196,15 @@ function BacklogItemCard({
   );
 }
 
-/**
- * BacklogPagination component for displaying pagination controls.
- */
 function BacklogPagination({
   page,
   totalPages,
-  totalCount,
   hasNextPage,
   hasPreviousPage,
   onPageChange,
 }: {
   page: number;
   totalPages: number;
-  totalCount: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
   onPageChange: (page: number) => void;
@@ -243,14 +212,18 @@ function BacklogPagination({
   return (
     <div className="pagination-controls">
       <button
+        type="button"
         onClick={() => onPageChange(page - 1)}
         disabled={!hasPreviousPage}
         aria-label="Previous page"
       >
         Previous
       </button>
-      <span>Page {page + 1} of {totalPages}</span>
+      <span>
+        Page {page} of {totalPages}
+      </span>
       <button
+        type="button"
         onClick={() => onPageChange(page + 1)}
         disabled={!hasNextPage}
         aria-label="Next page"

@@ -1,7 +1,4 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import type { CreateSprintResult, SprintSummary } from '../../hooks/useProjectSprints';
-import type { ProjectRole } from '../../domain/models';
+import type { CreateSprintResult } from '../../api/services/SprintService';
 import { formatSprintStatus, isSprintActive, isSprintClosed } from '../../domain/sprint';
 import './SprintList.css';
 
@@ -18,13 +15,11 @@ export interface SprintListProps {
 }
 
 export function SprintList({
-  projectName,
   boardsWithSprints,
   onOpenCreateModal,
   onCloseSprint,
   onDeleteSprint,
 }: SprintListProps) {
-  const navigate = useNavigate();
   
   const formattedBoards = boardsWithSprints.map((boardInfo) => ({
     boardId: boardInfo.boardId,

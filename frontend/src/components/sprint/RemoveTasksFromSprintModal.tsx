@@ -18,7 +18,6 @@ export function RemoveTasksFromSprintModal({
   onClose,
   onSubmit,
   sprintId,
-  sprintName,
   sprintTasks,
   selectedTaskIds,
   onTaskRemoved,

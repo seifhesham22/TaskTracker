@@ -13,9 +13,16 @@ export interface TaskCommentData {
 
 const maxChars = 10_000;
 
-export function TaskComposer() {
+export interface TaskComposerProps {
+  readonly taskId?: string;
+  readonly onRefresh?: () => void;
+}
+
+export function TaskComposer({ taskId, onRefresh }: TaskComposerProps = {}) {
+  void taskId;
+  void onRefresh;
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sending] = useState(false);
   const [failedToConfirm, setFailedToConfirm] = useState(false);
   const [pendingPost, setPendingPost] = useState(true);
 

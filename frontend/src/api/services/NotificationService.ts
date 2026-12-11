@@ -136,32 +136,28 @@ export class NotificationService {
       const rawNotification = item as Record<string, unknown>;
 
       // Handle nullable actor
-      const actorRaw = rawNotification.actor;
+      const actorRaw = rawNotification.actor as Record<string, unknown> | null | undefined;
       const actor: User | null =
-        actorRaw === null || actorRaw === undefined
-          ? null
-          : typeof actorRaw === 'object' && actorRaw !== null
-            ? {
-                id: String(actorRaw.id),
-                email: String(actorRaw.email),
-              }
-            : null;
+        actorRaw && typeof actorRaw === 'object'
+          ? {
+              id: String(actorRaw.id),
+              email: String(actorRaw.email),
+            }
+          : null;
 
       // Handle nullable task
-      const taskRaw = rawNotification.task;
+      const taskRaw = rawNotification.task as Record<string, unknown> | null | undefined;
       const task: NotificationTask | null =
-        taskRaw === null || taskRaw === undefined
-          ? null
-          : typeof taskRaw === 'object' && taskRaw !== null
-            ? {
-                id: String(taskRaw.id),
-                readableId: String(taskRaw.readableId),
-                title: String(taskRaw.title),
-                projectId: String(taskRaw.projectId),
-                projectName: String(taskRaw.projectName),
-                boardId: String(taskRaw.boardId),
-              }
-            : null;
+        taskRaw && typeof taskRaw === 'object'
+          ? {
+              id: String(taskRaw.id),
+              readableId: String(taskRaw.readableId),
+              title: String(taskRaw.title),
+              projectId: String(taskRaw.projectId),
+              projectName: String(taskRaw.projectName),
+              boardId: String(taskRaw.boardId),
+            }
+          : null;
 
       // Handle dateChanges array (always present, but can be empty)
       const rawDateChanges = rawNotification.dateChanges || [];
@@ -169,9 +165,9 @@ export class NotificationService {
         ? rawDateChanges.map((dc) => {
             const rawDateChange = dc as Record<string, unknown>;
             return {
-              field: String(rawDateChange.field),
-              oldDate: rawDateChange.oldDate || null,
-              newDate: rawDateChange.newDate || null,
+              field: String(rawDateChange.field) as 'START_DATE' | 'DUE_DATE',
+              oldDate: rawDateChange.oldDate ? String(rawDateChange.oldDate) : undefined,
+              newDate: rawDateChange.newDate ? String(rawDateChange.newDate) : undefined,
             };
           })
         : [];

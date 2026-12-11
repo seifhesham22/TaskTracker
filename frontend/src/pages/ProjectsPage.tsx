@@ -63,7 +63,20 @@ export function ProjectsPage() {
           <p className="projects-subtitle">{PROJECT_LIST_COPY.subtitle}</p>
         </header>
 
-          {!isLoading && !error && projects.length > 0 && (
+        {isLoading && <ProjectsStateView variant="loading" />}
+
+        {error && !isLoading && <ProjectsStateView variant="error" onRetry={reload} />}
+
+        {!isLoading && !error && projects.length === 0 && (
+          <ProjectsStateView
+            variant="empty"
+            isRefreshing={isRefreshing}
+            onRefresh={reload}
+            onCreateProject={handleOpenCreateModal}
+          />
+        )}
+
+        {!isLoading && !error && projects.length > 0 && (
             <>
             {createdBanner && (
               <div
@@ -130,6 +143,16 @@ export function ProjectsPage() {
           </div>
         </>
       )}
+
+      <CreateProjectModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={createProject}
+        onSuccess={(created) => {
+          setCreatedBanner(`Project "${created.name}" created.`);
+          setIsCreateModalOpen(false);
+        }}
+      />
       </section>
     </div>
   );

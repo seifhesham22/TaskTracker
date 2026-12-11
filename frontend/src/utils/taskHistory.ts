@@ -2,7 +2,7 @@
  * Task history utilities - enum formatters, date formatting, and deduplication helpers.
  */
 
-import type { TaskHistoryField, User } from '../api/types';
+import type { TaskFieldChange, TaskHistoryEntry, TaskHistoryField, User } from '../api/types';
 
 /**
  * Column category statuses - matches backend enum ColumnCategory.
@@ -34,84 +34,54 @@ export const TaskPriority = {
  * @param newValue - The new value (may be null)
  * @returns Formatted string showing the change
  */
-export function formatFieldChange(field: TaskHistoryField, oldValue?: string | null, newValue?: string | null): string {
-  // Handle missing values
-  const oldVal = oldValue ?? undefined;
-  const newVal = newValue ?? undefined;
-  
+export function formatFieldChange(change: TaskFieldChange): string;
+export function formatFieldChange(
+  field: TaskHistoryField,
+  oldValue?: string | null,
+  newValue?: string | null,
+): string;
+export function formatFieldChange(
+  fieldOrChange: TaskHistoryField | TaskFieldChange,
+  oldValue?: string | null,
+  newValue?: string | null,
+): string {
+  const isChangeObject = typeof fieldOrChange === 'object';
+  const field = isChangeObject ? fieldOrChange.field : fieldOrChange;
+  const oldVal = (isChangeObject ? fieldOrChange.oldValue : oldValue) ?? undefined;
+  const newVal = (isChangeObject ? fieldOrChange.newValue : newValue) ?? undefined;
+  const assignee = isChangeObject ? fieldOrChange.assignee : undefined;
+
   switch (field) {
     case 'TITLE':
-      return `Title changed from "${oldVal}" to "${newVal || 'Not set'}"`;
-    
+      return `TITLE: Title changed from "${oldVal ?? 'Not set'}" to "${newVal || 'Not set'}"`;
+
     case 'DESCRIPTION':
-      return `Description changed from "${(oldVal as string)?.substring(0, 50)}${(oldVal as string).length > 50 ? '...' : ''}" to "${newVal || 'Not set'}"`;
-    
+      return `DESCRIPTION: Description changed from "${(oldVal ?? '').substring(0, 50)}${(oldVal ?? '').length > 50 ? '...' : ''}" to "${newVal || 'Not set'}"`;
+
     case 'PRIORITY':
-      return formatPriorityChange(oldVal, newVal);
-    
+      return `PRIORITY: ${formatPriorityChange(oldVal ?? null, newVal ?? null)}`;
+
     case 'STATUS':
-      return `Status changed from "${oldVal}" to "${newVal || 'Not set'}"`;
-    
+      return `STATUS: Status changed from ${oldVal ?? 'Not set'} to ${newVal || 'Not set'}`;
+
     case 'START_DATE':
-      return formatDateChange('Start date', oldVal, newVal);
-    
+      return formatDateChange('Start date', oldVal ?? null, newVal ?? null);
+
     case 'DUE_DATE':
-      return formatDateChange('Due date', oldVal, newVal);
-    
+      return formatDateChange('Due date', oldVal ?? null, newVal ?? null);
+
     case 'STORY_POINTS':
-      return `Story points changed from "${oldVal}" to "${newVal || 'Not set'}"`;
-    
+      return `Story points changed from "${oldVal ?? 'Not set'}" to "${newVal || 'Not set'}"`;
+
     case 'ASSIGNEE_ADDED':
-      if (newVal === null) {
-        return 'ASSIGNEE_ADDED: Added assignee';
-      }
-      return assigneeAdded(newVal);
-    
+      return assigneeAdded(assignee ?? newVal ?? null);
+
     case 'ASSIGNEE_REMOVED':
-      if (oldVal === null) {
-        return 'ASSIGNEE_REMOVED: Removed assignee';
-      }
-      return assigneeRemoved(oldVal);
-    
+      return assigneeRemoved(assignee ?? oldVal ?? null);
+
     default:
       return '';
   }
-}
-
-/**
- * Format priority change for display.
- */
-function formatPriorityChange(oldValue?: string | null, newValue?: string | null): string {
-  const oldText = oldValue || 'Not set';
-  const newText = newValue || 'Not set';
-  
-  if (oldValue === null && newValue !== null) {
-    return `PRIORITY: Priority set to ${newText}`;
-  }
-  
-  if (newValue === null && oldValue !== null) {
-    return `PRIORITY: Priority cleared`;
-  }
-  
-  return `PRIORITY: Priority changed from ${oldText} to ${newText}`;
-}
-
-/**
- * Format status change for display.
- */
-function formatStatusChange(oldValue?: string | null, newValue?: string | null): string {
-  const oldText = oldValue || 'Not set';
-  const newText = newValue || 'Not set';
-  
-  if (oldValue === null && newValue !== null) {
-    return `STATUS: Status set to ${newText}`;
-  }
-  
-  if (newValue === null && oldValue !== null) {
-    return `STATUS: Status cleared`;
-  }
-  
-  return `STATUS: Status changed from ${oldText} to ${newText}`;
 }
 
 /**
@@ -130,24 +100,6 @@ function formatPriorityChange(oldValue?: string | null, newValue?: string | null
   }
   
   return `Priority changed from ${oldText} to ${newText}`;
-}
-
-/**
- * Format status change for display.
- */
-function formatStatusChange(oldValue?: string | null, newValue?: string | null): string {
-  const oldText = oldValue || 'Not set';
-  const newText = newValue || 'Not set';
-  
-  if (oldValue === null && newValue !== null) {
-    return `Status set to ${newText}`;
-  }
-  
-  if (newValue === null && oldValue !== null) {
-    return `Status cleared`;
-  }
-  
-  return `Status changed from ${oldText} to ${newText}`;
 }
 
 /**
@@ -171,23 +123,23 @@ function formatDateChange(fieldLabel: string, oldValue?: string | null, newValue
 /**
  * Format assignee added change for display.
  */
-function assigneeAdded(assignee?: User | null): string {
+function assigneeAdded(assignee?: User | string | null): string {
   if (!assignee) {
-    return '';
+    return 'ASSIGNEE_ADDED: Added assignee';
   }
-  
-  return `Assigned to ${assignee.email}`;
+  const email = typeof assignee === 'string' ? assignee : assignee.email;
+  return `ASSIGNEE_ADDED: Assigned to @${email}`;
 }
 
 /**
  * Format assignee removed change for display.
  */
-function assigneeRemoved(assignee?: User | null): string {
+function assigneeRemoved(assignee?: User | string | null): string {
   if (!assignee) {
-    return '';
+    return 'ASSIGNEE_REMOVED: Removed assignee';
   }
-  
-  return `Unassigned from ${assignee.email}`;
+  const email = typeof assignee === 'string' ? assignee : assignee.email;
+  return `ASSIGNEE_REMOVED: removedFrom @${email}`;
 }
 
 /**

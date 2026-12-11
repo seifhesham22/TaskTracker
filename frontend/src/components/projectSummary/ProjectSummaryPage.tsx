@@ -1,9 +1,8 @@
 import { api } from '../../api';
-import type { ProjectSummaryStatus } from '../../api/types';
+import type { ProjectForecast, StatusCount as ProjectSummaryStatus } from '../../api/services/ProjectSummaryService';
 import { useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
-import Link from '@reach-ui/react-router-link';
-import TaskCard from '../projectSummary/TaskCard';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { TaskCard } from './TaskCard';
 
 /**
  * Project Progress Summary page (Figma spec: T1WOR-219)
@@ -12,7 +11,7 @@ import TaskCard from '../projectSummary/TaskCard';
  * - 680px max-width card, responsive down to 390px
  */
 
-export const STATUS_COLORS: Record<string, string> = {
+const STATUS_COLORS: Record<string, string> = {
   BACKLOG: '#EDEDED',
   TO_DO: '#5B8DE8',
   IN_PROGRESS: '#E8945B',
@@ -20,7 +19,7 @@ export const STATUS_COLORS: Record<string, string> = {
   CANCELLED: '#636363',
 };
 
-export const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Record<string, string> = {
   BACKLOG: 'Backlog',
   TO_DO: 'To do',
   IN_PROGRESS: 'In progress',
@@ -33,24 +32,13 @@ interface SummaryData {
     projectId: string;
     totalCount: number;
     subtaskCount: number;
-    statuses: readonly Omit<ProjectSummaryStatus, 'status'>[];
+    statuses: readonly ProjectSummaryStatus[];
   } | null;
-  forecast?: { status?: string; plannedFinishDate?: string; remainingTaskCount?: number };
+  forecast?: ProjectForecast | null;
 }
 
 export interface ProjectSummaryPageProps {
   projectName?: string;
-}
-
-function formatPercent(value: number): string {
-  return `${value.toFixed(2).padStart(5, '0')}%`;
-}
-
-function getStatusRowVariant(status: string, count: number, totalCount: number) {
-  if (totalCount === 0) return 'zero-work';
-  const percent = (count / totalCount) * 100;
-  if (percent === 0) return 'empty-bar';
-  return 'normal';
 }
 
 export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
@@ -83,7 +71,7 @@ export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
         throw new Error('No summary data returned');
       }
       
-      setSummaryData(data);
+      setSummaryData({ summary: data, forecast: data.forecast ?? undefined });
     } catch (error: unknown) {
       const err = error as { code?: string; message?: string };
       if (err.code === 'NOT_FOUND') {
@@ -175,14 +163,19 @@ export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
   }
 
   // State 05: Loading skeleton (never show zeros)
-  {isLoading && !summaryData && (
-    <div className="summary-loading-skeleton" data-testid="summary-loading">
-      <p className="loading-message">Loading project totals…</p>
-    </div>
-  )}
+  if (isLoading && !summaryData) {
+    return (
+      <div className="project-summary-page" data-testid="project-summary-page">
+        <div className="summary-loading-skeleton" data-testid="summary-loading">
+          <p className="loading-message">Loading project totals…</p>
+        </div>
+      </div>
+    );
+  }
 
   // Main content - States 01, 02, 03, 04, 07, 08
-  if (!isLoading && summaryData?.summary) {
+  const summary = summaryData?.summary;
+  if (!isLoading && summary) {
     return (
       <div className="project-summary-page" data-testid="project-summary-page">
         <div className="project-summary-container">
@@ -203,11 +196,11 @@ export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
               <h2 className="summary-title">{projectName || 'Website redesign'} · All boards</h2>
               
               <div className="summary-total-count" data-testid="summary-total">
-                <span className="total-value">{summaryData.summary.totalCount}</span>
+                <span className="total-value">{summary.totalCount}</span>
                 <span className="total-label">items</span>
-                {summaryData.summary.subtaskCount > 0 && (
+                {summary.subtaskCount > 0 && (
                   <>
-                    <span className="subtitle">Including {summaryData.summary.subtaskCount} subtasks</span>
+                    <span className="subtitle">Including {summary.subtaskCount} subtasks</span>
                     <span className="subtitle-text">Each item counted once</span>
                   </>
                 )}
@@ -216,7 +209,7 @@ export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
 
             {/* Five status rows - State 01 */}
             <div className="summary-status-breakdown" data-testid="summary-statuses">
-              {summaryData.summary.statuses.map((status) => (
+              {summary.statuses.map((status) => (
                 <button
                   key={status.status}
                   className="status-row"
@@ -230,14 +223,14 @@ export function ProjectSummaryPage({ projectName }: ProjectSummaryPageProps) {
                     <div 
                       className="status-bar"
                       style={{ 
-                        width: summaryData.summary.totalCount > 0 ? `${(status.count / summaryData.summary.totalCount) * 100}%` : '0',
+                        width: summary.totalCount > 0 ? `${(status.count / summary.totalCount) * 100}%` : '0',
                         minWidth: '1px',
                         backgroundColor: STATUS_COLORS[status.status]
                       }}
                     />
                   </div>
                   <span className="status-count">{status.count}</span>
-                  {summaryData.summary.totalCount > 0 ? `${(status.percent).toFixed(2)}%` : '0%'}
+                  {summary.totalCount > 0 ? `${(status.percent).toFixed(2)}%` : '0%'}
                 </button>
               ))}
             </div>

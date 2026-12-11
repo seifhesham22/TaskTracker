@@ -16,7 +16,7 @@ export function ProjectWorkspacePage() {
   const { project, accessState, reload } = useProjectWorkspace(projectId, user?.id);
   
   // Get forecast for this project (may be null if not in projectSummary)
-  const forecastDisplay = projectId ? useProjectForecast(projectId) : null;
+  const forecastDisplay = useProjectForecast(projectId ?? null);
 
   if (accessState !== 'permitted' || !project) {
     const nonPermittedState = accessState === 'permitted' ? 'unavailable' : accessState;
@@ -47,11 +47,7 @@ export function ProjectWorkspacePage() {
         {/* Project Finish Forecast Section */}
         {projectId && forecastDisplay && (
           <div className="project-forecast-section" data-testid="project-forecast-display">
-            <ProjectForecastDisplay 
-              projectId={projectId}
-              projectName={project.name}
-              forecastData={forecastDisplay}
-            />
+            <ProjectForecastDisplay projectId={projectId} />
           </div>
         )}
 

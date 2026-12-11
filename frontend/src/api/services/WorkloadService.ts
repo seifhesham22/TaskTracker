@@ -27,6 +27,7 @@ interface RawMemberWorkload {
   readonly userName: string;
   readonly role: ProjectRole;
   readonly openTaskCount: number;
+  readonly isOverloaded?: boolean;
   readonly openTasks: readonly RawWorkloadTask[];
 }
 
@@ -147,6 +148,8 @@ export class WorkloadService {
       userName: m.userName,
       role: m.role,
       openTaskCount: m.openTaskCount,
+      isOverloaded: m.isOverloaded,
+      workloadThreshold: raw.workloadThreshold,
       openTasks: m.openTasks.map(this.mapTask),
     }));
 
@@ -166,6 +169,7 @@ export class WorkloadService {
     return {
       averageOpenTasks: raw.averageOpenTasks,
       workloadThreshold: raw.workloadThreshold,
+      isOverloaded: mappedMembers.some((m) => Boolean(m.isOverloaded)),
       members: mappedMembers,
       unassigned: mappedUnassigned,
       totalOpenTasks,

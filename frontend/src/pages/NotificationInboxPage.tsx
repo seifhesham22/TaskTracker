@@ -1,57 +1,85 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { api, type Notification } from '../api';
 import { NotificationCard } from '../components/NotificationCard';
 import './NotificationInboxPage.css';
 
 export function NotificationInboxPage() {
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<
-    Array<{
-      id: string;
-      type: string;
-      createdAt: string;
-      actor?: { id: string; email: string } | null;
-      task?: {
-        id: string;
-        readableId: string;
-        title: string;
-        projectId: string;
-        projectName: string;
-        boardId: string;
-      } | null;
-      dateChanges: Array<{ field: string; oldDate?: string; newDate?: string }> | [];
-    }>
-  >([]);
+  const [notifications, setNotifications] = useState<readonly Notification[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize] = useState(20);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [hasPreviousPage, setHasPreviousPage] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchNotifications = useCallback(async () => {
-    try {
+  const loadNotifications = useCallback(
+    async (targetPage: number) => {
       setIsLoading(true);
       setError(null);
-      const result = await api.notification.fetchNotifications(page, pageSize);
-      setNotifications(result.items);
-      setTotalCount(result.totalCount);
-      setHasNextPage(result.hasNextPage);
-      setHasPreviousPage(result.hasPreviousPage);
-    } catch (err: unknown) {
-      if ((err as any).code === 'AUTH_NOT_AUTHENTICATED') {
-        navigate('/login');
-        return;
+      try {
+        const result = await api.notification.fetchNotifications(targetPage, pageSize);
+        setNotifications(result.items);
+        setTotalCount(result.totalCount);
+        setHasNextPage(result.hasNextPage);
+        setHasPreviousPage(result.hasPreviousPage);
+      } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'AUTH_NOT_AUTHENTICATED') {
+          navigate('/login');
+          return;
+        }
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'An error occurred while loading notifications.',
+        );
+      } finally {
+        setIsLoading(false);
       }
-      setError(
-        err instanceof Error ? err.message : 'An error occurred while loading notifications.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    [pageSize, navigate],
+  );
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const runInitialFetch = async () => {
+      try {
+        const result = await api.notification.fetchNotifications(page, pageSize);
+        if (!isCancelled) {
+          setNotifications(result.items);
+          setTotalCount(result.totalCount);
+          setHasNextPage(result.hasNextPage);
+          setHasPreviousPage(result.hasPreviousPage);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        if (!isCancelled) {
+          if ((err as { code?: string })?.code === 'AUTH_NOT_AUTHENTICATED') {
+            navigate('/login');
+            return;
+          }
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'An error occurred while loading notifications.',
+          );
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void runInitialFetch();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [page, pageSize, navigate]);
 
   const handleRefresh = async () => {
@@ -60,22 +88,17 @@ export function NotificationInboxPage() {
       setIsRefreshing(true);
       setError(null);
       const result = await api.notification.fetchNotifications(1, pageSize);
-      
-      // Merge by notification ID to avoid duplicates
+
       const existingIds = new Set(notifications.map((n) => n.id));
       const newNotifications = result.items.filter((n) => !existingIds.has(n.id));
-      
+
       if (newNotifications.length > 0) {
         setNotifications([...newNotifications, ...notifications]);
         setTotalCount(result.totalCount);
         setHasNextPage(result.hasNextPage);
         setHasPreviousPage(result.hasPreviousPage);
-      } else {
-        // No new notifications, restore original page
-        setPage(page);
       }
-      
-      // Show success message briefly
+
       const originalTitle = document.title;
       document.title = 'Notifications refreshed';
       setTimeout(() => {
@@ -83,39 +106,26 @@ export function NotificationInboxPage() {
       }, 2000);
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'An error occurred while refreshing notifications.',
+        err instanceof Error
+          ? err.message
+          : 'An error occurred while refreshing notifications.',
       );
     } finally {
       setIsRefreshing(false);
     }
   };
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
-
-  const handleTaskClick = async (taskId: string) => {
-    // Recheck access and navigate to task
-    try {
-      await api.board.getBoard(taskId);
-      navigate(`/projects/${task.projectId}/boards/${task.boardId}/tasks/${taskId}`);
-    } catch (err) {
-      // Access denied - navigation will be handled by the app
-      console.error('Cannot open task:', err);
+  const handleOpenTask = (taskId: string) => {
+    const matched = notifications.find((n) => n.task?.id === taskId);
+    const task = matched?.task;
+    if (task?.boardId) {
+      navigate(`/boards/${task.boardId}?taskId=${taskId}`);
+      return;
     }
-  };
-
-  const handleOpenTask = async (taskId: string) => {
-    try {
-      await api.board.getBoard(taskId);
-      navigate(`/projects/${task.projectId}/boards/${task.boardId}/tasks/${taskId}`);
-    } catch (err) {
-      console.error('Cannot open task:', err);
-    }
+    navigate(`/tasks?taskId=${taskId}`);
   };
 
   const handleBackToNotifications = () => {
-    // Restore scroll position and go back to inbox
     window.scrollTo({ top: 0, behavior: 'smooth' });
     navigate(-1);
   };
@@ -127,7 +137,7 @@ export function NotificationInboxPage() {
         <span className="notifications-subtitle">Your activity · Newest first</span>
       </header>
 
-      {isLoading && !notifications.length && (
+      {isLoading && notifications.length === 0 && (
         <div className="loading-state">
           <p>Loading your notifications…</p>
         </div>
@@ -136,7 +146,14 @@ export function NotificationInboxPage() {
       {!isLoading && error && (
         <div className="error-state">
           <h2 className="error-title">{error}</h2>
-          <button onClick={fetchNotifications}>Try again</button>
+          <button
+            type="button"
+            onClick={() => {
+              void loadNotifications(page);
+            }}
+          >
+            Try again
+          </button>
         </div>
       )}
 
@@ -152,25 +169,28 @@ export function NotificationInboxPage() {
             {notifications.map((notification) => (
               <NotificationCard
                 key={notification.id}
-                eventTitle={getEventTitle(notification.type, notification.task, notification.actor)}
-                body={getBodyText(notification)}
-                timestamp={notification.createdAt}
-                actorName={getActorName(notification.actor)}
-                task={notification.task}
-                notificationId={notification.id}
-                isActive={!isRefreshing}
+                event={{
+                  ...notification,
+                  eventTitle: getEventTitle(
+                    notification.type,
+                    notification.task,
+                    notification.actor,
+                  ),
+                  body: getBodyText(notification),
+                }}
                 onOpenTask={handleOpenTask}
-                onClick={() => {}}
               />
             ))}
           </div>
 
           <div className="pagination-controls">
             <span className="pagination-info">
-              Showing {Math.min((page - 1) * pageSize + 1, totalCount)}–{Math.min(page * pageSize, totalCount)} of {totalCount} notifications
+              Showing {Math.min((page - 1) * pageSize + 1, totalCount)}–
+              {Math.min(page * pageSize, totalCount)} of {totalCount} notifications
             </span>
             <div className="pagination-buttons">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={!hasPreviousPage || isRefreshing}
                 className="pagination-button"
@@ -178,13 +198,8 @@ export function NotificationInboxPage() {
                 Older
               </button>
               <button
-                onClick={() => setPage((p) => {
-                  const nextPage = p + 1;
-                  if (nextPage <= Math.ceil(totalCount / pageSize)) {
-                    fetchNotifications();
-                  }
-                  return nextPage;
-                })}
+                type="button"
+                onClick={() => setPage((p) => p + 1)}
                 disabled={!hasNextPage || isRefreshing}
                 className="pagination-button"
               >
@@ -195,6 +210,7 @@ export function NotificationInboxPage() {
 
           <div className="refresh-section">
             <button
+              type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
               className="refresh-button"
@@ -218,8 +234,8 @@ export function NotificationInboxPage() {
 
 function getEventTitle(
   type: string,
-  task: { title?: string } | null,
-  actor: { email?: string } | null,
+  task: Notification['task'],
+  actor: Notification['actor'],
 ): string {
   const baseTitles: Record<string, string> = {
     TASK_ASSIGNED: 'You were assigned a task',
@@ -233,7 +249,6 @@ function getEventTitle(
     BOARD_CREATED: 'A board was created',
   };
 
-  // Access redaction cases
   if (!task && !actor) {
     return 'Task assignment update';
   }
@@ -245,46 +260,31 @@ function getEventTitle(
   return baseTitles[type] || `${type} notification`;
 }
 
-function getBodyText(notification: any): string | null {
+function getBodyText(notification: Notification): string | null {
   if (!notification.task) {
     return null;
   }
 
   const task = notification.task;
-  
-  // Task deleted while membership remains
   if (!task.title && !task.readableId) {
     return null;
   }
 
-  // Date changes for TASK_DATES_CHANGED
   if (notification.type === 'TASK_DATES_CHANGED' && notification.dateChanges.length > 0) {
-    const changes = notification.dateChanges.map((dc: any) => {
-      const field = dc.field;
-      const oldDate = dc.oldDate || 'Not set';
-      const newDate = dc.newDate || 'Not set';
-      return `${field} changed from ${oldDate} to ${newDate}`;
-    }).join(', ');
+    const changes = notification.dateChanges
+      .map((dc) => {
+        const field = dc.field;
+        const oldDate = dc.oldDate || 'Not set';
+        const newDate = dc.newDate || 'Not set';
+        return `${field} changed from ${oldDate} to ${newDate}`;
+      })
+      .join(', ');
     return `Task dates: ${changes}`;
   }
 
-  // Default body based on task info
   if (task.title) {
     return `Task "${task.title}" (${task.readableId})`;
   }
 
   return null;
-}
-
-function getActorName(actor: { email?: string } | null): string | null {
-  if (!actor) {
-    return null;
-  }
-  
-  // Actor account unavailable
-  if (!actor.email) {
-    return 'Anonymous';
-  }
-
-  return actor.email.split('@')[0];
 }

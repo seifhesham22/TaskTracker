@@ -590,12 +590,11 @@ export class BoardService {
     );
 
     if (result.errors && result.errors.length > 0) {
-      const firstError = result.errors[0];
-      throw new ApiError(firstError.message || 'Failed to delete subtask.', firstError.extensions?.code);
+      throw BoardService.createApiErrorFromGraphQl(result.errors);
     }
 
     if (!result.data?.deleteSubtask) {
-      throw new ApiError('Delete subtask operation failed. No data returned.');
+      throw new ApiError('Delete subtask operation failed. No data returned.', 500, null);
     }
 
     return this.mapRawTask(result.data.deleteSubtask);

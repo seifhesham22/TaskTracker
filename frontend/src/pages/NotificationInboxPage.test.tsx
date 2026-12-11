@@ -1,12 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api';
+import { api, type Notification } from '../api';
 import { AuthProvider } from '../auth/AuthContext';
 import { defaultTokenStorage } from '../auth/TokenStorage';
 import { routes } from '../app/routes';
-import { NotificationInboxPage } from './NotificationInboxPage';
 
 function renderNotificationInbox(initialEntry = '/notifications') {
   const router = createMemoryRouter(routes, { initialEntries: [initialEntry] });
@@ -60,7 +58,7 @@ describe('NotificationInboxPage', () => {
   });
 
   it('renders notification cards with newest-first order', async () => {
-    const mockNotifications = [
+    const mockNotifications: Notification[] = [
       {
         id: '1',
         type: 'TASK_ASSIGNED',
@@ -175,7 +173,7 @@ describe('NotificationInboxPage', () => {
   });
 
   it('shows redaction notice for removed project access', async () => {
-    const mockNotification = {
+    const mockNotification: Notification = {
       id: '1',
       type: 'TASK_ASSIGNED',
       createdAt: '2026-12-10T10:00:00Z',
@@ -271,7 +269,7 @@ describe('NotificationInboxPage', () => {
   });
 
   it('shows refresh success message', async () => {
-    const mockNotifications = [
+    const mockNotifications: Notification[] = [
       {
         id: 'new-1',
         type: 'TASK_ASSIGNED',

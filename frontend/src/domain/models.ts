@@ -307,16 +307,18 @@ export interface MemberWorkloadItem {
   readonly userName: string;
   readonly role: ProjectRole;
   readonly openTaskCount: number;
+  readonly isOverloaded?: boolean;
+  readonly workloadThreshold?: number;
   readonly openTasks: readonly WorkloadTaskItem[];
 }
 
 export interface ProjectWorkloadData {
   readonly averageOpenTasks: number;
-  readonly workloadThreshold: number;
+  readonly workloadThreshold?: number;
   readonly members: readonly MemberWorkloadItem[];
   readonly unassigned: readonly WorkloadTaskItem[];
   readonly totalOpenTasks: number;
-  readonly isOverloaded: boolean;
+  readonly isOverloaded?: boolean;
 }
 
 export interface ProjectSummary {

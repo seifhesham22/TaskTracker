@@ -1,4 +1,4 @@
-import type React from 'react';
+import { useState, type ChangeEvent } from 'react';
 
 export interface WorkloadThresholdEditorProps {
   readonly currentThreshold: number;
@@ -22,9 +22,9 @@ export function WorkloadThresholdEditor({
   isSaving,
   saveError,
 }: WorkloadThresholdEditorProps) {
-  const [thresholdValue, setThresholdValue] = React.useState(currentThreshold);
+  const [thresholdValue, setThresholdValue] = useState<number | ''>(currentThreshold);
 
-  const handleThresholdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleThresholdChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     // Allow empty string for initial render or clearing
     if (value === '') {

@@ -206,7 +206,7 @@ export function ProjectWorkloadPage() {
             {viewMode === 'edit_threshold' && !isLoading && !error && data && (
               <div className="workload-drilldown-container" data-testid="workload-threshold-edit-container">
                 <WorkloadThresholdEditor
-                  currentThreshold={data.workloadThreshold}
+                  currentThreshold={data.workloadThreshold ?? 3}
                   onSave={() => setViewMode('overview')}
                   onCancel={() => setViewMode('overview')}
                 />

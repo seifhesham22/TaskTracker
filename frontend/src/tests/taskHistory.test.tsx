@@ -1,27 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect } from 'vitest'
 import type { TaskHistoryEntry, TaskFieldChange } from '../api/types'
 import { formatFieldChange, formatDateForDisplay } from '../utils/taskHistory'
-
-// Mock components - in real scenario these would import actual components
-const mockTaskHistoryEntry: TaskHistoryEntry = {
-  id: 'history-1',
-  taskId: 'TASK-123',
-  createdAt: '2024-01-15T10:30:00Z',
-  actor: {
-    email: 'john@example.com',
-    name: 'John Doe',
-  },
-  changes: [
-    {
-      field: 'STATUS',
-      oldValue: 'IN_PROGRESS',
-      newValue: 'DONE',
-      assignee: null,
-    },
-  ],
-}
 
 describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not set null values', () => {
   describe('formatFieldChange utility function', () => {
@@ -38,13 +17,6 @@ describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not
     })
 
     it('handles multiple field changes', () => {
-      const fieldChanges: TaskFieldChange[] = [
-        { field: 'TITLE', oldValue: 'Old Title', newValue: 'New Title', assignee: null },
-        { field: 'DESCRIPTION', oldValue: 'Not set', newValue: 'Task description text', assignee: null },
-        { field: 'PRIORITY', oldValue: null, newValue: null, assignee: null },
-      ]
-
-      // Verify formatting handles null values correctly
       const priorityChange = formatFieldChange({ field: 'PRIORITY', oldValue: null, newValue: null, assignee: null })
       expect(priorityChange).toContain('PRIORITY')
       expect(priorityChange).toContain('Not set')
@@ -54,8 +26,8 @@ describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not
       const assigneeAddedChange: TaskFieldChange = {
         field: 'ASSIGNEE_ADDED',
         oldValue: null,
-        newValue: { email: 'jane@example.com', name: 'Jane Smith' },
-        assignee: { email: 'jane@example.com', name: 'Jane Smith' },
+        newValue: 'jane@example.com',
+        assignee: { id: 'u-jane', email: 'jane@example.com' },
       }
 
       const formatted = formatFieldChange(assigneeAddedChange)
@@ -67,7 +39,7 @@ describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not
     it('handles ASSIGNEE_REMOVED scenario (object to null)', () => {
       const assigneeRemovedChange: TaskFieldChange = {
         field: 'ASSIGNEE_REMOVED',
-        oldValue: { email: 'john@example.com', name: 'John Doe' },
+        oldValue: 'john@example.com',
         newValue: null,
         assignee: null,
       }
@@ -79,24 +51,23 @@ describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not
     })
 
     it('handles assignee null check correctly (no inverted logic)', () => {
-      // Test case: field changed but assignee is still the same (no removal)
       const fieldChange: TaskFieldChange = {
         field: 'STATUS',
         oldValue: 'IN_PROGRESS',
         newValue: 'TODO',
-        assignee: { email: 'jane@example.com', name: 'Jane Smith' },
+        assignee: { id: 'u-jane', email: 'jane@example.com' },
       }
 
       const formatted = formatFieldChange(fieldChange)
       expect(formatted).toContain('STATUS')
-      expect(formatted).not.toContain('removedFrom') // Not a removal case
+      expect(formatted).not.toContain('removedFrom')
     })
 
     it('handles PRIORITY field with null values correctly', () => {
       const priorityChange1: TaskFieldChange = {
         field: 'PRIORITY',
         oldValue: null,
-        newValue: 3,
+        newValue: '3',
         assignee: null,
       }
 
@@ -106,7 +77,7 @@ describe('TaskHistory Utilities - Multi-field diffs, Assignee null handling, Not
 
       const priorityChange2: TaskFieldChange = {
         field: 'PRIORITY',
-        oldValue: 2,
+        oldValue: '2',
         newValue: null,
         assignee: null,
       }
@@ -163,7 +134,7 @@ describe('Task History Pagination with ID Deduplication', () => {
 
   const mockHistoryEntriesPage2: TaskHistoryEntry[] = [
     createMockEntry({ id: 'history-3', createdAt: '2024-01-17T09:00:00Z', changes: [{ field: 'DESCRIPTION', oldValue: null, newValue: 'New description', assignee: null }] }),
-    createMockEntry({ id: 'history-4', createdAt: '2024-01-18T14:30:00Z', changes: [{ field: 'PRIORITY', oldValue: 3, newValue: 2, assignee: null }] }),
+    createMockEntry({ id: 'history-4', createdAt: '2024-01-18T14:30:00Z', changes: [{ field: 'PRIORITY', oldValue: '3', newValue: '2', assignee: null }] }),
   ]
 
   function createMockEntry(entry: Partial<TaskHistoryEntry>): TaskHistoryEntry {
@@ -222,6 +193,7 @@ describe('Task History States - Empty 90-day retention', () => {
   it('retains entries up to 90-day window', () => {
     const entryWithinRetention: TaskHistoryEntry = {
       id: 'history-1',
+      taskId: 'TASK-123',
       createdAt: new Date(Date.now() - 50 * 60 * 60 * 24 * 1000).toISOString(), // ~3 days old
       actor: null,
       changes: [],
@@ -285,11 +257,10 @@ describe('Task History States - Archived Banner & Not Found Redaction', () => {
   })
 
   it('handles NOT_FOUND scenario when querying non-existent task', () => {
-    const notFoundError: Error = {
-      name: 'GraphQLError',
-      message: 'Task with id: TASK-999 not found',
-      graphQLMessage: 'TaskHistoryEntry_NOT_FOUND',
-    }
+    const notFoundError: Error & { graphQLMessage?: string } = Object.assign(
+      new Error('Task with id: TASK-999 not found'),
+      { name: 'GraphQLError', graphQLMessage: 'TaskHistoryEntry_NOT_FOUND' },
+    )
 
     expect(notFoundError.graphQLMessage).toBe('TaskHistoryEntry_NOT_FOUND')
   })
@@ -312,11 +283,11 @@ describe('Task History Component Integration Tests (Placeholder)', () => {
       id: 'history-1',
       taskId: 'TASK-123',
       createdAt: '2024-01-15T10:30:00Z',
-      actor: { email: 'john@example.com', name: 'John Doe' },
+      actor: { id: 'u-1', email: 'john@example.com' },
       changes: [
         { field: 'STATUS', oldValue: null, newValue: null, assignee: null },
         { field: 'TITLE', oldValue: 'Old Title', newValue: 'New Title', assignee: null },
-        { field: 'PRIORITY', oldValue: 3, newValue: 2, assignee: null },
+        { field: 'PRIORITY', oldValue: '3', newValue: '2', assignee: null },
       ],
     }
 

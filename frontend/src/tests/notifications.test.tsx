@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NotificationCard } from '../components/NotificationCard'
+import type { NotificationTask } from '../api'
+import type { NotificationUser } from '../api/types'
 
 // Mock onOpenTask and onOpenPrerequisite handlers
 const mockOnOpenTask = vi.fn()
@@ -9,7 +11,11 @@ const mockOnOpenPrerequisite = vi.fn()
 
 describe('NotificationCard', () => {
   // Test data for notification events matching backend GraphQL contract
-  const createMockEvent = (eventType: string, actor?: any, task?: any) => ({
+  const createMockEvent = (
+    eventType: string,
+    actor?: NotificationUser | null,
+    task?: NotificationTask | null,
+  ) => ({
     eventType,
     createdAt: '2024-01-15T10:30:00Z',
     eventTitle: undefined as string | undefined,
@@ -229,6 +235,14 @@ describe('NotificationCard', () => {
       const mockActor2 = {
         id: 'user-456',
         email: 'jane@example.com',
+      }
+      const mockTask = {
+        id: 'task-456',
+        readableId: 'TASK-456',
+        title: 'Fix login bug',
+        projectId: 'project-1',
+        projectName: 'Project Alpha',
+        boardId: 'board-1',
       }
       const event2 = createMockEvent('TASK_ASSIGNED', mockActor2, mockTask)
 

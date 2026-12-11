@@ -1,40 +1,68 @@
+/** @jsxImportSource @emotion/react */
 import { css } from '@emotion/react';
-import type { NotificationEvent, NotificationDateChange } from '../../api';
+import type {
+  Notification,
+  NotificationDateChange,
+  NotificationEvent,
+  NotificationTask,
+} from '../api';
+import type { NotificationUser } from '../api/types';
 
 /**
  * US-34 Notification Card Component
- * 
- * Handles all 15 event states:
- * - States 01-06: Assignment & dependency cards with event titles, timestamps, action buttons
- * - State 04: BLOCKING_TASK_COMPLETED helper banner
- * - State 07: Missing actor handling (displays "Anonymous")
- * - State 08: Navigate to saved task view
- * - State 09: Target inaccessible redaction
- * - States 10-12: Loading, query failed, archived project states
- * - State 13: Date change notification with START_DATE/DUE_DATE formatting (US-22)
+ *
+ * Handles assignment, dependency, redacted/archived, and date-change notification states.
  */
 
 type NotificationCardState = 'active' | 'pending' | 'archived';
 
-export interface NotificationCardProps {
-  event: NotificationEvent;
-  onOpenTask?: (taskId: string) => void;
-  onOpenPrerequisite?: (taskId: string) => void;
+interface DateChangeDisplayItem {
+  readonly field?: 'START_DATE' | 'DUE_DATE';
+  readonly oldDate?: string | null;
+  readonly newDate?: string | null;
+  readonly startDate?: string | null;
+  readonly newStartDate?: string | null;
+  readonly dueDate?: string | null;
+  readonly newDueDate?: string | null;
 }
 
-/**
- * State machine to determine notification display state and interactions
- */
-function getNotificationState(
-  event: NotificationEvent,
-): {
+export interface NotificationCardEvent {
+  readonly id?: string;
+  readonly type?: string;
+  readonly eventType?: string;
+  readonly createdAt?: string;
+  readonly eventTitle?: string;
+  readonly body?: string | null;
+  readonly isActive?: boolean;
+  readonly projectId?: string;
+  readonly actor?: NotificationUser | null;
+  readonly task?: NotificationTask | null;
+  readonly dateChanges?:
+    | readonly NotificationDateChange[]
+    | readonly DateChangeDisplayItem[]
+    | NotificationEvent['dateChanges'];
+}
+
+export interface NotificationCardProps {
+  readonly event: NotificationCardEvent | Notification | NotificationEvent;
+  readonly onOpenTask?: (taskId: string) => void;
+  readonly onOpenPrerequisite?: (taskId: string) => void;
+}
+
+function getEventKind(event: NotificationCardEvent): string {
+  return event.eventType || event.type || '';
+}
+
+function getNotificationState(event: NotificationCardEvent): {
   state: NotificationCardState;
   showFullDetails: boolean;
   shouldNavigateToSavedView: boolean;
   isArchivedProject: boolean;
 } {
-  // State 09: Target task/project no longer accessible
-  if (!event.task || !event.projectId || event.projectId.startsWith('archived')) {
+  const kind = getEventKind(event);
+  const projectId = event.projectId ?? event.task?.projectId;
+
+  if (!event.task || !projectId || projectId.startsWith('archived')) {
     return {
       state: 'archived',
       showFullDetails: false,
@@ -43,18 +71,7 @@ function getNotificationState(
     };
   }
 
-  // State 13: Date change notification (TASK_DATES_CHANGED) - special handling
-  if (event.type === 'TASK_DATES_CHANGED') {
-    return {
-      state: 'active',
-      showFullDetails: true,
-      shouldNavigateToSavedView: false, // Navigate to task details instead
-      isArchivedProject: false,
-    };
-  }
-
-  // State 08: Blocking task completion with navigation to saved view
-  if (event.eventType === 'BLOCKING_TASK_DONE' && event.task) {
+  if (kind === 'TASK_DATES_CHANGED') {
     return {
       state: 'active',
       showFullDetails: true,
@@ -63,7 +80,15 @@ function getNotificationState(
     };
   }
 
-  // State 07: Event with missing actor (actor === null or actor.id refers to anonymous user)
+  if (kind === 'BLOCKING_TASK_DONE' && event.task) {
+    return {
+      state: 'active',
+      showFullDetails: true,
+      shouldNavigateToSavedView: false,
+      isArchivedProject: false,
+    };
+  }
+
   if (!event.actor || event.actor.id === 'anonymous') {
     return {
       state: 'active',
@@ -73,23 +98,19 @@ function getNotificationState(
     };
   }
 
-  // States 01-06 & default: All active states for assignment and dependency cards
   return {
     state: 'active',
-    showFullDetails: event.eventType !== 'BLOCKING_TASK_COMPLETED',
+    showFullDetails: kind !== 'BLOCKING_TASK_COMPLETED',
     shouldNavigateToSavedView: true,
     isArchivedProject: false,
   };
 }
 
-/**
- * Main notification card container with responsive breakpoints 390px-680px
- */
 const cardContainerCss = (isArchived: boolean) => css`
   display: flex;
   width: 100%;
   min-height: 96px;
-  padding: 8px 8px 8px calc(12px + var(--gap-half));
+  padding: 8px 8px 8px calc(12px + var(--gap-half, 4px));
   box-sizing: border-box;
   background-color: ${isArchived ? '#F5F5F5' : '#FFFFFF'};
   border-top-left-radius: 4px;
@@ -99,97 +120,80 @@ const cardContainerCss = (isArchived: boolean) => css`
   position: relative;
 `;
 
-/**
- * Card content area for text and actions
- */
 const cardContentCss = css`
   display: flex;
+  flex: 1;
   min-width: 0;
+  flex-direction: column;
   justify-content: space-between;
   padding: 8px 4px 8px 12px;
   box-sizing: border-box;
 `;
 
-/**
- * Card header with actor name
- */
 const cardHeaderCss = css`
   flex: 0 0 auto;
   width: 100%;
 `;
 
-/**
- * Actor name for events with an actor (states 01-06, 08)
- */
 const actorNameCss = css`
   font-weight: 600;
   font-family: 'Geist', system-ui, -apple-system, sans-serif;
   color: #0A0A0A;
 `;
 
-/**
- * Placeholder label for events without an actor (state 07)
- */
-const anonymousLabelCss = css`
-  font-weight: 600;
-  font-family: 'Geist', system-ui, -apple-system, sans-serif;
-  color: #FFFFFF;
-  background-color: var(--geist-foreground-subtle);
-  padding: 2px 8px;
-  border-radius: 12px;
-`;
-
-/**
- * Card body for event details
- */
 const cardBodyCss = css`
   display: flex;
   flex-direction: column;
   gap: 4px;
 `;
 
-/**
- * Event title styling (states 01-06, 08)
- */
 const eventTitleCss = css`
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   color: #0A0A0A;
 `;
 
-/**
- * Event body/text styling
- */
 const eventBodyCss = css`
   font-size: 14px;
   line-height: 20px;
   color: #636363;
 `;
 
-/**
- * Format date for display - handles null → "Not set", ISO 8601 formatting
- */
-function formatNotificationDate(dateValue: string | null): string {
-  if (dateValue === null) {
+const cardFooterCss = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+`;
+
+const actionButtonCss = css`
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #171717;
+  background-color: #171717;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+`;
+
+function formatNotificationDate(dateValue: string | null | undefined): string {
+  if (!dateValue) {
     return 'Not set';
   }
-  
-  // Parse the date and format as calendar day
+
   const date = new Date(dateValue);
   if (isNaN(date.getTime())) {
     return 'Not set';
   }
-  
-  // Format with YYYY-MM-DD pattern to avoid timezone drift
+
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   const day = String(date.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
-/**
- * Helper banner for BLOCKING_TASK_COMPLETED (state 04)
- */
 const helperBannerCss = css`
   display: inline-flex;
   align-items: center;
@@ -199,9 +203,6 @@ const helperBannerCss = css`
   padding: 4px 8px;
 `;
 
-/**
- * Date change row styling (START_DATE and DUE_DATE)
- */
 const dateRowCss = css`
   display: flex;
   align-items: center;
@@ -209,84 +210,25 @@ const dateRowCss = css`
   font-size: 13px;
 `;
 
-/**
- * Date label styling (Before/After labels for START_DATE/DUE_DATE)
- */
 const dateLabelCss = css`
   font-weight: 600;
   color: #0A0A0A;
 `;
 
-/**
- * Date value styling with different colors for old vs new dates
- */
 const dateValueCss = css`
   font-family: 'Geist', monospace;
   padding: 2px 4px;
   border-radius: 2px;
 `;
 
-/**
- * Old date styling (strikethrough for clarity)
- */
 const oldDateCss = css`
   color: #636363;
   text-decoration: line-through;
 `;
 
-/**
- * New date styling with success green
- */
 const newDateCss = css`
   color: #171717;
   font-weight: 500;
-`;
-
-/**
- * Warning icon for helper banner
- */
-const warningIconCss = css`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  border-radius: 8px;
-  background-color: #3B82F6;
-`;
-
-/**
- * Date value styling with different colors for old vs new dates
- */
-const dateValueCss = css`
-  font-family: 'Geist', monospace;
-  padding: 2px 4px;
-  border-radius: 2px;
-`;
-
-/**
- * Old date styling (strikethrough for clarity)
- */
-const oldDateCss = css`
-  color: #636363;
-  text-decoration: line-through;
-`;
-
-/**
- * New date styling with success green
- */
-const newDateCss = css`
-  color: #171717;
-  font-weight: 500;
-`;
-
-/**
- * Main notification card container with responsive breakpoints 390px-680px
- */
-const cardContainerCss = (isArchived: boolean) => css`
-  background-color: #EDEDED;
-  border-radius: 4px;
 `;
 
 const skeletonBlockCss = css`
@@ -302,21 +244,38 @@ const skeletonLineCss = css`
   border-radius: 4px;
 `;
 
+const defaultTitleForKind = (kind: string): string => {
+  switch (kind) {
+    case 'TASK_ASSIGNED':
+      return 'Assigned to';
+    case 'TASK_UNASSIGNED':
+      return 'Unassigned from';
+    case 'BLOCKING_TASK_DONE':
+    case 'BLOCKING_TASK_COMPLETED':
+      return 'Prerequisite completed';
+    case 'BLOCKING_TASK_REOPENED':
+      return 'Prerequisite reopened';
+    case 'TASK_DATES_CHANGED':
+      return 'Task dates changed';
+    default:
+      return kind || 'Notification';
+  }
+};
+
 export function NotificationCard({
   event,
   onOpenTask,
   onOpenPrerequisite,
 }: NotificationCardProps) {
-  const state = getNotificationState(event);
+  const cardEvent = event as NotificationCardEvent;
+  const kind = getEventKind(cardEvent);
+  const state = getNotificationState(cardEvent);
 
-  // Handle loading states (states 10-12)
   if (state.state === 'pending') {
     return (
       <div css={cardContainerCss(false)}>
         <div css={cardContentCss}>
-          <div css={cardHeaderCss}>
-            Loading...
-          </div>
+          <div css={cardHeaderCss}>Loading...</div>
           <div css={skeletonBlockCss}>
             <div css={skeletonLineCss} />
             <div css={skeletonLineCss} />
@@ -326,7 +285,6 @@ export function NotificationCard({
     );
   }
 
-  // Handle archived project state (state 12)
   if (state.isArchivedProject) {
     return (
       <div
@@ -334,19 +292,20 @@ export function NotificationCard({
         role="article"
         aria-label="Archived project notification"
         tabIndex={-1}
-        onClick={undefined}
       >
         <div css={cardContentCss}>
           <div css={cardHeaderCss}>
-            <span style={{
-              display: 'inline-block',
-              marginTop: '4px',
-              padding: '4px 8px',
-              backgroundColor: 'rgba(99, 99, 99, 0.1)',
-              color: '#636363',
-              fontSize: '12px',
-              borderRadius: '4px'
-            }}>
+            <span
+              css={css`
+                display: inline-block;
+                margin-top: 4px;
+                padding: 4px 8px;
+                background-color: rgba(99, 99, 99, 0.1);
+                color: #636363;
+                font-size: 12px;
+                border-radius: 4px;
+              `}
+            >
               Updates from archived projects can still be opened while you are a member.
             </span>
           </div>
@@ -355,97 +314,133 @@ export function NotificationCard({
     );
   }
 
-  // Handle TASK_DATES_CHANGED notification (state 13) - US-22
-  if (event.eventType === 'TASK_DATES_CHANGED') {
+  const dateChangesArray: readonly DateChangeDisplayItem[] = Array.isArray(
+    cardEvent.dateChanges
+  )
+    ? (cardEvent.dateChanges as readonly DateChangeDisplayItem[])
+    : [];
+
+  if (kind === 'TASK_DATES_CHANGED') {
+    const startChange = dateChangesArray.find(
+      (d) => d.field === 'START_DATE' || d.startDate !== undefined
+    );
+    const dueChange = dateChangesArray.find(
+      (d) => d.field === 'DUE_DATE' || d.dueDate !== undefined
+    );
+    const hasBothDatesChanged = Boolean(startChange && dueChange);
+
     return (
       <div
-        css={cardContainerCss(false)}
+        css={[
+          cardContainerCss(false),
+          css`
+            cursor: pointer;
+          `,
+        ]}
         role="article"
         aria-label="Task dates changed notification"
-        onClick={() => event.task?.id ? onOpenTask(event.task.id) : undefined}
+        onClick={() => {
+          if (cardEvent.task?.id && onOpenTask) {
+            onOpenTask(cardEvent.task.id);
+          }
+        }}
         tabIndex={0}
-        style={{ cursor: 'pointer' }}
       >
         <div css={cardContentCss}>
           <div css={cardHeaderCss}>
-            {/* Title "Task dates changed" per Figma */}
-            <span style={{
-              fontWeight: '600',
-              fontFamily: "'Geist', system-ui, -apple-system, sans-serif",
-              fontSize: '14px',
-              color: '#0A0A0A'
-            }}>Task dates changed</span>
+            <span
+              css={css`
+                font-weight: 600;
+                font-family: 'Geist', system-ui, -apple-system, sans-serif;
+                font-size: 14px;
+                color: #0A0A0A;
+              `}
+            >
+              Task dates changed
+            </span>
 
-            {/* Timestamp */}
-            <time dateTime={event.createdAt || new Date().toISOString()} style={{
-              marginLeft: '8px',
-              color: '#636363',
-              fontSize: '12px',
-              fontFamily: "'Geist', system-ui, -apple-system, sans-serif"
-            }}>
-              {new Date(event.createdAt || new Date().toISOString()).toLocaleString(undefined, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
+            <time
+              dateTime={cardEvent.createdAt || new Date().toISOString()}
+              css={css`
+                margin-left: 8px;
+                color: #636363;
+                font-size: 12px;
+                font-family: 'Geist', system-ui, -apple-system, sans-serif;
+              `}
+            >
+              {new Date(cardEvent.createdAt || new Date().toISOString()).toLocaleString(
+                undefined,
+                {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }
+              )}
             </time>
           </div>
 
           <div css={cardBodyCss}>
-            {/* START_DATE row */}
-            {event.dateChanges?.some(d => d.startDate !== null) && (
+            {startChange && (
               <div css={dateRowCss}>
                 <span css={dateLabelCss}>Before</span>
-                <span css={{ ...dateValueCss, ...oldDateCss }}>
-                  {formatNotificationDate(event.dateChanges?.[0]?.startDate || null)}
+                <span css={[dateValueCss, oldDateCss]}>
+                  {formatNotificationDate(startChange.oldDate ?? startChange.startDate)}
                 </span>
-                <span css={{ color: '#EDEDED' }}>&rarr;</span>
-                <span css={{ ...dateValueCss, ...newDateCss }}>
-                  {formatNotificationDate(event.dateChanges?.[0]?.newStartDate || null)}
+                <span css={css`color: #EDEDED;`}>&rarr;</span>
+                <span css={[dateValueCss, newDateCss]}>
+                  {formatNotificationDate(
+                    startChange.newDate ?? startChange.newStartDate
+                  )}
                 </span>
               </div>
             )}
 
-            {/* DUE_DATE row */}
-            {event.dateChanges?.some(d => d.dueDate !== null) && (
+            {dueChange && (
               <div css={dateRowCss}>
                 <span css={dateLabelCss}>Due date</span>
-                <span css={{ ...dateValueCss, ...oldDateCss }}>
-                  {formatNotificationDate(event.dateChanges?.[1]?.dueDate || null)}
+                <span css={[dateValueCss, oldDateCss]}>
+                  {formatNotificationDate(dueChange.oldDate ?? dueChange.dueDate)}
                 </span>
-                <span css={{ color: '#EDEDED' }}>&rarr;</span>
-                <span css={{ ...dateValueCss, ...newDateCss }}>
-                  {formatNotificationDate(event.dateChanges?.[1]?.newDueDate || null)}
+                <span css={css`color: #EDEDED;`}>&rarr;</span>
+                <span css={[dateValueCss, newDateCss]}>
+                  {formatNotificationDate(dueChange.newDate ?? dueChange.newDueDate)}
                 </span>
               </div>
             )}
 
-            {/* Combined display when both dates changed in one edit - show single row */}
-            {event.dateChanges?.some(d => d.startDate !== null) && 
-             event.dateChanges?.some(d => d.dueDate !== null) && (
-              <span css={{
-                marginTop: '4px',
-                fontSize: '12px',
-                color: '#636363'
-              }}>Both dates changed in one edit</span>
+            {hasBothDatesChanged && (
+              <span
+                css={css`
+                  margin-top: 4px;
+                  font-size: 12px;
+                  color: #636363;
+                `}
+              >
+                Both dates changed in one edit
+              </span>
             )}
 
-            {/* Empty state - no date changes detected */}
-            {(!event.dateChanges?.[0] || !event.dateChanges?.[0].startDate) && (
-              <span css={{
-                fontSize: '13px',
-                color: '#636363'
-              }}>No date changes detected</span>
+            {!startChange && !dueChange && (
+              <span
+                css={css`
+                  font-size: 13px;
+                  color: #636363;
+                `}
+              >
+                No date changes detected
+              </span>
             )}
           </div>
         </div>
 
         <div css={cardFooterCss}>
-          {/* Action button to navigate to task details */}
-          {event.task?.id ? (
+          {cardEvent.task?.id && onOpenTask ? (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenTask(event.task.id);
+                if (cardEvent.task?.id) {
+                  onOpenTask(cardEvent.task.id);
+                }
               }}
               css={actionButtonCss}
             >
@@ -457,102 +452,127 @@ export function NotificationCard({
     );
   }
 
-  // Active states (01-09)
+  const displayTitle = cardEvent.eventTitle || defaultTitleForKind(kind);
+  const isActive = cardEvent.isActive !== false;
+
   return (
     <div
-      css={cardContainerCss(false)}
+      css={[
+        cardContainerCss(false),
+        css`
+          opacity: ${isActive ? 1 : 0.5};
+        `,
+      ]}
       role="article"
-      aria-label={event.eventType}
-      onClick={onOpenTask ? () => onOpenTask(event.task?.id || '') : undefined}
+      aria-label={kind || 'Notification'}
+      onClick={
+        onOpenTask && cardEvent.task?.id
+          ? () => onOpenTask(cardEvent.task!.id)
+          : undefined
+      }
       tabIndex={onOpenTask ? 0 : -1}
-      style={{ opacity: event.isActive ? 1 : 0.5 }}
     >
       <div css={cardContentCss}>
         <div css={cardHeaderCss}>
-          {/* States 01-06, 08: Actor name (using correct GraphQL contract field) */}
-          {event.actor && event.actor.id !== 'anonymous' ? (
-            <span css={actorNameCss}>{event.actor.email}</span>
+          {cardEvent.actor && cardEvent.actor.id !== 'anonymous' ? (
+            <span css={actorNameCss}>@{cardEvent.actor.email}</span>
           ) : (
-            /* State 07: Anonymous actor placeholder */
-            <span style={{
-              fontWeight: '600',
-              fontFamily: "'Geist', system-ui, -apple-system, sans-serif",
-              backgroundColor: 'var(--geist-foreground-subtle)',
-              padding: '2px 8px',
-              borderRadius: '12px',
-              color: '#FFFFFF'
-            }}>Anonymous</span>
+            <span
+              css={css`
+                font-weight: 600;
+                font-family: 'Geist', system-ui, -apple-system, sans-serif;
+                background-color: #636363;
+                padding: 2px 8px;
+                border-radius: 12px;
+                color: #FFFFFF;
+              `}
+            >
+              Anonymous
+            </span>
           )}
 
-          {/* Event title (states 01-06, 08) */}
-          {event.eventTitle ? (
-            <span css={eventTitleCss}>{event.eventTitle}</span>
-          ) : null}
+          {displayTitle ? <span css={eventTitleCss}> {displayTitle}</span> : null}
         </div>
 
         <div css={cardBodyCss}>
-          {/* Event body (states 01-06, 08) */}
-          {event.body ? (
-            <span css={eventBodyCss}>{event.body}</span>
+          {cardEvent.body ? (
+            <span css={eventBodyCss}>{cardEvent.body}</span>
+          ) : cardEvent.task ? (
+            <span css={eventBodyCss}>
+              {cardEvent.task.readableId} · {cardEvent.task.title}
+            </span>
           ) : null}
 
-          {/* State 04: BLOCKING_TASK_COMPLETED with helper banner */}
-          {event.eventType === 'BLOCKING_TASK_COMPLETED' && (
+          {kind === 'BLOCKING_TASK_COMPLETED' && (
             <div css={helperBannerCss}>
-              <span style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '8px', backgroundColor: '#3B82F6' }}>⚠️</span>
+              <span
+                css={css`
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 20px;
+                  height: 20px;
+                  border-radius: 8px;
+                  background-color: #3B82F6;
+                  color: #FFFFFF;
+                  font-size: 11px;
+                `}
+              >
+                !
+              </span>
               <span css={eventBodyCss}>
                 Other prerequisites may still block your work.
               </span>
             </div>
           )}
 
-          {/* State 08: Navigate to saved task view */}
-          {onOpenPrerequisite && event.task?.id ? (
+          {onOpenPrerequisite && cardEvent.task?.id ? (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenPrerequisite(event.task.id);
+                if (cardEvent.task?.id) {
+                  onOpenPrerequisite(cardEvent.task.id);
+                }
               }}
               css={actionButtonCss}
             >
-              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>View Task</span>
+              View Task
             </button>
-          ) : (
-            /* States 01-06: Mark as Done */
-            <div css={actionButtonCss}>
-              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>Mark as Done</span>
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
 
       <div css={cardFooterCss}>
-        {/* Timestamp (states 01-09) */}
-        <time dateTime={event.createdAt || new Date().toISOString()} style={{
-          color: '#636363',
-          fontSize: '12px',
-          fontFamily: "'Geist', system-ui, -apple-system, sans-serif"
-        }}>
-          {new Date(event.createdAt || new Date().toISOString()).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
+        <time
+          dateTime={cardEvent.createdAt || new Date().toISOString()}
+          css={css`
+            color: #636363;
+            font-size: 12px;
+            font-family: 'Geist', system-ui, -apple-system, sans-serif;
+          `}
+        >
+          {new Date(cardEvent.createdAt || new Date().toISOString()).toLocaleString(
+            undefined,
+            {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }
+          )}
         </time>
 
-        {/* Action button (states 01-09) - no action for BLOCKING_TASK_COMPLETED */}
-        {event.eventType !== 'BLOCKING_TASK_COMPLETED' && event.isActive ? (
+        {kind !== 'BLOCKING_TASK_COMPLETED' && isActive && onOpenTask && cardEvent.task?.id ? (
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (onOpenTask) onOpenTask(event.task?.id || '');
+              if (cardEvent.task?.id) {
+                onOpenTask(cardEvent.task.id);
+              }
             }}
             css={actionButtonCss}
           >
-            {event.eventType === 'BLOCKING_TASK_DONE' ? (
-              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>View Task</span>
-            ) : (
-              <span style={{ fontSize: '12px', fontWeight: '600', color: '#FFFFFF' }}>Mark as Done</span>
-            )}
+            {kind === 'BLOCKING_TASK_DONE' ? 'View Task' : 'Open Task'}
           </button>
         ) : null}
       </div>

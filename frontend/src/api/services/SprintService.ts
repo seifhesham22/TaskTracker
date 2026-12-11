@@ -83,7 +83,7 @@ export interface DeleteSprintResult {
 export interface AddTasksToSprintInput {
   readonly boardId: string;
   readonly sprintId: string;
-  readonly taskId: string;
+  readonly taskIds: readonly string[];
 }
 
 export interface AddTasksToSprintResult {
@@ -100,7 +100,7 @@ export interface AddTasksToSprintResult {
 export interface RemoveTasksFromSprintInput {
   readonly boardId: string;
   readonly sprintId: string;
-  readonly taskId: string;
+  readonly taskIds: readonly string[];
 }
 
 export interface RemoveTasksFromSprintResult {
@@ -221,10 +221,10 @@ export class SprintService {
         throw new SprintError(firstError.message || 'Sprint not found', 'NOT_FOUND');
       }
       if (code === 'AUTH_NOT_AUTHORIZED' || code === 'FORBIDDEN') {
-        throw new SprintError(firstError.message, 'AUTH_NOT_AUTHORIZED');
+        throw new SprintError(firstError.message || 'Not authorized', 'AUTH_NOT_AUTHORIZED');
       }
       if (code === 'AUTH_NOT_AUTHENTICATED') {
-        throw new SprintError(firstError.message, 'AUTH_NOT_AUTHENTICATED');
+        throw new SprintError(firstError.message || 'Not authenticated', 'AUTH_NOT_AUTHENTICATED');
       }
       throw new SprintError(firstError.message || 'Failed to load sprint', code);
     }
@@ -290,7 +290,17 @@ export class SprintService {
       throw new SprintError(firstError.message || 'Failed to load backlog', 'BAD_USER_INPUT');
     }
 
-    return result.data?.backlog ?? ({ items: [], ...result as unknown } as PagedBacklogResult);
+    return (
+      result.data?.backlog ?? {
+        items: [],
+        totalCount: 0,
+        page: input.page ?? 1,
+        pageSize: input.pageSize ?? 20,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      }
+    );
   }
 
   /**
@@ -329,10 +339,10 @@ export class SprintService {
         throw new SprintError(firstError.message || 'Target sprint not found', 'NOT_FOUND');
       }
       if (code === 'AUTH_NOT_AUTHORIZED' || code === 'FORBIDDEN') {
-        throw new SprintError(firstError.message, 'AUTH_NOT_AUTHORIZED');
+        throw new SprintError(firstError.message || 'Not authorized', 'AUTH_NOT_AUTHORIZED');
       }
       if (code === 'PROJECT_ARCHIVED') {
-        throw new SprintError(firstError.message, 'PROJECT_ARCHIVED');
+        throw new SprintError(firstError.message || 'Project is archived', 'PROJECT_ARCHIVED');
       }
       if (code === 'BAD_USER_INPUT') {
         throw new SprintError(firstError.message || 'Invalid input', 'BAD_USER_INPUT');
@@ -384,10 +394,10 @@ export class SprintService {
         throw new SprintError(firstError.message || 'Sprint not found', 'NOT_FOUND');
       }
       if (code === 'AUTH_NOT_AUTHORIZED' || code === 'FORBIDDEN') {
-        throw new SprintError(firstError.message, 'AUTH_NOT_AUTHORIZED');
+        throw new SprintError(firstError.message || 'Not authorized', 'AUTH_NOT_AUTHORIZED');
       }
       if (code === 'PROJECT_ARCHIVED') {
-        throw new SprintError(firstError.message, 'PROJECT_ARCHIVED');
+        throw new SprintError(firstError.message || 'Project is archived', 'PROJECT_ARCHIVED');
       }
       if (code === 'BAD_USER_INPUT') {
         throw new SprintError(firstError.message || 'Invalid input', 'BAD_USER_INPUT');

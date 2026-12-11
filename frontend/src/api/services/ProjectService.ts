@@ -173,16 +173,16 @@ export class ProjectService {
       const firstError = response.errors[0];
       const code = firstError.extensions?.code;
       
-      let errorMessage = 'Failed to archive project.';
       if (code === 'AUTH_NOT_AUTHORIZED') {
-        errorMessage = 'You are not authorized to archive this project. Only project owners can archive projects.';
-        throw new ApiError(errorMessage, 403, response.errors);
+        throw new ApiError(
+          'You are not authorized to archive this project. Only project owners can archive projects.',
+          403,
+          response.errors
+        );
       } else if (code === 'NOT_FOUND') {
-        errorMessage = 'The project was not found or has been deleted.';
-        throw new ApiError(errorMessage, 404, response.errors);
+        throw new ApiError('The project was not found or has been deleted.', 404, response.errors);
       } else if (code === 'AUTH_NOT_AUTHENTICATED') {
-        errorMessage = 'Please log in to perform this action.';
-        throw new ApiError(errorMessage, 401, response.errors);
+        throw new ApiError('Please log in to perform this action.', 401, response.errors);
       } else {
         throw new ApiError(firstError.message || 'Failed to archive project.', 500, response.errors);
       }
@@ -210,16 +210,16 @@ export class ProjectService {
       const firstError = response.errors[0];
       const code = firstError.extensions?.code;
       
-      let errorMessage = 'Failed to restore project.';
       if (code === 'AUTH_NOT_AUTHORIZED') {
-        errorMessage = 'You are not authorized to restore this project. Only project owners can restore archived projects.';
-        throw new ApiError(errorMessage, 403, response.errors);
+        throw new ApiError(
+          'You are not authorized to restore this project. Only project owners can restore archived projects.',
+          403,
+          response.errors
+        );
       } else if (code === 'NOT_FOUND') {
-        errorMessage = 'The project was not found or has been deleted.';
-        throw new ApiError(errorMessage, 404, response.errors);
+        throw new ApiError('The project was not found or has been deleted.', 404, response.errors);
       } else if (code === 'AUTH_NOT_AUTHENTICATED') {
-        errorMessage = 'Please log in to perform this action.';
-        throw new ApiError(errorMessage, 401, response.errors);
+        throw new ApiError('Please log in to perform this action.', 401, response.errors);
       } else {
         throw new ApiError(firstError.message || 'Failed to restore project.', 500, response.errors);
       }

@@ -16,7 +16,6 @@ export function DeleteSprintModal({
   onClose,
   onSubmit,
   sprintId,
-  sprintName,
   onSprintDeleted,
 }: DeleteSprintModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);

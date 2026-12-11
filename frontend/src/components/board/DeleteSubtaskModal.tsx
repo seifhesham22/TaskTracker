@@ -1,7 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { TaskItem } from '../../domain/models';
-import { SubtaskValidator } from '../../domain/validators/SubtaskValidator';
 import './DeleteSubtaskModal.css';
 
 export interface DeleteSubtaskModalProps {
@@ -57,7 +55,6 @@ function DeleteSubtaskModalContent({
   onDelete,
   onCancel,
 }: DeleteSubtaskModalContentProps) {
-  const [isConfirming, setIsConfirming] = useState(false);
   const confirmTextRef = useRef<HTMLInputElement>(null);
 
   // No confirmation needed for tasks not in TO_DO or IN_PROGRESS (done/cancelled/subtasks of subtasks)
@@ -78,7 +75,7 @@ function DeleteSubtaskModalContent({
       await onDelete(task.id);
       onCancel();
     } catch {
-      setIsConfirming(false);
+      // Server error is surfaced via props
     }
   };
 
@@ -231,7 +228,7 @@ function DeleteSubtaskModalContent({
         )}
 
         <div className="subtask-modal-footnote">
-          This action cannot be undone. Parent task {task.parentTaskId?.readableId || 'N/A'} will remain intact.
+          This action cannot be undone. Parent task {task.parentTaskId || 'N/A'} will remain intact.
         </div>
       </div>
     </div>

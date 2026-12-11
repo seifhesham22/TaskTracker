@@ -16,7 +16,6 @@ export function CloseSprintModal({
   onClose,
   onSubmit,
   sprintId,
-  sprintName,
   onSprintClosed,
 }: CloseSprintModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);

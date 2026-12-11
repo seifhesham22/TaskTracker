@@ -135,8 +135,8 @@ describe('AuthService', () => {
       expect(post).toHaveBeenCalledWith(
         '/graphql',
         expect.objectContaining({
-          query: expect.stringContaining('projects(userId: $userId)'),
-          variables: { userId: 'u-1' },
+          query: expect.stringContaining('projects(userId: $userId'),
+          variables: { userId: 'u-1', archived: false },
         }),
       );
     });

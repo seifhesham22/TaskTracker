@@ -18,7 +18,6 @@ export function AddTasksToSprintModal({
   onClose,
   onSubmit,
   sprintId,
-  sprintName,
   backlogItems,
   selectedTaskIds,
   onTaskAdded,

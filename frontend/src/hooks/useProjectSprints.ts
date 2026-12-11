@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { 
+import type {
   CreateSprintResult,
   StartSprintResult,
   CloseSprintResult,
-  DeleteSprintResult,
-  AddTasksToSprintResult,
-  RemoveTasksFromSprintResult
 } from '../api/services/SprintService';
 import type { SprintSummary } from '../domain/sprint';
 
@@ -13,31 +10,22 @@ export interface UseProjectSprintsState {
   isLoading: boolean;
   error: string | null;
   sprints: readonly CreateSprintResult[];
-  boardsWithSprints: readonly Array<{ boardId: string; name: string; sprints: readonly CreateSprintResult[] }>;
+  boardsWithSprints: ReadonlyArray<{ boardId: string; name: string; sprints?: readonly CreateSprintResult[] }>;
   refresh: () => Promise<void>;
 }
 
 /**
  * Hook for loading and managing sprints in a project.
  */
-export function useProjectSprints(boardsWithSprints?: readonly Array<{ boardId: string; name: string }>[]): UseProjectSprintsState {
+export function useProjectSprints(boardsWithSprints?: ReadonlyArray<{ boardId: string; name: string; sprints?: readonly CreateSprintResult[] }>): UseProjectSprintsState {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sprints, setSprints] = useState<readonly CreateSprintResult[]>([]);
+  const [sprints] = useState<readonly CreateSprintResult[]>([]);
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Query backend for project sprints with this GraphQL query:
-      const query = `
-        query ProjectsSprints($projectIds: [ID!]!) {
-          projects(ids: $projectIds) {
-            id name boards { id name sprints { id boardId projectId name durationDays startDate endDate status } }
-          }
-        }
-      `;
-
       // For now, return empty array - this will be populated when API is connected
       console.log('Refreshing sprint list...');
     } catch (err) {
@@ -48,10 +36,15 @@ export function useProjectSprints(boardsWithSprints?: readonly Array<{ boardId: 
     }
   }, []);
 
+  const boardIdsKey = boardsWithSprints?.map((b) => b.boardId).join(',') ?? '';
+
   // Refresh when dependency changes
   useEffect(() => {
-    refresh();
-  }, [boardsWithSprints?.map(b => b.boardId).join(',')]);
+    const loadSprints = async () => {
+      await refresh();
+    };
+    void loadSprints();
+  }, [boardIdsKey, refresh]);
 
   return {
     isLoading,
@@ -75,7 +68,7 @@ export function createSprintSummary(result: CreateSprintResult | StartSprintResu
     startDate: result.startDate || null,
     endDate: result.endDate || null,
     status: result.status,
-    closedAt: result.closedAt || null,
+    closedAt: 'closedAt' in result ? result.closedAt || null : null,
     tasksCount: 0, // Will be populated when we have task relationships
     totalStoryPoints: 0, // Will be populated when we have task story points
   };

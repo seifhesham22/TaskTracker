@@ -45,14 +45,6 @@ export interface ProjectSummary {
   forecast?: ProjectForecast | null;
 }
 
-type RawProjectSummary = {
-  projectId: string;
-  totalCount: number;
-  subtaskCount: number;
-  statuses: readonly StatusCount[];
-  forecast: ProjectForecast | null;
-};
-
 /**
  * Service for fetching project summary data.
  * See backend docs:

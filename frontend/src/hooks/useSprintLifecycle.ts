@@ -6,7 +6,7 @@ import type {
   DeleteSprintResult
 } from '../api/services/SprintService';
 import { SprintService } from '../api/services/SprintService';
-import { HttpClient } from '../api/HttpClient';
+import type { HttpClient } from '../api/HttpClient';
 
 export interface UseSprintLifecycleState {
   isLoading: boolean;
@@ -53,7 +53,7 @@ export function useSprintLifecycle(httpClient?: HttpClient): UseSprintLifecycleS
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [httpClient]);
 
   const startSprint = useCallback(async (sprintId: string): Promise<StartSprintResult> => {
     setIsLoading(true);
@@ -79,7 +79,7 @@ export function useSprintLifecycle(httpClient?: HttpClient): UseSprintLifecycleS
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [httpClient]);
 
   const closeSprint = useCallback(async (sprintId: string): Promise<CloseSprintResult> => {
     setIsLoading(true);
@@ -104,7 +104,7 @@ export function useSprintLifecycle(httpClient?: HttpClient): UseSprintLifecycleS
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [httpClient]);
 
   const deleteSprint = useCallback(async (sprintId: string): Promise<DeleteSprintResult> => {
     setIsLoading(true);
@@ -129,7 +129,7 @@ export function useSprintLifecycle(httpClient?: HttpClient): UseSprintLifecycleS
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [httpClient]);
 
   const refresh = useCallback(async () => {
     console.log('Refreshing sprint list...');

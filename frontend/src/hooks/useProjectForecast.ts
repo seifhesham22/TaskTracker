@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
 import type { ProjectForecast } from '../api/services/AuthService';
 
 export function useProjectForecast(projectId: string | null): ProjectForecast | null {
@@ -8,24 +9,20 @@ export function useProjectForecast(projectId: string | null): ProjectForecast | 
   useEffect(() => {
     if (!projectId) return;
 
-    async function loadForecast() {
+    async function loadForecast(targetProjectId: string) {
       if (isLoading.current) return;
       isLoading.current = true;
 
       try {
-        // Get schedule data which includes forecast from backend
-        const scheduleData = await api.board.getSchedule(projectId);
-        
-        // Extract forecast or create a fallback
-        let extractedForecast: ProjectForecast | null = null;
+        const summaryData = await api.projectSummary.fetchProjectSummary(targetProjectId);
 
-        if (scheduleData.data?.projects?.[0]?.forecast) {
-          extractedForecast = scheduleData.data.projects[0].forecast;
+        let extractedForecast: ProjectForecast | null = null;
+        if (summaryData?.forecast && summaryData.forecast.status !== 'NO_REMAINING_WORK') {
+          extractedForecast = summaryData.forecast;
         } else {
-          // Create default incomplete forecast
           extractedForecast = {
             status: 'INCOMPLETE',
-            plannedFinishDate: null,
+            plannedFinishDate: undefined,
             finishTask: null,
             remainingTaskCount: 0,
             incompleteReason: 'Backend forecast endpoint not available yet',
@@ -39,11 +36,10 @@ export function useProjectForecast(projectId: string | null): ProjectForecast | 
         }
 
         setForecast(extractedForecast);
-      } catch (error) {
-        // Failed to load forecast - return incomplete by default
+      } catch {
         setForecast({
           status: 'INCOMPLETE',
-          plannedFinishDate: null,
+          plannedFinishDate: undefined,
           finishTask: null,
           remainingTaskCount: 0,
           incompleteReason: 'Failed to load forecast. Showing default incomplete state.',
@@ -59,7 +55,7 @@ export function useProjectForecast(projectId: string | null): ProjectForecast | 
       }
     }
 
-    void loadForecast();
+    void loadForecast(projectId);
 
     return () => {
       isLoading.current = false;

@@ -6,8 +6,8 @@ export interface BoardHeaderProps {
   readonly taskCount: number;
   readonly onOpenCreateTask: () => void;
   readonly sprints?: ReadonlyArray<{ id: string; name: string; status: string }>;
-  readonly isOwner: boolean;
-  readonly onOpenSprintModal: () => void;
+  readonly isOwner?: boolean;
+  readonly onOpenSprintModal?: () => void;
 }
 
 export function BoardHeader({
@@ -16,7 +16,7 @@ export function BoardHeader({
   taskCount,
   onOpenCreateTask,
   sprints = [],
-  isOwner,
+  isOwner = false,
   onOpenSprintModal,
 }: BoardHeaderProps) {
   return (
@@ -53,7 +53,7 @@ export function BoardHeader({
           New task
         </button>
 
-        {isOwner && (
+        {isOwner && onOpenSprintModal && (
           <button
             type="button"
             className="button button-secondary"

@@ -45,7 +45,7 @@ export interface ForecastTaskBrief {
 }
 
 export interface ProjectForecast {
-  status: 'SUCCESS' | 'INCOMPLETE';
+  status: 'SUCCESS' | 'INCOMPLETE' | 'NO_REMAINING_WORK';
   plannedFinishDate?: string; // ISO date string when complete, undefined otherwise
   finishTask?: ForecastTaskBrief | null;
   remainingTaskCount: number;
@@ -56,8 +56,8 @@ export interface ProjectForecast {
   overdueCount: number;
   overdueTasks: Array<{ id: string; readableId: string; title: string; dueDate: string }>;
   dependencyConflicts: Array<{
-    blockingTask: { readableId: string; title: string; dueDate: string };
-    blockedTask: { readableId: string; title: string; startDate: string };
+    blockingTask: { id?: string; readableId: string; title: string; dueDate: string };
+    blockedTask: { id?: string; readableId: string; title: string; startDate: string };
     overlapDays: number;
   }>;
 }
@@ -247,8 +247,6 @@ export class AuthService {
   }
 
   async getProjects(userId?: string, archived?: boolean): Promise<readonly ProjectSummary[]> {
-    const isArchivedFilter = archived !== undefined ? `$archived: ${archived}` : '';
-    
     const query = userId
       ? `
       query Projects($userId: UUID!, $archived: Boolean) {
@@ -310,6 +308,7 @@ export class AuthService {
   }
 
   async getProjectForecast(_projectId: string): Promise<void> {
+    void _projectId;
     // TODO: Add GraphQL query for projectSummary.forecast once backend endpoint is available
     // For now, return null - this will be implemented when the backend contract is ready
   }

@@ -8,13 +8,16 @@
 /**
  * Notification event type - exactly 5 values matching backend C# enum
  */
-export enum NotificationType {
-  TASK_ASSIGNED = 'TASK_ASSIGNED',
-  TASK_UNASSIGNED = 'TASK_UNASSIGNED',
-  BLOCKING_TASK_DONE = 'BLOCKING_TASK_DONE',
-  BLOCKING_TASK_REOPENED = 'BLOCKING_TASK_REOPENED',
-  TASK_DATES_CHANGED = 'TASK_DATES_CHANGED',
-}
+export const NotificationType = {
+  TASK_ASSIGNED: 'TASK_ASSIGNED',
+  TASK_UNASSIGNED: 'TASK_UNASSIGNED',
+  BLOCKING_TASK_DONE: 'BLOCKING_TASK_DONE',
+  BLOCKING_TASK_REOPENED: 'BLOCKING_TASK_REOPENED',
+  TASK_DATES_CHANGED: 'TASK_DATES_CHANGED',
+} as const;
+
+export type NotificationType =
+  (typeof NotificationType)[keyof typeof NotificationType];
 
 /**
  * User information for notifications - matches GraphQL contract

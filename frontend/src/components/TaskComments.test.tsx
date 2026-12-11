@@ -1,34 +1,14 @@
 import { describe, it, beforeEach, afterEach, vi, expect } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TaskComments } from './TaskComments';
-import { TaskComposer } from './TaskComposer';
 import type { TaskCommentData } from './TaskComments';
 
-// Mock API for comment operations
-const mockAddComment = vi.fn().mockImplementation((taskId: string, body: string) => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ id: '1', taskId, body, author: { email: 'test@example.com' }, createdAt: new Date() });
-    }, 300);
-  });
-});
-
-const mockGetComments = vi.fn().mockImplementation((taskId: string) => {
-  return Promise.resolve([
-    { id: '1', taskId, body: 'First comment', author: { email: 'alice@example.com' }, createdAt: new Date('2024-12-06T10:15:00Z') },
-    { id: '2', taskId, body: 'Second comment', author: { email: 'bob@example.com' }, createdAt: new Date('2024-12-07T11:30:00Z') },
-  ]);
-});
-
 describe('Task Comments - Unit and Integration Tests [US-31]', () => {
-  let mockAddCommentFn: typeof mockAddComment;
-  let mockGetCommentsFn: typeof mockGetComments;
+  const mockAddCommentFn = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockAddCommentFn = vi.fn();
-    mockGetCommentsFn = vi.fn();
   });
 
   afterEach(() => {
@@ -39,9 +19,9 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
   
   it('displays comments in chronological order (newest first)', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Latest comment', author: { email: 'latest@example.com' }, createdAt: new Date('2024-12-07T10:00:00Z') },
-      { id: '2', taskId: 'task-123', body: 'Earlier comment', author: { email: 'earlier@example.com' }, createdAt: new Date('2024-12-06T10:00:00Z') },
-      { id: '3', taskId: 'task-123', body: 'Oldest comment', author: { email: 'oldest@example.com' }, createdAt: new Date('2024-12-05T10:00:00Z') },
+      { id: '1', taskId: 'task-123', body: 'Latest comment', author: { id: 'u-1', email: 'latest@example.com' }, createdAt: '2024-12-07T10:00:00Z' },
+      { id: '2', taskId: 'task-123', body: 'Earlier comment', author: { id: 'u-2', email: 'earlier@example.com' }, createdAt: '2024-12-06T10:00:00Z' },
+      { id: '3', taskId: 'task-123', body: 'Oldest comment', author: { id: 'u-3', email: 'oldest@example.com' }, createdAt: '2024-12-05T10:00:00Z' },
     ];
 
     render(
@@ -81,8 +61,8 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       id: `${i + 1}`,
       taskId: 'task-123',
       body: `Comment ${i + 1}`,
-      author: { email: `user${i + 1}@example.com` },
-      createdAt: new Date(`2024-12-${5 + i}T10:00:00Z`),
+      author: { id: `u-${i + 1}`, email: `user${i + 1}@example.com` },
+      createdAt: `2024-12-${String(5 + i).padStart(2, '0')}T10:00:00Z`,
     }));
 
     render(
@@ -144,7 +124,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    const textarea = screen.getByPlaceholderText('Write a comment\u2026');
+    const textarea = screen.getByPlaceholderText('Write a comment\u2026') as HTMLTextAreaElement;
     
     // Type multiline content
     await user.type(textarea, 'First line\nSecond line\nThird line');
@@ -177,7 +157,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    const textarea = screen.getByPlaceholderText('Write a comment\u2026');
+    const textarea = screen.getByPlaceholderText('Write a comment\u2026') as HTMLTextAreaElement;
     
     // Type with leading/trailing whitespace
     await user.type(textarea, '   Content with spaces   ');
@@ -204,7 +184,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    const textarea = screen.getByPlaceholderText('Write a comment\u2026');
+    const textarea = screen.getByPlaceholderText('Write a comment\u2026') as HTMLTextAreaElement;
     const submitBtn = screen.getByText('Send comment');
 
     expect(submitBtn).toBeDisabled();
@@ -333,7 +313,8 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
   // ===== SEND FAILURE vs UNCERTAIN TIMEOUT TESTS =====
 
   it('preserves draft on definite send failure', async () => {
-    mockAddCommentFn.mockImplementationOnce((taskId: string, body: string) => {
+    const user = userEvent.setup();
+    mockAddCommentFn.mockImplementationOnce(() => {
       return new Promise((_, reject) => {
         setTimeout(() => {
           reject(new Error('Failed to send comment'));
@@ -354,31 +335,27 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    const textarea = screen.getByPlaceholderText('Write a comment\u2026');
+    const textarea = screen.getByPlaceholderText('Write a comment\u2026') as HTMLTextAreaElement;
     
     await user.type(textarea, 'Test comment that will fail');
     const submitBtn = screen.getByText('Send comment');
     
-    // Click submit (will fail)
     await user.click(submitBtn);
 
-    // Draft should still be preserved
     expect(textarea.value).toBe('Test comment that will fail');
 
-    // Should show error message about draft being kept
     const retryMsg = screen.getByText(/Couldn't send. Your draft is kept/);
     expect(retryMsg).toBeInTheDocument();
 
-    // Should show retry button
     const retryBtn = screen.getByRole('button', { name: /retry/i });
     expect(retryBtn).toBeInTheDocument();
   });
 
   it('handles timeout uncertainty state', async () => {
-    mockAddCommentFn.mockImplementationOnce((taskId: string, body: string) => {
+    const user = userEvent.setup();
+    mockAddCommentFn.mockImplementationOnce(() => {
       return new Promise((_, reject) => {
         setTimeout(() => {
-          // Simulate uncertain/timeout state
           reject(new Error('Unconfirmed'));
         }, 2000);
       });
@@ -390,7 +367,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
         taskReadableId="abc123"
         taskTitle="Test Task"
         comments={[]}
-        loading={true} // Simulate loading during uncertainty
+        loading={true}
         error={null}
         onRefresh={() => {}}
         onViewReaderMode={() => {}}
@@ -400,18 +377,18 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
     const submitBtn = screen.getByText('Send comment');
     await user.click(submitBtn);
 
-    // Should show uncertain state with refresh option
     expect(screen.getByText(/Unconfirmed comment draft/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
   });
 
   it('clears draft on successful submission', async () => {
+    const user = userEvent.setup();
     mockAddCommentFn.mockResolvedValue({ 
       id: '1', 
       taskId: 'task-123', 
       body: 'Success', 
-      author: { email: 'test@example.com' }, 
-      createdAt: new Date() 
+      author: { id: 'u-1', email: 'test@example.com' }, 
+      createdAt: new Date().toISOString() 
     });
 
     render(
@@ -427,33 +404,31 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    const textarea = screen.getByPlaceholderText('Write a comment\u2026');
+    const textarea = screen.getByPlaceholderText('Write a comment\u2026') as HTMLTextAreaElement;
     await user.type(textarea, 'Success comment');
     
     const submitBtn = screen.getByText('Send comment');
     await user.click(submitBtn);
 
-    // Wait for async operation
     await waitFor(() => {
       expect(mockAddCommentFn).toHaveBeenCalled();
     });
 
-    // Draft should be cleared
     expect(textarea.value).toBe('');
   });
 
   // ===== UNSAVED DRAFT NAVIGATION PROMPT TESTS =====
 
   it('prompts for unsaved draft when navigating away', async () => {
+    const user = userEvent.setup();
     mockAddCommentFn.mockResolvedValue({ 
       id: '1', 
       taskId: 'task-123', 
       body: 'Success', 
-      author: { email: 'test@example.com' }, 
-      createdAt: new Date() 
+      author: { id: 'u-1', email: 'test@example.com' }, 
+      createdAt: new Date().toISOString() 
     });
 
-    // Simulate draft state
     render(
       <TaskComments
         taskId="task-123"
@@ -470,8 +445,6 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
     const textarea = screen.getByPlaceholderText('Write a comment\u2026');
     await user.type(textarea, 'Draft that will be lost');
 
-    // Simulate navigation (would require window.dispatchEvent with popstate event)
-    // For now, verify the component has draft state logic
     expect(screen.getByPlaceholderText('Write a comment\u2026')).toBeInTheDocument();
   });
 
@@ -479,7 +452,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
 
   it('handles ARCHIVED project state', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Archived task comment', author: { email: 'archived@example.com' }, createdAt: new Date() },
+      { id: '1', taskId: 'task-123', body: 'Archived task comment', author: { id: 'u-1', email: 'archived@example.com' }, createdAt: new Date().toISOString() },
     ];
 
     render(
@@ -510,7 +483,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
           taskTitle="Test Task"
           comments={[]}
           loading={false}
-          error="Project not found"
+          error={new Error('Project not found')}
           onRefresh={() => {}}
           onViewReaderMode={() => {}}
         />
@@ -523,7 +496,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
 
   it('handles READER view mode', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Reader view comment', author: { email: 'reader@example.com' }, createdAt: new Date() },
+      { id: '1', taskId: 'task-123', body: 'Reader view comment', author: { id: 'u-1', email: 'reader@example.com' }, createdAt: new Date().toISOString() },
     ];
 
     render(
@@ -547,7 +520,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
 
   it('hides composer when project is archived', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Archived task', author: { email: 'archived@example.com' }, createdAt: new Date() },
+      { id: '1', taskId: 'task-123', body: 'Archived task', author: { id: 'u-1', email: 'archived@example.com' }, createdAt: new Date().toISOString() },
     ];
 
     render(
@@ -592,12 +565,13 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
   // ===== INTEGRATION TESTS WITH BACKEND MOCKS =====
 
   it('posts comment successfully and refreshes list', async () => {
+    const user = userEvent.setup();
     mockAddCommentFn.mockResolvedValue({ 
       id: '1', 
       taskId: 'task-123', 
       body: 'New comment from integration test', 
-      author: { email: 'integration@example.com' }, 
-      createdAt: new Date() 
+      author: { id: 'u-1', email: 'integration@example.com' }, 
+      createdAt: new Date().toISOString() 
     });
 
     render(
@@ -619,19 +593,17 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
     const submitBtn = screen.getByText('Send comment');
     await user.click(submitBtn);
 
-    // Wait for async operation
     await waitFor(() => {
       expect(mockAddCommentFn).toHaveBeenCalled();
     });
 
-    // Comment should appear in list
     expect(screen.getByText('New comment from integration test')).toBeInTheDocument();
   });
 
   it('shows loading state during API call', async () => {
     mockAddCommentFn.mockImplementation((taskId: string, body: string) => {
       return new Promise((resolve) => {
-        setTimeout(() => resolve({ id: '1', taskId, body, author: { email: 'test@example.com' }, createdAt: new Date() }), 500);
+        setTimeout(() => resolve({ id: '1', taskId, body, author: { id: 'u-1', email: 'test@example.com' }, createdAt: new Date().toISOString() }), 500);
       });
     });
 
@@ -648,13 +620,12 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
       />
     );
 
-    // Should show loading skeleton (4 div items with skeleton class)
-    expect(screen.getAllByClass('task-comments__skeleton-item')).toHaveLength(4);
+    expect(document.querySelectorAll('.task-comments__skeleton-item')).toHaveLength(4);
   });
 
   it('displays formatted timestamps correctly (email · 6 Dec, 10:15)', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Test comment', author: { email: 'alice@example.com' }, createdAt: new Date('2024-12-06T10:15:00Z') },
+      { id: '1', taskId: 'task-123', body: 'Test comment', author: { id: 'u-1', email: 'alice@example.com' }, createdAt: '2024-12-06T10:15:00Z' },
     ];
 
     render(
@@ -676,7 +647,7 @@ describe('Task Comments - Unit and Integration Tests [US-31]', () => {
 
   it('displays author email in comment header', () => {
     const comments: TaskCommentData[] = [
-      { id: '1', taskId: 'task-123', body: 'Test', author: { email: 'john.doe@company.com' }, createdAt: new Date() },
+      { id: '1', taskId: 'task-123', body: 'Test', author: { id: 'u-1', email: 'john.doe@company.com' }, createdAt: new Date().toISOString() },
     ];
 
     render(

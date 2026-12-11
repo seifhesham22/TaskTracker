@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { CreateSprintInput, SprintError } from '../../api/services/SprintService';
-import { createSprintErrorMessage } from '../../api/services/SprintService';
+import { createSprintErrorMessage } from '../../domain/sprint';
 import { SPRINT_COPY } from '../../domain/sprint';
 
 export interface CreateSprintModalProps {
@@ -17,7 +17,6 @@ export function CreateSprintModal({
   onClose,
   onSubmit,
   boardId,
-  boardName,
   onSprintCreated,
 }: CreateSprintModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,7 +44,7 @@ export function CreateSprintModal({
     setIsSubmitting(true);
     try {
       await onSubmit(input);
-      onSprintCreated?.(input.id, input.name, input.durationDays);
+      onSprintCreated?.(boardId || '', input.name, input.durationDays);
       onClose();
     } catch (error) {
       const sprintError = error as SprintError;

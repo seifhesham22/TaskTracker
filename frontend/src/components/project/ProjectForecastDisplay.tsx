@@ -13,7 +13,7 @@ export function ProjectForecastDisplay({ projectId }: ProjectForecastDisplayProp
 
   return (
     <div className="project-forecast" data-testid="project-forecast">
-      <h3 className="project-forecast-title">{`Planned Finish: ${formatDate(forecast.plannedFinishDate)}`}</h3>
+      <h3 className="project-forecast-title">{`Planned Finish: ${formatDate(forecast.plannedFinishDate ?? null)}`}</h3>
       
       {forecast.status === 'INCOMPLETE' && forecast.incompleteReason && (
         <div className="project-forecast-incomplete" role="alert">
@@ -24,9 +24,9 @@ export function ProjectForecastDisplay({ projectId }: ProjectForecastDisplayProp
         </div>
       )}
 
-      {forecast.warnings.length > 0 && (
+      {(forecast.warnings ?? []).length > 0 && (
         <div className="project-forecast-warnings">
-          {forecast.warnings.map((warning, index) => (
+          {(forecast.warnings ?? []).map((warning, index) => (
             <p key={index}>{warning.message}</p>
           ))}
         </div>
@@ -54,10 +54,10 @@ export function ProjectForecastDisplay({ projectId }: ProjectForecastDisplayProp
           <ul>
             {forecast.dependencyConflicts.map((conflict, index) => (
               <li key={index}>
-                <a href={`/projects/${projectId}/tasks?id=${conflict.blockingTask.id}`}>
+                <a href={`/projects/${projectId}/tasks?id=${conflict.blockingTask.id ?? conflict.blockingTask.readableId}`}>
                   {conflict.blockingTask.readableId}: {conflict.blockingTask.title}
                 </a>
-                conflicts with <a href={`/projects/${projectId}/tasks?id=${conflict.blockedTask.id}`}>
+                conflicts with <a href={`/projects/${projectId}/tasks?id=${conflict.blockedTask.id ?? conflict.blockedTask.readableId}`}>
                   {conflict.blockedTask.readableId}: {conflict.blockedTask.title}
                 </a>
                 ({conflict.overlapDays} day(s) overlap)

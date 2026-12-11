@@ -1,6 +1,3 @@
-import type { ReactNode } from 'react';
-import { useState, useMemo } from 'react';
-import { Card } from './Card';
 import { TaskComposer } from './TaskComposer';
 import './TaskComments.css';
 
@@ -36,7 +33,6 @@ export function TaskComments({
   loading = false,
   error = null,
   onRefresh,
-  onViewReaderMode,
 }: TaskCommentsProps) {
   const emptyState = comments.length === 0 && !loading;
 
@@ -117,13 +113,6 @@ export function TaskComments({
             onRefresh={onRefresh}
           />
         </>
-      )}
-
-      {/* Reader view indicator - would be conditionally shown in a real app */}
-      {false && (
-        <div className="task-comments__reader-view" onClick={onViewReaderMode}>
-          READER VIEW · You can read comments. Only Writers and the Owner can post.
-        </div>
       )}
     </article>
   );
