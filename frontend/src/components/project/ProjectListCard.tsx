@@ -79,6 +79,15 @@ export function ProjectListCard({
               Backlog →
             </Link>
             {isOwner && (
+              <>
+              <Link
+                to={`/projects/${project.id}/timeline`}
+                className="project-timeline-link"
+                data-testid={`project-timeline-link-${project.id}`}
+                onClick={() => onSelectProject(project)}
+              >
+                Timeline →
+              </Link>
               <Link
                 to={`/projects/${project.id}/workload`}
                 className="project-workload-link"
@@ -87,6 +96,7 @@ export function ProjectListCard({
               >
                 Workload →
               </Link>
+              </>
             )}
           </div>
         </div>

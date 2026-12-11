@@ -397,21 +397,26 @@ describe('[US-21] Gantt Timeline Flow', () => {
   });
 
   it('regression: "Back to boards" navigation works correctly when closing task opened from Timeline', async () => {
+    vi.spyOn(api.board, 'getSchedule').mockResolvedValue(initialSchedule);
+
     // Mock the board lookup that BoardView uses when rendering back navigation
     vi.spyOn(api.board, 'getBoardWithTasks').mockResolvedValue({
       board: { id: 'board-1', projectId: 'proj-1', projectName: 'Website' },
-      tasks: [],
+      columns: [],
+      tasks: initialSchedule.tasks.filter((task) => task.id === 't-2'),
     });
 
-    renderAt('/projects/proj-1/timeline');
+    const { router } = renderAt('/projects/proj-1/timeline');
     await screen.findByTestId('gantt-timeline-grid');
 
-    // Simulate clicking on a task bar to open TaskDetails modal
+    // Open drill-down, then open the task on its board
     fireEvent.click(screen.getByTestId('gantt-bar-t-2'));
+    await screen.findByTestId('gantt-task-drilldown');
+    fireEvent.click(await screen.findByTestId('drilldown-open-task-btn'));
     expect(await screen.findByTestId('parent-task-details-modal')).toBeInTheDocument();
 
     // Close the modal (simulates "close task details" in the bug report)
-    await screen.getByText(/task/i, { selector: '[data-testid="parent-task-details-modal"]' }).click();
+    fireEvent.click(screen.getByTestId('close-parent-task-details'));
 
     // Verify back navigation button appears
     expect(screen.getByTestId('back-to-boards-btn')).toBeInTheDocument();
@@ -419,8 +424,7 @@ describe('[US-21] Gantt Timeline Flow', () => {
     // Click "Back to boards" - should navigate with project ID
     fireEvent.click(screen.getByTestId('back-to-boards-btn'));
 
-    // Should now be on TasksPage with projectId in search params
-    const searchParams = new URLSearchParams(window.location.search);
-    expect(searchParams.get('projectId')).toBe('proj-1');
+    // Back-to-boards route carries the project ID in the pathname
+    expect(router.state.location.pathname).toBe('/projects/proj-1/boards');
   });
 });

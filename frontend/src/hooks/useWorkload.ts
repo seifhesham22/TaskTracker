@@ -118,6 +118,7 @@ export function useWorkload({ projectId }: UseWorkloadOptions): UseWorkloadRetur
     setWorkloadThreshold: async (threshold: number) => {
       if (!projectId) throw new Error('No projectId');
       await api.workload.setWorkloadThreshold({ projectId, threshold });
+      setData((current) => current ? { ...current, workloadThreshold: threshold } : current);
       setReloadTrigger((prev) => prev + 1);
     },
   };

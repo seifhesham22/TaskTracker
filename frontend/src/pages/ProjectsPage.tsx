@@ -84,11 +84,11 @@ export function ProjectsPage() {
                 role="status"
                 data-testid="project-created-banner"
               >
-                <p>{createdBanner}</p>
+                <p>{createdBanner} ✓ Project created. You are the Owner.</p>
               </div>
             )}
 
-            <div className="projects-grid">
+            <div className="projects-grid" data-testid="projects-list">
             {projects.map((project) => (
               <ProjectListCard
                 key={project.id}

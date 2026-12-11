@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { useActiveProject } from '../context/activeProjectContextDef';
@@ -56,9 +56,34 @@ export function ProjectWorkloadPage() {
     selectUnassigned,
     backToOverview,
     setViewMode,
+    setWorkloadThreshold,
   } = useWorkload({
     projectId: activeProjectId,
   });
+  const [isThresholdSaving, setIsThresholdSaving] = useState(false);
+  const [thresholdSaveError, setThresholdSaveError] = useState<string | null>(null);
+  const [savedThreshold, setSavedThreshold] = useState<number | null>(null);
+
+  const handleThresholdSave = async (value: number) => {
+    setIsThresholdSaving(true);
+    setThresholdSaveError(null);
+    try {
+      await setWorkloadThreshold(value);
+      setSavedThreshold(value);
+      setViewMode('overview');
+    } catch (saveError: unknown) {
+      setThresholdSaveError(
+        saveError instanceof Error ? saveError.message : 'Couldn’t save workload threshold.'
+      );
+    } finally {
+      setIsThresholdSaving(false);
+    }
+  };
+
+  const handleThresholdCancel = () => {
+    setThresholdSaveError(null);
+    setViewMode('overview');
+  };
 
   const projectName = activeProject?.name || 'Project';
 
@@ -194,9 +219,24 @@ export function ProjectWorkloadPage() {
                     />
 
                     {/* Workload threshold display */}
-                    <div className="workload-threshold-display" role="status" aria-label="Workload threshold information">
-                      Current threshold: {data.workloadThreshold}%
+                    <div
+                      className="workload-threshold-display"
+                      role="status"
+                      aria-label="Workload threshold information"
+                      style={{ color: '#0A0A0A' }}
+                    >
+                      Current threshold: {savedThreshold ?? data.workloadThreshold}%
                     </div>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        className="workload-btn-secondary"
+                        data-testid="workload-edit-threshold-btn"
+                        onClick={() => setViewMode('edit_threshold')}
+                      >
+                        Edit threshold
+                      </button>
+                    )}
                   </>
                 )}
               </>
@@ -206,9 +246,11 @@ export function ProjectWorkloadPage() {
             {viewMode === 'edit_threshold' && !isLoading && !error && data && (
               <div className="workload-drilldown-container" data-testid="workload-threshold-edit-container">
                 <WorkloadThresholdEditor
-                  currentThreshold={data.workloadThreshold ?? 3}
-                  onSave={() => setViewMode('overview')}
-                  onCancel={() => setViewMode('overview')}
+                  currentThreshold={savedThreshold ?? data.workloadThreshold ?? 3}
+                  onSave={(value) => void handleThresholdSave(value)}
+                  onCancel={handleThresholdCancel}
+                  isSaving={isThresholdSaving}
+                  saveError={thresholdSaveError}
                 />
               </div>
             )}

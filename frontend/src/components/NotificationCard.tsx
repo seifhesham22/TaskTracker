@@ -14,7 +14,7 @@ import type { NotificationUser } from '../api/types';
  * Handles assignment, dependency, redacted/archived, and date-change notification states.
  */
 
-type NotificationCardState = 'active' | 'pending' | 'archived';
+type NotificationCardState = 'active' | 'pending' | 'archived' | 'redacted';
 
 interface DateChangeDisplayItem {
   readonly field?: 'START_DATE' | 'DUE_DATE';
@@ -62,7 +62,16 @@ function getNotificationState(event: NotificationCardEvent): {
   const kind = getEventKind(event);
   const projectId = event.projectId ?? event.task?.projectId;
 
-  if (!event.task || !projectId || projectId.startsWith('archived')) {
+  if (!event.task) {
+    return {
+      state: 'redacted',
+      showFullDetails: false,
+      shouldNavigateToSavedView: false,
+      isArchivedProject: false,
+    };
+  }
+
+  if (!projectId || projectId.startsWith('archived')) {
     return {
       state: 'archived',
       showFullDetails: false,
@@ -249,12 +258,12 @@ const defaultTitleForKind = (kind: string): string => {
     case 'TASK_ASSIGNED':
       return 'Assigned to';
     case 'TASK_UNASSIGNED':
-      return 'Unassigned from';
+      return 'Removed from';
     case 'BLOCKING_TASK_DONE':
     case 'BLOCKING_TASK_COMPLETED':
       return 'Prerequisite completed';
     case 'BLOCKING_TASK_REOPENED':
-      return 'Prerequisite reopened';
+      return 'Prerequisite reopened and task unblocked';
     case 'TASK_DATES_CHANGED':
       return 'Task dates changed';
     default:
@@ -279,6 +288,26 @@ export function NotificationCard({
           <div css={skeletonBlockCss}>
             <div css={skeletonLineCss} />
             <div css={skeletonLineCss} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (state.state === 'redacted') {
+    return (
+      <div
+        css={cardContainerCss(false)}
+        role="article"
+        aria-label="Redacted notification"
+        tabIndex={-1}
+      >
+        <div css={cardContentCss}>
+          <div css={cardHeaderCss}>
+            <span css={eventTitleCss}>{cardEvent.eventTitle || defaultTitleForKind(kind)}</span>
+          </div>
+          <div css={cardBodyCss}>
+            <p css={eventBodyCss}>{cardEvent.body || 'This entry stays in your activity without private project details.'}</p>
           </div>
         </div>
       </div>
@@ -495,15 +524,15 @@ export function NotificationCard({
         </div>
 
         <div css={cardBodyCss}>
-          {cardEvent.body ? (
+          {kind === 'BLOCKING_TASK_COMPLETED' && cardEvent.body?.includes('Other prerequisites') ? null : cardEvent.body ? (
             <span css={eventBodyCss}>{cardEvent.body}</span>
           ) : cardEvent.task ? (
             <span css={eventBodyCss}>
-              {cardEvent.task.readableId} · {cardEvent.task.title}
+              {cardEvent.task.title} in {cardEvent.task.projectName}
             </span>
           ) : null}
 
-          {kind === 'BLOCKING_TASK_COMPLETED' && (
+          {kind === 'BLOCKING_TASK_COMPLETED' && cardEvent.body?.includes('Other prerequisites') && (
             <div css={helperBannerCss}>
               <span
                 css={css`
@@ -561,20 +590,32 @@ export function NotificationCard({
           )}
         </time>
 
-        {kind !== 'BLOCKING_TASK_COMPLETED' && isActive && onOpenTask && cardEvent.task?.id ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (cardEvent.task?.id) {
-                onOpenTask(cardEvent.task.id);
-              }
-            }}
-            css={actionButtonCss}
-          >
-            {kind === 'BLOCKING_TASK_DONE' ? 'View Task' : 'Open Task'}
-          </button>
-        ) : null}
+        {kind !== 'BLOCKING_TASK_COMPLETED' && isActive && cardEvent.task?.id && (
+          (kind === 'TASK_ASSIGNED' || kind === 'TASK_UNASSIGNED') && !onOpenPrerequisite ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+              css={actionButtonCss}
+            >
+              Mark as done
+            </button>
+          ) : onOpenTask && !onOpenPrerequisite ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (cardEvent.task?.id) {
+                  onOpenTask(cardEvent.task.id);
+                }
+              }}
+              css={actionButtonCss}
+            >
+              {kind === 'BLOCKING_TASK_DONE' ? 'View Task' : 'Open Task'}
+            </button>
+          ) : null
+        )}
       </div>
     </div>
   );

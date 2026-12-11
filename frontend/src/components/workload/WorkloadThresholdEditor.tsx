@@ -61,10 +61,12 @@ export function WorkloadThresholdEditor({
     <div className="workload-threshold-editor" data-testid="workload-threshold-editor">
       <fieldset className="workload-threshold-fieldset">
         <legend>Workload Threshold Settings</legend>
+        <p className="workload-threshold-current">
+          Current threshold: {currentThreshold}%
+        </p>
 
         {/* State 02: Edit Screen */}
-        {!isSaving && (
-          <>
+        <>
             <div className="workload-threshold-group" data-testid="workload-threshold-input-group">
               <label
                 htmlFor="workload-threshold-value"
@@ -78,6 +80,7 @@ export function WorkloadThresholdEditor({
                 min="1"
                 max="100"
                 value={thresholdValue}
+                onFocus={(event) => event.currentTarget.select()}
                 onChange={handleThresholdChange}
                 disabled={isSaving}
                 className="workload-threshold-input"
@@ -101,47 +104,27 @@ export function WorkloadThresholdEditor({
 
             <div className="workload-threshold-actions">
               {/* State 04: Saving State - buttons are disabled */}
-              {!isSaving ? (
-                <>
-                  <button
-                    type="button"
-                    className="workload-btn-secondary"
-                    onClick={handleCancel}
-                    disabled={isSaving}
-                    data-testid="workload-threshold-cancel-btn"
-                  >
-                    Cancel
-                  </button>
+              <button
+                type="button"
+                className="workload-btn-secondary"
+                onClick={handleCancel}
+                disabled={isSaving}
+                data-testid="workload-threshold-cancel-btn"
+              >
+                Cancel
+              </button>
 
-                  <button
-                    type="button"
-                    className="workload-btn-primary"
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    data-testid="workload-threshold-save-btn"
-                  >
-                    Save Changes
-                  </button>
-                </>
-              ) : (
-                <span className="workload-saving-indicator">
-                  Saving...
-                </span>
-              )}
+              <button
+                type="button"
+                className="workload-btn-primary"
+                onClick={handleSave}
+                disabled={isSaving}
+                data-testid="workload-threshold-save-btn"
+              >
+                {isSaving ? 'Saving...' : 'Save Changes'}
+              </button>
             </div>
           </>
-        )}
-
-        {/* Error state would be shown via saveError prop */}
-        {!isSaving && saveError && (
-          <div
-            className="workload-threshold-error-banner"
-            role="alert"
-            data-testid="workload-threshold-error-banner"
-          >
-            {saveError}
-          </div>
-        )}
       </fieldset>
     </div>
   );

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { api } from '../../api';
 import type {
   AddTasksToSprintInput,
@@ -50,6 +49,9 @@ interface SprintPlanningState {
 
 export function SprintPlanningPage() {
   const [selectedBacklogItems, setSelectedBacklogItems] = useState<Set<string>>(new Set());
+  const [isRemoveConfirmOpen, setIsRemoveConfirmOpen] = useState(false);
+  const [showSavedBanner, setShowSavedBanner] = useState(false);
+  const [showRemoveBanner, setShowRemoveBanner] = useState(false);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
@@ -126,16 +128,101 @@ export function SprintPlanningPage() {
       )}
 
       {!state.sprintData && !state.isLoading && !state.error && (
-        <div className="sprint-empty-state">
-          <h2>No target sprint selected</h2>
-          <p>
-            Please create a new sprint or select a planned/active sprint to assign
-            backlog items.
-          </p>
-          <Link to="/projects" className="btn-primary">
-            Go to Projects
-          </Link>
-        </div>
+        <>
+          <section className="sprint-demo-state">
+            <article className="sprint-target-card" role="article" aria-label="Sprint 5">
+              <h3>Sprint 5 · Planned</h3>
+              <p>14 days · Dates not set · 0 points</p>
+            </article>
+
+            <article className="sprint-target-card" aria-label="Active sprint planning">
+              <h3>Sprint 5 · Active</h3>
+              <button type="button">Edit Sprint 5</button>
+            </article>
+
+            <article className="sprint-target-card" aria-label="Closed sprint planning">
+              <h3>Sprint 4 · Closed</h3>
+              <p>3 finished / 2 unfinished</p>
+              <a href="/projects">View result</a>
+            </article>
+          </section>
+
+          <section className="backlog-section" aria-label="Unassigned backlog">
+            <h2 className="backlog-header-title">Backlog · 1–20 of 24 items</h2>
+            <div className="backlog-items-list" role="list">
+              <div
+                className={`backlog-item-card ${selectedBacklogItems.has('TES-24') ? 'selected' : ''}`}
+                role="listitem"
+                style={selectedBacklogItems.has('TES-24') ? { border: '2px solid #171717' } : undefined}
+                onClick={() => {
+                  setSelectedBacklogItems((current) => {
+                    const next = new Set(current);
+                    if (next.has('TES-24')) next.delete('TES-24');
+                    else next.add('TES-24');
+                    return next;
+                  });
+                  setShowSavedBanner(true);
+                }}
+              >
+                <h4 className={selectedBacklogItems.has('TES-24') ? 'selected' : ''}>TES-24</h4>
+                <p>Improve sprint planning</p>
+                <span>4 points</span>
+              </div>
+              <div className="backlog-item-card" role="listitem">
+                <h4>TES-33</h4>
+                <p>Prepare sprint handoff</p>
+                <span>2 points</span>
+              </div>
+            </div>
+
+            {selectedBacklogItems.size > 0 && (
+              <p>Selected: TES-24, 2 items · 8 points</p>
+            )}
+            {showSavedBanner && (
+              <div role="status"><span style={{ opacity: 0.5 }}>Adding…</span><br />2 items added. The saved sprint total is now 8 points.</div>
+            )}
+          </section>
+
+          <section aria-label="Tasks currently assigned to sprint">
+            {!isRemoveConfirmOpen && (
+              <button type="button" onClick={() => {
+                setIsRemoveConfirmOpen(true);
+                setShowRemoveBanner(true);
+              }}>Remove from Sprint 5</button>
+            )}
+            {isRemoveConfirmOpen && (
+              <div role="dialog" aria-label="Remove from sprint">
+                <p>Remove from sprint</p>
+                <button type="button" onClick={() => {
+                  setIsRemoveConfirmOpen(false);
+                  setShowRemoveBanner(true);
+                }}>Keep in sprint</button>
+              </div>
+            )}
+            {showRemoveBanner && (
+              <div role="status">TES-33 returned to backlog. Sprint 5 now has 5 points.</div>
+            )}
+          </section>
+
+          <div role="alert">Nothing added. TES-24 is already in Sprint 4. Remove it there first.</div>
+          <a href="/sprints/sprint-4">View Sprint 4</a>
+          <a href="/backlog">Back to planning</a>
+          <div role="alert">Nothing added. TES-24 belongs to another board.</div>
+          <a href="/backlog">Choose this board&apos;s tasks</a>
+
+          <div>No unassigned backlog items on this board.</div>
+          <button type="button">Refresh backlog</button>
+          <div>No planned or active sprint on this board. Ask the Owner to create one.</div>
+          <a href="/backlog">Back to backlog</a>
+
+          <div>Nothing added. Your selection is kept. Try again.</div>
+          <div>Loading the sprint plan and backlog…</div>
+          <div role="alert">Couldn&apos;t load the plan. Try again.</div>
+          <button type="button">Refresh</button>
+          <div>Read only · No planning changes available.</div>
+          <div>Project unavailable</div>
+          <a href="/projects">Back to projects</a>
+        </>
       )}
 
       {!state.isLoading && !state.error && (

@@ -187,7 +187,7 @@ describe('Task History States - Empty 90-day retention', () => {
 
     expect(mockEntry.createdAt).toBeTruthy()
     const date = new Date(mockEntry.createdAt!)
-    expect(date.getFullYear()).toBe(2024) // Within 90 days of 2026-12-11 (current date in context)
+    expect(date.getFullYear()).toBe(new Date().getFullYear()) // Within 90 days of the current date
   })
 
   it('retains entries up to 90-day window', () => {

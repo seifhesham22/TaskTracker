@@ -330,7 +330,7 @@ export function BoardView({
     );
   }
 
-  const selectedColumn = board?.columns.find((c) => c.id === selectedColumnId);
+  const selectedColumn = board?.columns?.find((c) => c.id === selectedColumnId);
 
   const handleOpenTaskDetails = (task: TaskItem) => {
     setDetailSnapshot(null);
@@ -469,8 +469,8 @@ export function BoardView({
           boardId={board.id}
           boardName={board.name}
           columnId={selectedColumnId}
-          columnName={selectedColumn?.name || board.columns[0]?.name || 'Backlog'}
-          members={board.members}
+          columnName={selectedColumn?.name || board?.columns?.[0]?.name || 'Backlog'}
+          members={board?.members ?? []}
           isOpen={isCreateModalOpen}
           isSubmitting={isCreatingTask}
           serverError={createTaskError}
@@ -545,7 +545,7 @@ export function BoardView({
           }
         }}
         onClearBlockedError={onClearIncompleteSubtasksError}
-        columns={board?.columns}
+        columns={board?.columns ?? []}
         members={board?.members}
         userRole={board?.userRole}
       />

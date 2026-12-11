@@ -7,9 +7,10 @@ import { defaultTokenStorage } from '../auth/TokenStorage';
 import { routes } from '../app/routes';
 
 function renderNotificationInbox(initialEntry = '/notifications') {
+  defaultTokenStorage.setToken('test-mock-token');
   const router = createMemoryRouter(routes, { initialEntries: [initialEntry] });
   return render(
-    <AuthProvider>
+    <AuthProvider initialUser={{ id: 'user1', email: 'test@example.com' }}>
       <RouterProvider router={router} />
     </AuthProvider>,
   );
@@ -104,7 +105,7 @@ describe('NotificationInboxPage', () => {
     renderNotificationInbox();
 
     await waitFor(() => {
-      expect(screen.getByText('You were assigned a task')).toBeInTheDocument();
+      expect(screen.getAllByText('You were assigned a task').length).toBeGreaterThan(0);
     });
 
     // Verify newest notification (alice) appears first

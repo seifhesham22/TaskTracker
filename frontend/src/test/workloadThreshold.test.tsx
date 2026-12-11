@@ -41,7 +41,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
     it('displays current threshold value in overview with Geist font colors', async () => {
       renderAt(`/projects/${projectId}/workload`);
 
-      expect(screen.getByText('Current threshold: 50%')).toBeInTheDocument();
+      expect(await screen.findByText('Current threshold: 50%')).toBeInTheDocument();
     });
 
     it('displays threshold for different values including edge cases', async () => {
@@ -58,7 +58,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
         vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(data);
 
         renderAt(`/projects/${projectId}/workload`);
-        expect(screen.getByText(testCase.expected)).toBeInTheDocument();
+        expect(await screen.findByText(testCase.expected)).toBeInTheDocument();
       }
     });
   });
@@ -69,7 +69,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       expect(await screen.findByTestId('workload-threshold-editor')).toBeInTheDocument();
     });
@@ -77,7 +77,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
     it('displays WorkloadThresholdEditor component with currentThreshold prop in edit mode', async () => {
       renderAt(`/projects/${projectId}/workload`);
 
-      await userEvent.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await userEvent.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       expect(await screen.findByTestId('workload-threshold-editor')).toBeInTheDocument();
       expect(await screen.findByText(/Current threshold: 50%/)).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const user = userEvent.setup();
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       await screen.findByTestId('workload-threshold-editor');
 
@@ -117,7 +117,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       );
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       await screen.findByTestId('workload-threshold-editor');
 
@@ -136,7 +136,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       );
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
       await user.type(input, '30');
@@ -154,7 +154,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       });
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
       expect(input).not.toHaveAttribute('disabled');
@@ -173,7 +173,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const user = userEvent.setup();
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       await user.click(screen.getByRole('button', { name: /cancel/i }));
 
@@ -189,7 +189,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const user = userEvent.setup();
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
       await user.type(input, '30');
@@ -205,7 +205,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const user = userEvent.setup();
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
 
@@ -218,7 +218,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const user = userEvent.setup();
 
       renderAt(`/projects/${projectId}/workload`);
-      await user.click(screen.getByTestId('workload-edit-threshold-btn'));
+      await user.click(await screen.findByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
 
@@ -259,7 +259,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(testData);
 
       renderAt(`/projects/${projectId}/workload`);
-      expect(screen.getByText('Current threshold: 100%')).toBeInTheDocument();
+      expect(await screen.findByText('Current threshold: 100%')).toBeInTheDocument();
     });
   });
 
@@ -278,7 +278,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       expect(await screen.findByTestId('workload-skeleton')).toBeInTheDocument();
 
-      resolveWorkload(sampleWorkloadData);
+      resolveWorkload({ ...sampleWorkloadData, workloadThreshold: 100 });
 
       expect(await screen.findByText(/Current threshold:\s*100%/)).toBeInTheDocument();
     });
@@ -296,7 +296,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(testData);
 
       renderAt(`/projects/${projectId}/workload`);
-      expect(screen.getByText('Current threshold: 75%')).toBeInTheDocument();
+      expect(await screen.findByText('Current threshold: 75%')).toBeInTheDocument();
     });
 
     it('displays error message when fetch fails in edit_threshold mode', async () => {
@@ -352,7 +352,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      expect(await screen.findByText(/Failed to load workload data\./)).toBeInTheDocument();
+      expect(await screen.findByText(/Project not found\./)).toBeInTheDocument();
     });
 
     it('OWNER role can access threshold editor without restrictions', async () => {
@@ -368,14 +368,14 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      expect(screen.getByTestId('workload-edit-threshold-btn')).toBeInTheDocument();
+      expect(await screen.findByTestId('workload-edit-threshold-btn')).toBeInTheDocument();
     });
   });
 
   describe('Geist font colors in threshold display', () => {
     it('uses primary text color #0A0A0A for threshold percentage', async () => {
       renderAt(`/projects/${projectId}/workload`);
-      expect(screen.getByText(/Current threshold: 50%/)).toHaveStyle({ color: '#0A0A0A' });
+      expect(await screen.findByText(/Current threshold: 50%/)).toHaveStyle({ color: '#0A0A0A' });
     });
 
     it('uses secondary text color #636363 for labels', async () => {

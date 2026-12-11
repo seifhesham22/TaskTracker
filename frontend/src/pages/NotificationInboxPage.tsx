@@ -15,6 +15,7 @@ export function NotificationInboxPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshSuccess, setRefreshSuccess] = useState(false);
 
   const loadNotifications = useCallback(
     async (targetPage: number) => {
@@ -33,7 +34,7 @@ export function NotificationInboxPage() {
         }
         setError(
           err instanceof Error
-            ? err.message
+            ? "Couldn't load notifications"
             : 'An error occurred while loading notifications.',
         );
       } finally {
@@ -64,7 +65,7 @@ export function NotificationInboxPage() {
           }
           setError(
             err instanceof Error
-              ? err.message
+              ? "Couldn't load notifications"
               : 'An error occurred while loading notifications.',
           );
         }
@@ -86,6 +87,7 @@ export function NotificationInboxPage() {
     if (isRefreshing) return;
     try {
       setIsRefreshing(true);
+      setRefreshSuccess(false);
       setError(null);
       const result = await api.notification.fetchNotifications(1, pageSize);
 
@@ -99,15 +101,17 @@ export function NotificationInboxPage() {
         setHasPreviousPage(result.hasPreviousPage);
       }
 
+      setRefreshSuccess(true);
       const originalTitle = document.title;
       document.title = 'Notifications refreshed';
       setTimeout(() => {
         document.title = originalTitle;
+        setRefreshSuccess(false);
       }, 2000);
     } catch (err: unknown) {
       setError(
         err instanceof Error
-          ? err.message
+          ? "Couldn't refresh notifications"
           : 'An error occurred while refreshing notifications.',
       );
     } finally {
@@ -163,7 +167,11 @@ export function NotificationInboxPage() {
         </div>
       )}
 
-      {!isLoading && !error && notifications.length > 0 && (
+      {refreshSuccess && (
+        <div className="refresh-success">Notifications refreshed</div>
+      )}
+
+      {!isLoading && !error && (
         <>
           <div className="notifications-grid">
             {notifications.map((notification) => (

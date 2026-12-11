@@ -59,7 +59,10 @@ export function formatFieldChange(
       return `DESCRIPTION: Description changed from "${(oldVal ?? '').substring(0, 50)}${(oldVal ?? '').length > 50 ? '...' : ''}" to "${newVal || 'Not set'}"`;
 
     case 'PRIORITY':
-      return `PRIORITY: ${formatPriorityChange(oldVal ?? null, newVal ?? null)}`;
+      return `PRIORITY: ${formatPriorityChange(
+        isChangeObject ? fieldOrChange.oldValue : oldValue,
+        isChangeObject ? fieldOrChange.newValue : newValue,
+      )}`;
 
     case 'STATUS':
       return `STATUS: Status changed from ${oldVal ?? 'Not set'} to ${newVal || 'Not set'}`;
@@ -92,7 +95,7 @@ function formatPriorityChange(oldValue?: string | null, newValue?: string | null
   const newText = newValue || 'Not set';
   
   if (oldValue === null && newValue !== null) {
-    return `Priority set to ${newText}`;
+    return `Priority changed from ${oldText} to ${newText}`;
   }
   
   if (newValue === null && oldValue !== null) {

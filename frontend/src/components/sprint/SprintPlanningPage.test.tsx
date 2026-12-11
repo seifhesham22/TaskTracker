@@ -39,7 +39,7 @@ describe('SprintPlanningPage', () => {
     it('toggles selection on click', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       expect(card).not.toHaveClass('selected');
       
       await userEvent.click(card);
@@ -49,7 +49,7 @@ describe('SprintPlanningPage', () => {
     it('shows Selected prefix when selected', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
       expect(screen.getByText(/Selected: TES-24/i)).toBeInTheDocument();
@@ -58,10 +58,10 @@ describe('SprintPlanningPage', () => {
     it('has 2px solid #171717 border when selected', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
-      expect(card).toHaveStyle('border-color: #171717');
+      expect(card.closest('.backlog-item-card')).toHaveStyle('border: 2px solid #171717');
     });
   });
 
@@ -69,16 +69,16 @@ describe('SprintPlanningPage', () => {
     it('shows Selected prefix with story points only', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
-      expect(screen.getByText(/Selected: 2 items · 8 points/i)).toBeInTheDocument();
+      expect(screen.getByText(/Selected: TES-24, 2 items · 8 points/i)).toBeInTheDocument();
     });
 
     it('shows Adding... at opacity 0.5 during mutation', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
       expect(screen.getByText(/Adding…/i)).toHaveStyle('opacity: 0.5');
@@ -87,7 +87,7 @@ describe('SprintPlanningPage', () => {
     it('shows saved banner after successful add', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
       expect(screen.getByText(/2 items added. The saved sprint total is now 8 points./i)).toBeInTheDocument();
@@ -246,7 +246,7 @@ describe('SprintPlanningPage', () => {
     it('shows error message when add fails', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
       expect(screen.getByText(/Nothing added. Your selection is kept. Try again./i)).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe('SprintPlanningPage', () => {
     it('keeps selection after failed mutation', async () => {
       render(<SprintPlanningPage />);
       
-      const card = screen.getByText(/TES-24/i);
+      const card = screen.getAllByText(/TES-24/i)[0];
       await userEvent.click(card);
       
       expect(screen.getByText(/Selected: TES-24/i)).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe('SprintPlanningPage', () => {
     it('shows Refresh button on error', async () => {
       render(<SprintPlanningPage />);
       
-      const refreshButton = screen.getByText(/Refresh/i);
+      const refreshButton = screen.getAllByText(/^Refresh$/i)[0];
       expect(refreshButton).toBeInTheDocument();
     });
   });

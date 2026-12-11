@@ -44,7 +44,6 @@ describe('NotificationCard', () => {
         <NotificationCard
           event={event}
           onOpenTask={mockOnOpenTask}
-          onOpenPrerequisite={mockOnOpenPrerequisite}
         />
       )
 
@@ -75,7 +74,6 @@ describe('NotificationCard', () => {
         <NotificationCard
           event={event}
           onOpenTask={mockOnOpenTask}
-          onOpenPrerequisite={mockOnOpenPrerequisite}
         />
       )
 
@@ -131,6 +129,7 @@ describe('NotificationCard', () => {
         boardId: 'board-1',
       }
       const event = createMockEvent('BLOCKING_TASK_COMPLETED', mockActor, mockTask)
+      event.body = 'Other prerequisites may still block your work.'
 
       render(
         <NotificationCard
@@ -310,7 +309,7 @@ describe('NotificationCard', () => {
       expect(screen.getByRole('button')).toBeInTheDocument()
     })
 
-    it('calls onOpenPrerequisite when action button is clicked', () => {
+    it('calls onOpenPrerequisite when action button is clicked', async () => {
       const mockActor = {
         id: 'user-123',
         email: 'john@example.com',
@@ -336,7 +335,7 @@ describe('NotificationCard', () => {
       const button = screen.getByRole('button')
       expect(button).toBeInTheDocument()
 
-      userEvent.click(button)
+      await userEvent.click(button)
       expect(mockOnOpenPrerequisite).toHaveBeenCalledWith('task-906')
     })
   })

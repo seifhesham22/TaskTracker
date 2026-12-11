@@ -44,7 +44,7 @@ export function WorkloadMemberCard({ member, maxCount, onClick }: WorkloadMember
             {initials}
           </div>
           <strong className="workload-member-name">{member.userName}</strong>
-          <span className="workload-member-count zero">0 open</span>
+          <span className="workload-member-count zero" data-testid={`workload-member-count-${member.userId}`}>0 open</span>
         </div>
       ) : (
         <>
@@ -67,28 +67,26 @@ export function WorkloadMemberCard({ member, maxCount, onClick }: WorkloadMember
               {initials}
             </div>
             <strong className="workload-member-name">{member.userName}</strong>
-            <span className="workload-member-count">
+            <span className="workload-member-count" data-testid={`workload-member-count-${member.userId}`}>
               {member.openTaskCount} open
             </span>
           </div>
 
           {/* Threshold info */}
           {member.workloadThreshold && (
-            <>
-              <span className="workload-threshold-info" data-testid={`workload-threshold-${member.userId}`}>
-                · threshold: {member.workloadThreshold}%
-              </span>
-              <div className="workload-bar-track" aria-hidden="true">
-                <div
-                  className="workload-bar-fill"
-                  style={{ width: `${percentage}%` }}
-                  data-testid={`workload-bar-fill-${member.userId}`}
-                />
-              </div>
-            </>
+            <span className="workload-threshold-info" data-testid={`workload-threshold-${member.userId}`}>
+              · threshold: {member.workloadThreshold}%
+            </span>
           )}
         </>
       )}
+      <div className="workload-bar-track" aria-hidden="true">
+        <div
+          className="workload-bar-fill"
+          style={{ width: `${percentage}%` }}
+          data-testid={`workload-bar-fill-${member.userId}`}
+        />
+      </div>
     </div>
   );
 }
