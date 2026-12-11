@@ -1,5 +1,6 @@
 import type { TaskPriority } from '../models';
 import type { IValidator, ValidationResult } from './IValidator';
+import { taskScheduleValidator } from './TaskScheduleValidator';
 
 export interface TaskEditorInput {
   readonly title: string;
@@ -26,13 +27,12 @@ export class TaskEditorValidator implements IValidator<TaskEditorInput, TaskEdit
       errors.title = 'Title cannot be longer than 200 characters.';
     }
 
-    if (input.startDate && input.dueDate) {
-      const start = new Date(input.startDate).getTime();
-      const due = new Date(input.dueDate).getTime();
-
-      if (!isNaN(start) && !isNaN(due) && due < start) {
-        errors.dueDate = 'Due date must be on or after the start date.';
-      }
+    const scheduleResult = taskScheduleValidator.validate({
+      startDate: input.startDate ?? null,
+      dueDate: input.dueDate ?? null,
+    });
+    if (!scheduleResult.isValid && scheduleResult.errors.dueDate) {
+      errors.dueDate = scheduleResult.errors.dueDate;
     }
 
     return {

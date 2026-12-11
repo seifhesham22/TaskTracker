@@ -38,14 +38,63 @@ export interface ProjectMemberSummary {
   readonly role: string;
 }
 
+export interface ForecastTaskBrief {
+  readonly id: string;
+  readonly readableId: string;
+  readonly title: string;
+}
+
+export interface ProjectForecast {
+  status: 'SUCCESS' | 'INCOMPLETE' | 'NO_REMAINING_WORK';
+  plannedFinishDate?: string; // ISO date string when complete, undefined otherwise
+  finishTask?: ForecastTaskBrief | null;
+  remainingTaskCount: number;
+  incompleteReason?: string | null;
+  warnings?: Array<{ type: string; message: string }>;
+  missingDueDateCount: number;
+  missingDueDateTasks: Array<{ id: string; readableId: string; title: string }>;
+  overdueCount: number;
+  overdueTasks: Array<{ id: string; readableId: string; title: string; dueDate: string }>;
+  dependencyConflicts: Array<{
+    blockingTask: { id?: string; readableId: string; title: string; dueDate: string };
+    blockedTask: { id?: string; readableId: string; title: string; startDate: string };
+    overlapDays: number;
+  }>;
+}
+
+export interface StatusCount {
+  readonly status: 'BACKLOG' | 'TO_DO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
+  readonly count: number;
+  readonly subtaskCount: number;
+  readonly percent: number;
+}
+
+export type ProjectSummaryStatus = StatusCount & { status: string };
+
 export interface ProjectSummary {
   readonly id: string;
   readonly key: string;
   readonly name: string;
   readonly description?: string | null;
   readonly role: string;
+  readonly isArchived?: boolean;
+  readonly archivedAt?: string | null;
   readonly boards: readonly ProjectBoardSummary[];
   readonly projectMembers?: readonly ProjectMemberSummary[];
+  forecast?: ProjectForecast;
+}
+
+export interface ProjectSummaryWithArchived {
+  readonly id: string;
+  readonly key: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly role: string;
+  readonly isArchived: boolean;
+  readonly archivedAt: string | null;
+  readonly boards: readonly ProjectBoardSummary[];
+  readonly projectMembers?: readonly ProjectMemberSummary[];
+  forecast?: ProjectForecast;
 }
 
 export class AuthError extends Error {
@@ -197,18 +246,42 @@ export class AuthService {
     }
   }
 
-  async getProjects(userId: string): Promise<readonly ProjectSummary[]> {
-    const query = `
-      query Projects($userId: UUID!) {
-        projects(userId: $userId) {
+  async getProjects(userId?: string, archived?: boolean): Promise<readonly ProjectSummary[]> {
+    const query = userId
+      ? `
+      query Projects($userId: UUID!, $archived: Boolean) {
+        projects(userId: $userId, archived: $archived) {
           id
           key
           name
           description
           role
+          isArchived
+          archivedAt
           boards {
             id
             name
+          }
+          projectMembers {
+            userId
+            userName
+            role
+          }
+        }
+      }
+    `
+      : `
+      query Projects($archived: Boolean) {
+        projects(archived: $archived) {
+          id
+          key
+          name
+          description
+          role
+          isArchived
+          archivedAt
+          boards {
+            id
           }
           projectMembers {
             userId
@@ -221,10 +294,9 @@ export class AuthService {
 
     const response = await this.httpClient.post<GraphQLResponse<{ projects: ProjectSummary[] }>>(
       '/graphql',
-      {
-        query,
-        variables: { userId },
-      },
+      userId 
+        ? { query, variables: { userId, archived: archived ?? false } } 
+        : { query, variables: { archived: archived ?? false } },
     );
 
     if (response.errors && response.errors.length > 0) {
@@ -233,5 +305,11 @@ export class AuthService {
     }
 
     return response.data?.projects ?? [];
+  }
+
+  async getProjectForecast(_projectId: string): Promise<void> {
+    void _projectId;
+    // TODO: Add GraphQL query for projectSummary.forecast once backend endpoint is available
+    // For now, return null - this will be implemented when the backend contract is ready
   }
 }

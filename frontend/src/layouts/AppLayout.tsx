@@ -18,9 +18,10 @@ function getInitials(email?: string | null): string {
 function AppLayoutContent() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { activeProjectId, activeBoardId } = useActiveProject();
+  const { activeProjectId, activeBoardId, clearActiveProject } = useActiveProject();
 
   const handleLogout = async () => {
+    clearActiveProject();
     await logout();
     navigate('/login', { replace: true });
   };
@@ -37,6 +38,10 @@ function AppLayoutContent() {
   const backlogUrl = activeProjectId
     ? `/projects/${activeProjectId}/backlog`
     : '/backlog';
+
+  const timelineUrl = activeProjectId
+    ? `/projects/${activeProjectId}/timeline`
+    : '/timeline';
 
   const workloadUrl = activeProjectId
     ? `/projects/${activeProjectId}/workload`
@@ -71,6 +76,14 @@ function AppLayoutContent() {
             data-testid="nav-backlog-link"
           >
             Backlog
+          </Link>
+          <Link
+            to={timelineUrl}
+            className="app-nav-link"
+            id="nav-timeline-link"
+            data-testid="nav-timeline-link"
+          >
+            Timeline
           </Link>
           <Link
             to={workloadUrl}

@@ -1,0 +1,127 @@
+.date-picker-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.date-picker-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.date-picker-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  gap: 12px;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+}
+
+.date-picker-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 316px;
+}
+
+.date-picker-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  font-size: 16px;
+  color: #0a0a0a;
+  cursor: pointer;
+}
+
+.date-picker-nav-btn:hover {
+  background: #f5f5f5;
+}
+
+.date-picker-month-label {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  color: #0a0a0a;
+}
+
+.date-picker-grid {
+  width: 100%;
+  max-width: 316px;
+}
+
+.date-picker-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.date-picker-weekday {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: center;
+  color: #636363;
+}
+
+.date-picker-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.date-picker-empty {
+  height: 36px;
+}
+
+.date-picker-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  background: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: #0a0a0a;
+  cursor: pointer;
+}
+
+.date-picker-day:hover {
+  background: #f5f5f5;
+}
+
+.date-picker-day.is-selected {
+  background: #171717;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.date-picker-day:focus-visible,
+.date-picker-nav-btn:focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 2px;
+}
+
+.date-picker-selected-caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: #636363;
+  text-align: center;
+  margin: 0;
+}

@@ -1,5 +1,6 @@
-/* Project Workload Page Styles (US-29 / T1WOR-168) */
+/* Team Workload Page Styles (US-30 / T1WOR-224) */
 
+/* Container - Responsive with 680px max-width down to 390px */
 .workload-page {
   display: flex;
   flex-direction: column;
@@ -8,6 +9,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: #EDEDED;
   padding: 40px 16px 64px;
   box-sizing: border-box;
@@ -19,13 +21,69 @@
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  max-width: 600px;
+  max-width: 680px; /* US-30 spec: 680px max-width card */
+  min-width: 390px; /* Responsive down to 390px */
   background: #FFFFFF;
   box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.08), 0px 1px 3px rgba(0, 0, 0, 0.08);
   border: 1px solid #E5E5E5;
   border-radius: 16px;
   padding: 24px;
   gap: 14px;
+}
+
+/* Color palette application */
+.workload-card-title {
+  color: #0A0A0A; /* Primary text */
+}
+
+.workload-card-subtitle,
+.workload-breadcrumb,
+.workload-member-name,
+.workload-member-count {
+  color: #636363; /* Secondary text */
+}
+
+.workload-bar-track {
+  background: #F5F5F5;
+}
+
+.workload-button-secondary {
+  color: #171717; /* Button text */
+  background: #FFFFFF;
+  border-color: #E5E5E5;
+}
+
+.workload-button-primary {
+  color: #FFFFFF;
+  background: #0A0A0A; /* Primary button background */
+}
+
+.workload-threshold-display,
+.workload-threshold-current {
+  color: #0A0A0A;
+  font-family: 'Geist', sans-serif;
+}
+
+.workload-threshold-input {
+  color: #0A0A0A;
+  background: #FFFFFF;
+  border-color: #E5E5E5;
+}
+
+.workload-threshold-error,
+.workload-threshold-error-banner {
+  color: #C10007; /* Error red */
+  border-color: #E7000B; /* Border error red */
+}
+
+/* Zero state styling */
+.workload-zero-box {
+  color: #636363;
+}
+
+/* Loading skeleton */
+.workload-skeleton-line {
+  background: linear-gradient(90deg, #EDEDED 4%, #FFFFFF 25%, #EDEDED 100%);
 }
 
 /* Header Area */
@@ -159,6 +217,10 @@
   color: #0A0A0A;
 }
 
+.workload-member-top-row-zero .workload-member-count.zero {
+  color: #636363;
+}
+
 .workload-bar-track {
   width: 100%;
   height: 8px;
@@ -172,6 +234,27 @@
   background: #171717;
   border-radius: 8px;
   transition: width 0.3s ease;
+}
+
+/* Status badges */
+.workload-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 500;
+}
+
+.workload-status-badge.above-limit {
+  background: #FFE7E6;
+  color: #C10007;
+}
+
+.workload-status-badge.within-limit {
+  background: #E9F5D1;
+  color: #171717;
 }
 
 /* Unassigned card */

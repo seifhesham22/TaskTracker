@@ -152,6 +152,7 @@ export interface BacklogItem {
     readonly category?: ColumnCategory;
   } | null;
   readonly priority?: TaskPriority | null;
+  readonly storyPoints?: number | null;
   readonly assignees?: readonly TaskAssignee[];
   readonly blocks?: readonly BacklogTaskDependencyRef[];
   readonly blockedBy?: readonly BacklogTaskDependencyRef[];
@@ -306,14 +307,59 @@ export interface MemberWorkloadItem {
   readonly userName: string;
   readonly role: ProjectRole;
   readonly openTaskCount: number;
+  readonly isOverloaded?: boolean;
+  readonly workloadThreshold?: number;
   readonly openTasks: readonly WorkloadTaskItem[];
 }
 
 export interface ProjectWorkloadData {
   readonly averageOpenTasks: number;
+  readonly workloadThreshold?: number;
   readonly members: readonly MemberWorkloadItem[];
   readonly unassigned: readonly WorkloadTaskItem[];
   readonly totalOpenTasks: number;
+  readonly isOverloaded?: boolean;
+}
+
+export interface ProjectSummary {
+  readonly projectId: string;
+  readonly totalCount: number;
+  readonly subtaskCount: number;
+  readonly statuses: ReadonlyArray<{
+    status: 'BACKLOG' | 'TO_DO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
+    count: number;
+    subtaskCount: number;
+    percent: number;
+  }>;
+  forecast?: {
+    status: 'SUCCESS' | 'INCOMPLETE' | 'NO_REMAINING_WORK';
+    plannedFinishDate?: string;
+    finishTask?: {
+      id: string;
+      readableId: string;
+      title: string;
+    } | null;
+    remainingTaskCount: number;
+    incompleteReason?: string | null;
+    missingDueDateCount: number;
+    missingDueDateTasks: Array<{
+      id: string;
+      readableId: string;
+      title: string;
+    }>;
+    overdueCount: number;
+    overdueTasks: Array<{
+      id: string;
+      readableId: string;
+      title: string;
+      dueDate: string;
+    }>;
+    dependencyConflicts: Array<{
+      blockingTask: { readableId: string; title: string; dueDate: string };
+      blockedTask: { readableId: string; title: string; startDate: string };
+      overlapDays: number;
+    }>;
+  } | null;
 }
 
 export interface RankTaskInput {
@@ -336,4 +382,42 @@ export interface BlockedTaskStartFailure {
   readonly targetColumnId: string;
   readonly blockers: readonly TaskDependencyRef[];
   readonly message: string;
+}
+
+export interface ScheduleDependency {
+  readonly blockingTaskId: string;
+  readonly blockedTaskId: string;
+}
+
+export interface ProjectScheduleData {
+  readonly projectId: string;
+  readonly tasks: readonly TaskItem[];
+  readonly dependencies: readonly ScheduleDependency[];
+}
+
+// -----------------------------------------------------------------------------
+// Task Comment Types
+// https://github.com/Freeride/TaskTracker/blob/main/backend/docs/api/queries/taskComments.md
+// https://github.com/Freeride/TaskTracker/blob/main/backend/docs/mutations/addTaskComment.md
+// ----------------------------------------------------------------------------
+
+export interface TaskComment {
+  readonly id: string;
+  readonly taskId: string;
+  readonly body: string;
+  readonly createdAt: string; // ISO date-time string in UTC with time of day
+  readonly author: {
+    readonly id: string;
+    readonly email: string;
+  };
+}
+
+export interface TaskCommentPage {
+  readonly items: readonly TaskComment[];
+  readonly totalCount: number;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalPages: number;
+  readonly hasNextPage: boolean;
+  readonly hasPreviousPage: boolean;
 }

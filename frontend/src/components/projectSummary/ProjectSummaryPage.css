@@ -1,0 +1,423 @@
+/**
+ * Project Summary Page styles
+ * Implements Geist typography and Figma handoff T1WOR-219
+ */
+
+.project-summary-page {
+  width: 100%;
+  min-height: 100vh;
+  background-color: #EDEDED; /* State 09: page background */
+}
+
+.project-summary-container {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.project-summary-header-bar {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 0 24px 0 40px; /* State 01 header */
+}
+
+.project-summary-breadcrumb {
+  font-size: 14px;
+  color: #636363; /* Secondary text */
+  margin: 0;
+}
+
+/* Summary content card - centered with max-width 680px (State 01) */
+.summary-content {
+  background-color: #FFFFFF; /* Card surface */
+  border-radius: 14px;
+  padding: 24px;
+  max-width: 680px;
+  margin-top: 24px;
+}
+
+/* Loading skeleton - State 05 (never flash zeros) */
+.summary-loading-view,
+.summary-loading-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 400px;
+}
+
+.loading-message {
+  font-size: 16px;
+  color: #636363;
+  margin: 0;
+}
+
+.skeleton-placeholder {
+  background-color: #F5F5F5;
+  border-radius: 4px;
+}
+
+.header {
+  height: 24px;
+  width: 100%;
+}
+
+.total-line {
+  height: 18px;
+  width: 60%;
+}
+
+.status-row {
+  height: 24px;
+  width: 100%;
+}
+
+.refresh-btn {
+  height: 32px;
+  margin-top: 16px;
+  align-self: flex-end;
+}
+
+/* Summary header info */
+.summary-header-info {
+  margin-bottom: 16px;
+}
+
+.summary-title {
+  font-size: 20px;
+  color: #0A0A0A; /* Primary text */
+  margin: 0 0 8px 0;
+  font-weight: 600;
+}
+
+.summary-total-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.total-value {
+  font-size: 32px;
+  color: #0A0A0A;
+  font-weight: 700;
+}
+
+.total-label {
+  font-size: 18px;
+  color: #0A0A0A;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: #636363;
+}
+
+/* Status breakdown rows - State 01 */
+.summary-status-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #EDEDED; /* Figma borders */
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.status-row {
+  display: grid;
+  grid-template-columns: 140px 1fr auto;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #EDEDED;
+  transition: background-color 0.15s ease;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.status-row:last-child {
+  border-bottom: none;
+}
+
+.status-row:hover {
+  background-color: #F9F9F9;
+}
+
+.status-label {
+  font-size: 14px;
+  color: #0A0A0A;
+  flex-shrink: 0;
+}
+
+.status-bar-container {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: 24px;
+}
+
+.status-bar {
+  height: 16px;
+  border-radius: 0 4px 4px 0;
+  transition: width 0.3s ease;
+}
+
+.status-count {
+  font-size: 14px;
+  color: #0A0A0A;
+  margin-left: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Drill-down view - State 02 */
+.summary-drilldown {
+  margin-top: 24px;
+}
+
+.drilldown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.drilldown-title {
+  font-size: 18px;
+  color: #0A0A0A;
+  margin: 0;
+}
+
+.back-to-summary-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #0A0A0A;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.back-to-summary-btn:hover {
+  background-color: #F5F5F5;
+}
+
+/* Task card in drill-down */
+.task-card {
+  background-color: #FAFAFA;
+  border: 1px solid #EDEDED;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+  transition: box-shadow 0.15s ease;
+}
+
+.task-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.task-card-header {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.task-number {
+  font-size: 14px;
+  color: #636363;
+  min-width: 50px;
+}
+
+.task-title {
+  flex: 1;
+  font-size: 16px;
+  color: #0A0A0A;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.open-task-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background-color: #0A0A0A;
+  color: #FFFFFF;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.open-task-button:hover {
+  background-color: #333333;
+}
+
+/* Zero work state - State 03 */
+.status-bar-container[style*="width: 0%"] .status-bar {
+  min-width: 1px; /* State 03: 1px min bar width */
+}
+
+.no-tasks-message {
+  font-size: 14px;
+  color: #636363;
+  font-style: italic;
+}
+
+/* Error states - States 06, 09 */
+.summary-error-view {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.error-banner {
+  border: 2px solid #E7000B; /* State 06 */
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+}
+
+.error-title {
+  font-size: 18px;
+  color: #E7000B;
+  margin: 0 0 8px 0;
+}
+
+.error-message {
+  font-size: 14px;
+  color: #636363;
+  margin: 0 0 4px 0;
+}
+
+.error-details {
+  font-size: 12px;
+  color: #636363;
+  margin: 0;
+}
+
+/* Archived project - State 08 */
+.archived-banner {
+  background-color: #F9F9F9;
+  border-left: 4px solid #E7000B;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 4px;
+}
+
+.archived-banner span {
+  font-size: 13px;
+  color: #636363;
+}
+
+/* Available project error - State 06 (initial load) */
+.refresh-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: #171717; /* State 06 button */
+  color: #FFFFFF; /* State 06 button text */
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.refresh-button:hover:not(:disabled) {
+  background-color: #2B2B2B;
+}
+
+.refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Back button for unavailable state - State 09 */
+.back-button {
+  display: inline-block;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: #171717; /* State 09 button */
+  color: #FFFFFF;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.back-button:hover {
+  background-color: #2B2B2B;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .project-summary-container {
+    padding: 16px;
+  }
+
+  .project-summary-header-bar {
+    padding: 0 16px 0 24px;
+  }
+
+  .summary-content {
+    padding: 16px;
+  }
+
+  .status-row {
+    grid-template-columns: 120px 1fr auto;
+    padding: 10px 12px;
+  }
+
+  .task-card {
+    padding: 14px;
+  }
+
+  .summary-title {
+    font-size: 18px;
+  }
+
+  .total-value {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 390px) { /* State 01 mobile breakpoint */
+  .project-summary-container {
+    padding: 14px;
+  }
+
+  .summary-content {
+    padding: 16px;
+  }
+
+  .status-bar-container {
+    display: none; /* Hide bar on very small screens */
+  }
+
+  .status-count {
+    font-size: 13px;
+    margin-left: 8px;
+  }
+}
+
+/* Keyboard and focus accessibility */
+.status-row:focus-visible,
+.open-task-button:focus-visible,
+.back-to-summary-btn:focus-visible,
+.refresh-button:focus-visible,
+.refresh-summary-button:focus-visible {
+  outline: 2px solid #5B8DE8; /* Focus ring matching TO_DO status color */
+  outline-offset: 2px;
+}
+
+.status-row:hover,
+.status-row:focus-visible {
+  background-color: #F0F7FF; /* Light blue hover for accessibility */
+}

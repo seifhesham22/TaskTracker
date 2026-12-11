@@ -5,6 +5,9 @@ export interface BoardHeaderProps {
   readonly boardName?: string | null;
   readonly taskCount: number;
   readonly onOpenCreateTask: () => void;
+  readonly sprints?: ReadonlyArray<{ id: string; name: string; status: string }>;
+  readonly isOwner?: boolean;
+  readonly onOpenSprintModal?: () => void;
 }
 
 export function BoardHeader({
@@ -12,6 +15,9 @@ export function BoardHeader({
   boardName,
   taskCount,
   onOpenCreateTask,
+  sprints = [],
+  isOwner = false,
+  onOpenSprintModal,
 }: BoardHeaderProps) {
   return (
     <div className="board-header">
@@ -23,6 +29,16 @@ export function BoardHeader({
         <div className="board-name">
           <h1 className="board-name__title">{boardName || 'Test Board'}</h1>
           <span className="board-name__count">{taskCount} tasks</span>
+          
+          {sprints.length > 0 && (
+            <div className="board-sprints-indicator">
+              <span className="sprints-badge">
+                Active: {sprints.filter(s => s.status === 'ACTIVE').length} | 
+                Planned: {sprints.filter(s => s.status === 'PLANNED').length} | 
+                Closed: {sprints.filter(s => s.status === 'CLOSED').length}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -36,6 +52,18 @@ export function BoardHeader({
           <img src="/assets/57429.svg" alt="" width="16" height="16" />
           New task
         </button>
+
+        {isOwner && onOpenSprintModal && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onOpenSprintModal}
+            data-testid="create-sprint-btn"
+          >
+            <img src="/assets/57429.svg" alt="" width="16" height="16" />
+            New sprint
+          </button>
+        )}
       </div>
     </div>
   );
