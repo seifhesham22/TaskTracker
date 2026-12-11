@@ -25,7 +25,6 @@ import { CreateSubtaskModal } from './CreateSubtaskModal';
 import { EditTaskModal } from './EditTaskModal';
 import { TaskAssigneeModal } from './TaskAssigneeModal';
 import { TaskDependenciesModal } from './TaskDependenciesModal';
-import { TaskScheduleModal } from './TaskScheduleModal';
 import './BoardView.css';
 
 export interface BoardViewProps {
@@ -46,7 +45,6 @@ export interface BoardViewProps {
   readonly blockedStartError?: BlockedTaskStartFailure | null;
   readonly createdBanner?: string | null;
   readonly backToBoardsUrl?: string | null;
-  readonly initialSelectedTaskId?: string | null;
   readonly onClearMoveError?: () => void;
   readonly onClearIncompleteSubtasksError?: () => void;
   readonly onClearBlockedStartError?: () => void;
@@ -104,7 +102,6 @@ export function BoardView({
   blockedStartError,
   createdBanner,
   backToBoardsUrl,
-  initialSelectedTaskId,
   onClearMoveError,
   onClearIncompleteSubtasksError,
   onClearBlockedStartError,
@@ -143,7 +140,6 @@ export function BoardView({
 
   // Single unified task details & subtasks modal state
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [dismissedInitialTaskId, setDismissedInitialTaskId] = useState<string | null>(null);
   const [parentTaskForSubtask, setParentTaskForSubtask] = useState<TaskItem | null>(null);
   const [showSubtaskCreatedBanner, setShowSubtaskCreatedBanner] = useState(false);
 
@@ -159,29 +155,16 @@ export function BoardView({
   const [selectedTaskForAssignee, setSelectedTaskForAssignee] = useState<TaskItem | null>(null);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
 
-  // Task schedule modal state [US-19]
-  const [selectedTaskForSchedule, setSelectedTaskForSchedule] = useState<TaskItem | null>(null);
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
-
   const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const autoTargetId =
-    initialSelectedTaskId && dismissedInitialTaskId !== initialSelectedTaskId
-      ? initialSelectedTaskId
-      : null;
-  const activeTargetId =
-    selectedTaskId || autoTargetId || incompleteSubtasksError?.taskId || null;
+  const activeTargetId = selectedTaskId || incompleteSubtasksError?.taskId || null;
   const activeTask = useMemo(() => {
     if (!activeTargetId) return null;
     return tasks.find((t) => t.id === activeTargetId) ?? null;
   }, [activeTargetId, tasks]);
 
-  const detailsOpen =
-    Boolean(activeTask) &&
-    !parentTaskForSubtask &&
-    !isEditModalOpen &&
-    !isScheduleModalOpen;
+  const detailsOpen = Boolean(activeTask) && !parentTaskForSubtask && !isEditModalOpen;
   const detailBoardId = detailsOpen && hasActiveFilters && onLoadDetailTasks &&
     (!accessState || accessState === 'permitted') ? board?.id : undefined;
   const [detailSnapshot, setDetailSnapshot] = useState<{
@@ -224,11 +207,6 @@ export function BoardView({
     if (!selectedTaskForAssignee) return null;
     return tasks.find((t) => t.id === selectedTaskForAssignee.id) ?? selectedTaskForAssignee;
   }, [selectedTaskForAssignee, tasks]);
-
-  const activeScheduleTask = useMemo(() => {
-    if (!selectedTaskForSchedule) return null;
-    return tasks.find((t) => t.id === selectedTaskForSchedule.id) ?? selectedTaskForSchedule;
-  }, [selectedTaskForSchedule, tasks]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollContainerRef.current;
@@ -330,11 +308,10 @@ export function BoardView({
     );
   }
 
-  const selectedColumn = board?.columns?.find((c) => c.id === selectedColumnId);
+  const selectedColumn = board?.columns.find((c) => c.id === selectedColumnId);
 
   const handleOpenTaskDetails = (task: TaskItem) => {
     setDetailSnapshot(null);
-    setDismissedInitialTaskId(initialSelectedTaskId || null);
     setSelectedTaskId(task.id);
     setShowSubtaskCreatedBanner(false);
   };
@@ -388,10 +365,10 @@ export function BoardView({
           activeFilterCount={activeFilterCount ?? 0}
           members={board?.members ?? []}
           onSearchChange={onSearchChange}
-          onApplyFilters={onApplyFilters ?? (() => { })}
-          onClearAll={onClearAllFilters ?? (() => { })}
-          onRemoveFilter={onRemoveFilter ?? (() => { })}
-          onRetry={onRetryFilter ?? (() => { })}
+          onApplyFilters={onApplyFilters ?? (() => {})}
+          onClearAll={onClearAllFilters ?? (() => {})}
+          onRemoveFilter={onRemoveFilter ?? (() => {})}
+          onRetry={onRetryFilter ?? (() => {})}
         />
       )}
 
@@ -469,8 +446,8 @@ export function BoardView({
           boardId={board.id}
           boardName={board.name}
           columnId={selectedColumnId}
-          columnName={selectedColumn?.name || board?.columns?.[0]?.name || 'Backlog'}
-          members={board?.members ?? []}
+          columnName={selectedColumn?.name || board.columns[0]?.name || 'Backlog'}
+          members={board.members}
           isOpen={isCreateModalOpen}
           isSubmitting={isCreatingTask}
           serverError={createTaskError}
@@ -503,7 +480,6 @@ export function BoardView({
         }
         onClose={() => {
           setSelectedTaskId(null);
-          setDismissedInitialTaskId(initialSelectedTaskId || null);
           setDetailSnapshot(null);
           setShowSubtaskCreatedBanner(false);
           setJustUpdatedTaskId(null);
@@ -526,12 +502,6 @@ export function BoardView({
             setIsEditModalOpen(true);
           }
         }}
-        onManageSchedule={() => {
-          if (activeTask) {
-            setSelectedTaskForSchedule(activeTask);
-            setIsScheduleModalOpen(true);
-          }
-        }}
         onManageDependencies={() => {
           if (activeTask) {
             setSelectedTaskForDependencies(activeTask);
@@ -545,7 +515,7 @@ export function BoardView({
           }
         }}
         onClearBlockedError={onClearIncompleteSubtasksError}
-        columns={board?.columns ?? []}
+        columns={board?.columns}
         members={board?.members}
         userRole={board?.userRole}
       />
@@ -597,29 +567,6 @@ export function BoardView({
           onChangeAssignee={(taskToAssign) => {
             setSelectedTaskForAssignee(taskToAssign);
             setIsAssigneeModalOpen(true);
-          }}
-        />
-      )}
-
-      {activeScheduleTask && (
-        <TaskScheduleModal
-          task={activeScheduleTask}
-          projectName={board?.projectName || board?.name}
-          boardName={board?.name}
-          userRole={board?.userRole}
-          isOpen={isScheduleModalOpen}
-          onClose={() => {
-            setIsScheduleModalOpen(false);
-            setSelectedTaskForSchedule(null);
-          }}
-          onSubmit={async (input) => {
-            if (!onUpdateTask) return false;
-            return await onUpdateTask(input);
-          }}
-          onSuccess={(updatedTask) => {
-            setSelectedTaskForSchedule(updatedTask);
-            setSelectedTaskId(updatedTask.id);
-            setJustUpdatedTaskId(updatedTask.id);
           }}
         />
       )}

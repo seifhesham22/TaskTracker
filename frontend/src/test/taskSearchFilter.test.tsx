@@ -343,6 +343,6 @@ describe('[US-36] Search and filter tasks on board acceptance tests', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('clear-all-filters-btn')).not.toBeInTheDocument();
     });
-    expect(await screen.findByText(/3 tasks · permitted board tasks/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 tasks · permitted board tasks/i)).toBeInTheDocument();
   });
 });

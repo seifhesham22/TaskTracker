@@ -37,49 +37,16 @@ export function WorkloadMemberCard({ member, maxCount, onClick }: WorkloadMember
       onClick={onClick}
       onKeyDown={handleKeyDown}
     >
-      {/* State 10: Drilling down into member - zero state (no open work) */}
-      {member.openTaskCount === 0 ? (
-        <div className="workload-member-top-row-zero">
-          <div className="workload-avatar" aria-hidden="true">
-            {initials}
-          </div>
-          <strong className="workload-member-name">{member.userName}</strong>
-          <span className="workload-member-count zero" data-testid={`workload-member-count-${member.userId}`}>0 open</span>
+      <div className="workload-member-top-row">
+        <div className="workload-avatar" aria-hidden="true">
+          {initials}
         </div>
-      ) : (
-        <>
-          {/* Status badge - State 12: Showing Above limit */}
-          {member.isOverloaded && member.workloadThreshold && (
-            <div className="workload-status-badge above-limit" data-testid={`workload-status-badge-${member.userId}-above`}>
-              Above limit
-            </div>
-          )}
+        <strong className="workload-member-name">{member.userName}</strong>
+        <span className="workload-member-count" data-testid={`workload-member-count-${member.userId}`}>
+          {member.openTaskCount} open
+        </span>
+      </div>
 
-          {/* Status badge - State 13: Showing At or below */}
-          {!member.isOverloaded && member.workloadThreshold && (
-            <div className="workload-status-badge within-limit" data-testid={`workload-status-badge-${member.userId}-within`}>
-              No warning
-            </div>
-          )}
-
-          <div className="workload-member-top-row">
-            <div className="workload-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <strong className="workload-member-name">{member.userName}</strong>
-            <span className="workload-member-count" data-testid={`workload-member-count-${member.userId}`}>
-              {member.openTaskCount} open
-            </span>
-          </div>
-
-          {/* Threshold info */}
-          {member.workloadThreshold && (
-            <span className="workload-threshold-info" data-testid={`workload-threshold-${member.userId}`}>
-              · threshold: {member.workloadThreshold}%
-            </span>
-          )}
-        </>
-      )}
       <div className="workload-bar-track" aria-hidden="true">
         <div
           className="workload-bar-fill"
