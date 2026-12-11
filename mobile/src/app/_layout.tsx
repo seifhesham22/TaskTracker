@@ -41,6 +41,12 @@ function RootNavigator() {
         <Stack.Screen name="index" options={{ headerShown: false, title: 'Your projects' }} />
         <Stack.Screen name="boards/index" options={{ title: 'Boards' }} />
         <Stack.Screen name="boards/[boardId]" options={{ headerShown: false }} />
+        <Stack.Screen name="sprints/[boardId]/index" options={{ headerShown: false, title: 'Sprints' }} />
+        <Stack.Screen name="sprints/[boardId]/create" options={{ headerShown: false, title: 'Create sprint' }} />
+        <Stack.Screen name="sprints/[boardId]/detail" options={{ headerShown: false, title: 'Sprint details' }} />
+        <Stack.Screen name="sprints/[boardId]/start" options={{ headerShown: false, title: 'Start sprint' }} />
+        <Stack.Screen name="sprints/[boardId]/close" options={{ headerShown: false, title: 'Close sprint' }} />
+        <Stack.Screen name="sprints/[boardId]/delete" options={{ headerShown: false, title: 'Delete sprint' }} />
         <Stack.Screen name="boards/tasks/[boardId]" options={{ headerShown: false, title: 'Tasks' }} />
         <Stack.Screen name="tasks/[taskId]/index" options={{ headerShown: false, title: 'Task details' }} />
         <Stack.Screen name="tasks/[taskId]/edit" options={{ headerShown: false, title: 'Edit task' }} />

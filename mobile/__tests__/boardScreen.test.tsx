@@ -9,7 +9,7 @@ import type { Task } from '../src/domain/models';
 import { API_URL, BOARD_ID, COLUMNS, boardData, gqlError, gqlTask, mockFetch, sentBody, taskDto, testRepository } from '../test-utils/fakeBackend';
 
 async function renderBoard(repository: BoardRepository) {
-  await renderRouter(
+  return renderRouter(
     {
       'boards/[boardId]': () => (
         <BoardRepositoryProvider repository={repository}>
@@ -17,6 +17,7 @@ async function renderBoard(repository: BoardRepository) {
         </BoardRepositoryProvider>
       ),
       'boards/index': () => <Text>Boards list</Text>,
+      'sprints/[boardId]/index': () => <Text>Sprint list</Text>,
       index: () => <Text>Your projects</Text>,
     },
     { initialUrl: `/boards/${BOARD_ID}` },
@@ -39,6 +40,15 @@ beforeEach(() => {
 });
 
 describe('Board screen: empty state', () => {
+  it('opens the current board sprint list from its header', async () => {
+    const router = await renderBoard(testRepository(async () => boardData()));
+
+    await fireEvent.press(await screen.findByTestId('board-sprints-button'));
+
+    expect(await screen.findByText('Sprint list')).toBeOnTheScreen();
+    await waitFor(() => expect(router).toHavePathname(`/sprints/${BOARD_ID}`));
+  });
+
   it('shows "No tasks yet" for a board with zero tasks', async () => {
     await renderBoard(testRepository(async () => boardData()));
 

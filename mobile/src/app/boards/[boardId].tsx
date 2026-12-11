@@ -128,6 +128,7 @@ export default function BoardScreen() {
           title={board.name}
           subtitle={[board.projectName, taskCount(tasks.length)].filter(Boolean).join(' · ')}
           onSearch={() => router.push({ pathname: '/boards/tasks/[boardId]', params: { boardId: board.id } })}
+          onSprints={() => router.push({ pathname: '/sprints/[boardId]', params: { boardId: board.id } })}
         />
         {created === '1' ? (
           <View style={styles.banner}>

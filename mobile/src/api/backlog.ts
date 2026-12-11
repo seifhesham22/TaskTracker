@@ -31,6 +31,8 @@ export const BACKLOG_QUERY = `
 
 /** BacklogFilterInput: only the two fields the backend offers here, with their `in` operation. */
 export interface BacklogWhere {
+  boardId?: { eq: string };
+  sprintId?: { eq: string | null };
   status?: { in: ColumnCategory[] };
   priority?: { in: TaskPriority[] };
 }
@@ -68,6 +70,16 @@ export interface BacklogPageNode {
 export async function backlogRequest(variables: BacklogVariables): Promise<BacklogPageNode> {
   const data = await graphqlRequest<{ backlog: BacklogPageNode }>(BACKLOG_QUERY, { ...variables });
   return data.backlog;
+}
+
+/** One ordered page of tasks on a board that are not assigned to a sprint. */
+export function sprintBacklogRequest(projectId: string, boardId: string, page: number, pageSize = 20) {
+  return backlogRequest({
+    projectId,
+    page,
+    pageSize,
+    where: { boardId: { eq: boardId }, sprintId: { eq: null } },
+  });
 }
 
 /**
