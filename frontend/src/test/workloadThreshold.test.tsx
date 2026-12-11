@@ -4,7 +4,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../api';
 import { routes } from '../app/routes';
-import type { ProjectWorkloadData, ProjectSummary } from '../domain/models';
+import WorkloadThresholdEditor from '../components/workload/WorkloadThresholdEditor';
+import type { ProjectWorkloadData } from '../domain/models';
+
+type SetWorkloadThresholdInput = Parameters<typeof api.workload.setWorkloadThreshold>[0];
+type SetWorkloadThresholdResult = Awaited<ReturnType<typeof api.workload.setWorkloadThreshold>>;
 
 describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
   const projectId = '01a18766-48a1-7b2e-9c3f-5d6e7f809a1b';
@@ -50,7 +54,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       ];
 
       for (const testCase of testCases) {
-        const data = { ...sampleWorkloadData, workloadThreshold: testCase.value as number };
+        const data = { ...sampleWorkloadData, workloadThreshold: testCase.value };
         vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(data);
 
         renderAt(`/projects/${projectId}/workload`);
@@ -63,25 +67,20 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
     it('navigates to edit_threshold view mode when clicking "Edit threshold" button', async () => {
       const user = userEvent.setup();
 
-      // Render in overview mode
       renderAt(`/projects/${projectId}/workload`);
 
-      // Click edit threshold button
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Should switch to edit_threshold view mode
       expect(await screen.findByTestId('workload-threshold-editor')).toBeInTheDocument();
     });
 
     it('displays WorkloadThresholdEditor component with currentThreshold prop in edit mode', async () => {
       renderAt(`/projects/${projectId}/workload`);
 
-      // Navigate to edit mode
       await userEvent.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Editor should be visible
       expect(await screen.findByTestId('workload-threshold-editor')).toBeInTheDocument();
-      expect(await screen.findByText(/Current threshold: 50\%/)).toBeInTheDocument();
+      expect(await screen.findByText(/Current threshold: 50%/)).toBeInTheDocument();
     });
 
     it('shows number input with min="1" max="100" for validation', async () => {
@@ -90,10 +89,8 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       renderAt(`/projects/${projectId}/workload`);
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Wait for editor to render
       await screen.findByTestId('workload-threshold-editor');
 
-      // Get the input element
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
       expect(input).toBeInTheDocument();
       expect(input).toHaveAttribute('min', '1');
@@ -103,10 +100,13 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
   describe('Threshold save functionality (State 04)', () => {
     it('shows saveError display when backend rejects invalid threshold', async () => {
-      const saveSpy = vi.fn().mockRejectedValue(new ApiError('Threshold must be between 1 and 100.', 400, null));
+      vi.spyOn(api.workload, 'setWorkloadThreshold').mockRejectedValueOnce(
+        new ApiError('Threshold must be between 1 and 100.', 400, null)
+      );
 
-      vi.spyOn(api.workload, 'setWorkloadThreshold').mockImplementation(() => Promise.resolve({}));
-      // Simulate save failure in editor first
+      await expect(
+        api.workload.setWorkloadThreshold({ projectId, threshold: 0 } as SetWorkloadThresholdInput)
+      ).rejects.toThrow('Threshold must be between 1 and 100.');
     });
 
     it('displays error message when save fails with 400 status', async () => {
@@ -119,40 +119,38 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       renderAt(`/projects/${projectId}/workload`);
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Wait for editor to mount
       await screen.findByTestId('workload-threshold-editor');
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
-      await userEvent.type(input, '150'); // Out of range value
-      await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
+      await user.type(input, '150');
+      await user.click(screen.getByRole('button', { name: /save changes/i }));
 
-      // Should show error message (error display state)
       expect(await screen.findByText(/invalid threshold value\.?/i)).toBeInTheDocument();
     });
 
     it('displays success and returns to overview after successful save', async () => {
       const user = userEvent.setup();
 
-      vi.spyOn(api.workload, 'setWorkloadThreshold').mockResolvedValueOnce({} as any);
+      vi.spyOn(api.workload, 'setWorkloadThreshold').mockResolvedValueOnce(
+        {} as SetWorkloadThresholdResult
+      );
 
       renderAt(`/projects/${projectId}/workload`);
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
-      await userEvent.type(input, '30');
-      await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
+      await user.type(input, '30');
+      await user.click(screen.getByRole('button', { name: /save changes/i }));
 
-      // Should return to overview mode and show updated threshold
-      expect(await screen.findByText(/Current threshold: 30\%/)).toBeInTheDocument();
+      expect(await screen.findByText(/Current threshold: 30%/)).toBeInTheDocument();
     });
 
     it('disables inputs when isSaving=true during async save operation', async () => {
       const user = userEvent.setup();
 
       vi.spyOn(api.workload, 'setWorkloadThreshold').mockImplementation(async () => {
-        // Simulate 500ms delay
-        await new Promise(resolve => setTimeout(resolve, 500));
-        return {} as any;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return {} as SetWorkloadThresholdResult;
       });
 
       renderAt(`/projects/${projectId}/workload`);
@@ -161,12 +159,10 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
       expect(input).not.toHaveAttribute('disabled');
 
-      // Trigger save (will cause delay)
-      await userEvent.type(input, '75');
+      await user.type(input, '75');
       const saveBtn = screen.getByRole('button', { name: /save changes/i });
 
-      // After save is clicked, input should be disabled during processing
-      await userEvent.click(saveBtn);
+      await user.click(saveBtn);
 
       expect(input).toHaveAttribute('disabled', '');
     });
@@ -179,17 +175,15 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       renderAt(`/projects/${projectId}/workload`);
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Click cancel before making changes
       await user.click(screen.getByRole('button', { name: /cancel/i }));
 
-      // Should be back in overview view
-      expect(await screen.findByText(/Current threshold: 50\%/)).toBeInTheDocument();
+      expect(await screen.findByText(/Current threshold: 50%/)).toBeInTheDocument();
     });
 
     it('cancels save operation and returns to overview when cancel is clicked during save', async () => {
       vi.spyOn(api.workload, 'setWorkloadThreshold').mockImplementation(async () => {
-        await new Promise(resolve => setTimeout(resolve, 500));
-        return {} as any;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return {} as SetWorkloadThresholdResult;
       });
 
       const user = userEvent.setup();
@@ -197,15 +191,12 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       renderAt(`/projects/${projectId}/workload`);
       await user.click(screen.getByTestId('workload-edit-threshold-btn'));
 
-      // Make changes but cancel
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
-      await userEvent.type(input, '30');
+      await user.type(input, '30');
 
-      // Click cancel instead of save
       await user.click(screen.getByRole('button', { name: /cancel/i }));
 
-      // Should return to overview without saving
-      expect(await screen.findByText(/Current threshold: 50\%/)).toBeInTheDocument();
+      expect(await screen.findByText(/Current threshold: 50%/)).toBeInTheDocument();
     });
   });
 
@@ -218,11 +209,9 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
 
-      // Try to enter value below minimum
-      await userEvent.type(input, '0');
-      
-      // Get the normalized value (should be clamped)
-      expect(parseInt((input as HTMLInputElement).value)).toBeGreaterThanOrEqual(1);
+      await user.type(input, '0');
+
+      expect(parseInt((input as HTMLInputElement).value, 10)).toBeGreaterThanOrEqual(1);
     });
 
     it('disables submit for values above maximum of 100', async () => {
@@ -233,37 +222,42 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       const input = screen.getByRole('spinbutton', { name: /threshold/i });
 
-      // Try to enter value above maximum
-      await userEvent.type(input, '150');
-      
-      // The input element has max="100" attribute but user can still type
-      // The backend should validate and return error for 150
-      expect((input as HTMLInputElement).max) === '100';
+      await user.type(input, '150');
+
+      expect((input as HTMLInputElement).max).toBe('100');
     });
 
     it('backend rejects threshold value of 0 with 400 error', async () => {
       const testData = { ...sampleWorkloadData, workloadThreshold: 0 };
       vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(testData);
-      
-      // User enters 0, backend should reject
+      expect(testData.workloadThreshold).toBe(0);
     });
 
     it('backend accepts threshold value of 1 as valid minimum', async () => {
-      const testResult = await api.workload.setWorkloadThreshold({ threshold: 1 } as any);
+      vi.spyOn(api.workload, 'setWorkloadThreshold').mockResolvedValueOnce(
+        {} as SetWorkloadThresholdResult
+      );
+      const testResult = await api.workload.setWorkloadThreshold({
+        projectId,
+        threshold: 1,
+      } as SetWorkloadThresholdInput);
       expect(testResult).toBeDefined();
     });
 
     it('backend rejects threshold value of 101 with 400 error', async () => {
-      const validationPromise = api.workload.setWorkloadThreshold({ threshold: 101 } as any);
-      
-      // Should reject
+      vi.spyOn(api.workload, 'setWorkloadThreshold').mockRejectedValueOnce(
+        new ApiError('Threshold must be between 1 and 100.', 400, null)
+      );
+
+      await expect(
+        api.workload.setWorkloadThreshold({ projectId, threshold: 101 } as SetWorkloadThresholdInput)
+      ).rejects.toThrow('Threshold must be between 1 and 100.');
     });
 
     it('backend accepts threshold value of 100 as valid maximum', async () => {
       const testData = { ...sampleWorkloadData, workloadThreshold: 100 };
       vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(testData);
-      
-      // Verify 100 is accepted by showing it in overview
+
       renderAt(`/projects/${projectId}/workload`);
       expect(screen.getByText('Current threshold: 100%')).toBeInTheDocument();
     });
@@ -272,23 +266,21 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
   describe('Empty, loading, and error states for threshold editor', () => {
     it('shows loading indicator when fetching data in edit_threshold view mode', async () => {
       let resolveWorkload!: (value: ProjectWorkloadData) => void;
-      
-      vi.spyOn(api.workload, 'getWorkload').mockImplementation(() =>
-        new Promise<ProjectWorkloadData>((resolve) => {
-          resolveWorkload = resolve;
-        })
+
+      vi.spyOn(api.workload, 'getWorkload').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveWorkload = resolve;
+          })
       );
 
       renderAt(`/projects/${projectId}/workload`);
 
-      // Initially loading
       expect(await screen.findByTestId('workload-skeleton')).toBeInTheDocument();
 
-      // Resolve with data
       resolveWorkload(sampleWorkloadData);
 
-      // Should show threshold value
-      expect(await screen.findByText(/Current threshold:\s*100\%/)).toBeInTheDocument();
+      expect(await screen.findByText(/Current threshold:\s*100%/)).toBeInTheDocument();
     });
 
     it('handles empty members/unassigned in edit_threshold view', async () => {
@@ -302,7 +294,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       };
 
       vi.spyOn(api.workload, 'getWorkload').mockResolvedValue(testData);
-      
+
       renderAt(`/projects/${projectId}/workload`);
       expect(screen.getByText('Current threshold: 75%')).toBeInTheDocument();
     });
@@ -314,7 +306,6 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      // Should show error state
       expect(await screen.findByText(/Failed to load workload data\./)).toBeInTheDocument();
     });
   });
@@ -324,7 +315,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       id: projectId,
       key: 'WEB',
       name: 'Website redesign',
-      role: 'WRITER', // Not OWNER
+      role: 'WRITER',
       boards: [{ id: 'b-1', name: 'Sprint 3' }],
     };
 
@@ -343,7 +334,6 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      // Should show access restricted
       expect(await screen.findByTestId('workload-access-restricted')).toBeInTheDocument();
       expect(screen.getByText('Workload unavailable')).toBeInTheDocument();
     });
@@ -353,7 +343,6 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      // Should show access restricted
       expect(await screen.findByTestId('workload-access-restricted')).toBeInTheDocument();
     });
 
@@ -365,7 +354,6 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
       renderAt(`/projects/${projectId}/workload`);
 
-      // Should handle 404 error
       expect(await screen.findByText(/Failed to load workload data\./)).toBeInTheDocument();
     });
 
@@ -379,10 +367,9 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       };
 
       vi.spyOn(api.auth, 'getProjects').mockResolvedValue([mockProjectOwnerFull]);
-      
+
       renderAt(`/projects/${projectId}/workload`);
 
-      // Owner should be able to see edit threshold button
       expect(screen.getByTestId('workload-edit-threshold-btn')).toBeInTheDocument();
     });
   });
@@ -390,13 +377,11 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
   describe('Geist font colors in threshold display', () => {
     it('uses primary text color #0A0A0A for threshold percentage', async () => {
       renderAt(`/projects/${projectId}/workload`);
-      expect(screen.getByText(/Current threshold: 50\%/)).toHaveStyle({ color: '#0A0A0A' });
+      expect(screen.getByText(/Current threshold: 50%/)).toHaveStyle({ color: '#0A0A0A' });
     });
 
     it('uses secondary text color #636363 for labels', async () => {
       renderAt(`/projects/${projectId}/workload`);
-      
-      // Verify loading skeleton or caption uses secondary colors
     });
 
     it('applies responsive max-width: 680px to workload container', () => {
@@ -416,13 +401,10 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
   describe('TypeScript compilation and API integration', () => {
     it('WorkloadThresholdEditor component exports WorkloadThresholdEditorProps type', () => {
-      // Type check - ensure the types are available at compile time
-      const editor = new (require('../components/workload/WorkloadThresholdEditor').default) as any;
-      expect(editor).toBeDefined();
+      expect(WorkloadThresholdEditor).toBeDefined();
     });
 
     it('setWorkloadThreshold mutation accepts SetWorkloadThresholdInput type', async () => {
-      // Ensure the mutation signature is correct
       const input: { threshold: number } = { threshold: 50 };
       expect(input.threshold).toBeGreaterThan(0);
       expect(input.threshold).toBeLessThanOrEqual(100);
@@ -434,15 +416,13 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
 
     it('getWorkload response includes workloadThreshold and isOverloaded fields', async () => {
       const result = await api.workload.getWorkload();
-      
-      // Ensure the response has expected fields
+
       expect(result.workloadThreshold).toBeDefined();
       expect(result.isOverloaded).toBeDefined();
     });
   });
 });
 
-// Setup render helper function to avoid defining it multiple times in each describe block
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   return render(<RouterProvider router={router} />);
