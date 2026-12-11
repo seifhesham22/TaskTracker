@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../api';
 import { routes } from '../app/routes';
-import WorkloadThresholdEditor from '../components/workload/WorkloadThresholdEditor';
+import { WorkloadThresholdEditor } from '../components/workload/WorkloadThresholdEditor';
 import type { ProjectWorkloadData } from '../domain/models';
 
 type SetWorkloadThresholdInput = Parameters<typeof api.workload.setWorkloadThreshold>[0];
@@ -327,8 +327,6 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
       boards: [{ id: 'b-1', name: 'Sprint 3' }],
     };
 
-    const mockNotFoundProject = null as unknown as { id: string | null; name: string | null };
-
     it('shows access restricted view for WRITER role attempting threshold edit', async () => {
       vi.spyOn(api.auth, 'getProjects').mockResolvedValue([mockProjectReader]);
 
@@ -347,7 +345,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
     });
 
     it('handles NOT_FOUND project gracefully with error message', async () => {
-      vi.spyOn(api.auth, 'getProjects').mockResolvedValue([mockNotFoundProject]);
+      vi.spyOn(api.auth, 'getProjects').mockResolvedValue([]);
       vi.spyOn(api.workload, 'getWorkload').mockRejectedValueOnce(
         new ApiError('Project not found.', 404, null)
       );
@@ -415,7 +413,7 @@ describe('[US-30] Workload Threshold Management (T1WOR-224)', () => {
     });
 
     it('getWorkload response includes workloadThreshold and isOverloaded fields', async () => {
-      const result = await api.workload.getWorkload();
+      const result = await api.workload.getWorkload(projectId);
 
       expect(result.workloadThreshold).toBeDefined();
       expect(result.isOverloaded).toBeDefined();

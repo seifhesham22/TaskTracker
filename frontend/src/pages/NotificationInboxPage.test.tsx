@@ -31,7 +31,7 @@ describe('NotificationInboxPage', () => {
 
   it('renders loading state on initial load', async () => {
     vi.spyOn(api.notification, 'fetchNotifications').mockRejectedValueOnce(new Error('Network error'));
-    
+
     renderNotificationInbox();
 
     await waitFor(() => {
@@ -110,7 +110,7 @@ describe('NotificationInboxPage', () => {
     // Verify newest notification (alice) appears first
     const aliceNotification = screen.getByText(/alice@example.com/);
     const bobNotification = screen.getByText(/bob@example.com/);
-    
+
     expect(aliceNotification).toBeInTheDocument();
     expect(bobNotification).toBeInTheDocument();
   });
@@ -201,7 +201,7 @@ describe('NotificationInboxPage', () => {
   });
 
   it('shows archived project banner', async () => {
-    const mockNotification = {
+    const mockNotification: Notification = {
       id: '1',
       type: 'TASK_ASSIGNED',
       createdAt: '2026-12-10T10:00:00Z',
@@ -235,7 +235,7 @@ describe('NotificationInboxPage', () => {
   });
 
   it('shows anonymous label when actor is null', async () => {
-    const mockNotification = {
+    const mockNotification: Notification = {
       id: '1',
       type: 'TASK_ASSIGNED',
       createdAt: '2026-12-10T10:00:00Z',
