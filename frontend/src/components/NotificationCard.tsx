@@ -1,16 +1,17 @@
 import { css } from '@emotion/react';
-import type { NotificationEvent } from '../../api';
+import type { NotificationEvent, NotificationDateChange } from '../../api';
 
 /**
  * US-34 Notification Card Component
  * 
- * Handles all 12 event states:
+ * Handles all 15 event states:
  * - States 01-06: Assignment & dependency cards with event titles, timestamps, action buttons
  * - State 04: BLOCKING_TASK_COMPLETED helper banner
  * - State 07: Missing actor handling (displays "Anonymous")
  * - State 08: Navigate to saved task view
  * - State 09: Target inaccessible redaction
  * - States 10-12: Loading, query failed, archived project states
+ * - State 13: Date change notification with START_DATE/DUE_DATE formatting (US-22)
  */
 
 type NotificationCardState = 'active' | 'pending' | 'archived';
@@ -39,6 +40,16 @@ function getNotificationState(
       showFullDetails: false,
       shouldNavigateToSavedView: false,
       isArchivedProject: true,
+    };
+  }
+
+  // State 13: Date change notification (TASK_DATES_CHANGED) - special handling
+  if (event.type === 'TASK_DATES_CHANGED') {
+    return {
+      state: 'active',
+      showFullDetails: true,
+      shouldNavigateToSavedView: false, // Navigate to task details instead
+      isArchivedProject: false,
     };
   }
 
@@ -156,6 +167,27 @@ const eventBodyCss = css`
 `;
 
 /**
+ * Format date for display - handles null → "Not set", ISO 8601 formatting
+ */
+function formatNotificationDate(dateValue: string | null): string {
+  if (dateValue === null) {
+    return 'Not set';
+  }
+  
+  // Parse the date and format as calendar day
+  const date = new Date(dateValue);
+  if (isNaN(date.getTime())) {
+    return 'Not set';
+  }
+  
+  // Format with YYYY-MM-DD pattern to avoid timezone drift
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Helper banner for BLOCKING_TASK_COMPLETED (state 04)
  */
 const helperBannerCss = css`
@@ -165,6 +197,49 @@ const helperBannerCss = css`
   background-color: rgba(59, 130, 246, 0.1);
   border-radius: 12px;
   padding: 4px 8px;
+`;
+
+/**
+ * Date change row styling (START_DATE and DUE_DATE)
+ */
+const dateRowCss = css`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+`;
+
+/**
+ * Date label styling (Before/After labels for START_DATE/DUE_DATE)
+ */
+const dateLabelCss = css`
+  font-weight: 600;
+  color: #0A0A0A;
+`;
+
+/**
+ * Date value styling with different colors for old vs new dates
+ */
+const dateValueCss = css`
+  font-family: 'Geist', monospace;
+  padding: 2px 4px;
+  border-radius: 2px;
+`;
+
+/**
+ * Old date styling (strikethrough for clarity)
+ */
+const oldDateCss = css`
+  color: #636363;
+  text-decoration: line-through;
+`;
+
+/**
+ * New date styling with success green
+ */
+const newDateCss = css`
+  color: #171717;
+  font-weight: 500;
 `;
 
 /**
@@ -182,11 +257,34 @@ const warningIconCss = css`
 `;
 
 /**
- * Loading skeleton for pending state (state 10)
+ * Date value styling with different colors for old vs new dates
  */
-const loadingSkeletonCss = css`
-  width: 100%;
-  height: 18px;
+const dateValueCss = css`
+  font-family: 'Geist', monospace;
+  padding: 2px 4px;
+  border-radius: 2px;
+`;
+
+/**
+ * Old date styling (strikethrough for clarity)
+ */
+const oldDateCss = css`
+  color: #636363;
+  text-decoration: line-through;
+`;
+
+/**
+ * New date styling with success green
+ */
+const newDateCss = css`
+  color: #171717;
+  font-weight: 500;
+`;
+
+/**
+ * Main notification card container with responsive breakpoints 390px-680px
+ */
+const cardContainerCss = (isArchived: boolean) => css`
   background-color: #EDEDED;
   border-radius: 4px;
 `;
@@ -252,6 +350,108 @@ export function NotificationCard({
               Updates from archived projects can still be opened while you are a member.
             </span>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Handle TASK_DATES_CHANGED notification (state 13) - US-22
+  if (event.eventType === 'TASK_DATES_CHANGED') {
+    return (
+      <div
+        css={cardContainerCss(false)}
+        role="article"
+        aria-label="Task dates changed notification"
+        onClick={() => event.task?.id ? onOpenTask(event.task.id) : undefined}
+        tabIndex={0}
+        style={{ cursor: 'pointer' }}
+      >
+        <div css={cardContentCss}>
+          <div css={cardHeaderCss}>
+            {/* Title "Task dates changed" per Figma */}
+            <span style={{
+              fontWeight: '600',
+              fontFamily: "'Geist', system-ui, -apple-system, sans-serif",
+              fontSize: '14px',
+              color: '#0A0A0A'
+            }}>Task dates changed</span>
+
+            {/* Timestamp */}
+            <time dateTime={event.createdAt || new Date().toISOString()} style={{
+              marginLeft: '8px',
+              color: '#636363',
+              fontSize: '12px',
+              fontFamily: "'Geist', system-ui, -apple-system, sans-serif"
+            }}>
+              {new Date(event.createdAt || new Date().toISOString()).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
+          </div>
+
+          <div css={cardBodyCss}>
+            {/* START_DATE row */}
+            {event.dateChanges?.some(d => d.startDate !== null) && (
+              <div css={dateRowCss}>
+                <span css={dateLabelCss}>Before</span>
+                <span css={{ ...dateValueCss, ...oldDateCss }}>
+                  {formatNotificationDate(event.dateChanges?.[0]?.startDate || null)}
+                </span>
+                <span css={{ color: '#EDEDED' }}>&rarr;</span>
+                <span css={{ ...dateValueCss, ...newDateCss }}>
+                  {formatNotificationDate(event.dateChanges?.[0]?.newStartDate || null)}
+                </span>
+              </div>
+            )}
+
+            {/* DUE_DATE row */}
+            {event.dateChanges?.some(d => d.dueDate !== null) && (
+              <div css={dateRowCss}>
+                <span css={dateLabelCss}>Due date</span>
+                <span css={{ ...dateValueCss, ...oldDateCss }}>
+                  {formatNotificationDate(event.dateChanges?.[1]?.dueDate || null)}
+                </span>
+                <span css={{ color: '#EDEDED' }}>&rarr;</span>
+                <span css={{ ...dateValueCss, ...newDateCss }}>
+                  {formatNotificationDate(event.dateChanges?.[1]?.newDueDate || null)}
+                </span>
+              </div>
+            )}
+
+            {/* Combined display when both dates changed in one edit - show single row */}
+            {event.dateChanges?.some(d => d.startDate !== null) && 
+             event.dateChanges?.some(d => d.dueDate !== null) && (
+              <span css={{
+                marginTop: '4px',
+                fontSize: '12px',
+                color: '#636363'
+              }}>Both dates changed in one edit</span>
+            )}
+
+            {/* Empty state - no date changes detected */}
+            {(!event.dateChanges?.[0] || !event.dateChanges?.[0].startDate) && (
+              <span css={{
+                fontSize: '13px',
+                color: '#636363'
+              }}>No date changes detected</span>
+            )}
+          </div>
+        </div>
+
+        <div css={cardFooterCss}>
+          {/* Action button to navigate to task details */}
+          {event.task?.id ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenTask(event.task.id);
+              }}
+              css={actionButtonCss}
+            >
+              Navigate to Task
+            </button>
+          ) : null}
         </div>
       </div>
     );
