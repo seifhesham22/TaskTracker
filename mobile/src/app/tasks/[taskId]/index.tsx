@@ -400,6 +400,15 @@ function TaskDetailsView({
             onPress={() => router.push({ pathname: '/tasks/[taskId]/assignee', params: { taskId: task.id, boardId } })}
             testID="assignee-button"
           />
+          <Button
+            label="Task comments"
+            variant="outline"
+            size="lg"
+            block
+            disabled={completing}
+            onPress={() => router.push({ pathname: '/tasks/[taskId]/comments', params: { taskId: task.id, boardId } })}
+            testID="task-comments-button"
+          />
         </>
       )}
     </TaskScreen>

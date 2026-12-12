@@ -2,6 +2,7 @@ import type { BacklogItem, BacklogQuery } from '../domain/backlog';
 import type { MemberRole, ProjectMemberDetails, ProjectMembers } from '../domain/members';
 import type { ProjectForecast } from '../domain/forecast';
 import type { ProjectProgressSummary } from '../domain/projectSummary';
+import type { TaskComment, TaskCommentPage } from '../domain/taskComments';
 import type { ProjectTimeline } from '../domain/timeline';
 import type { ProjectWorkload } from '../domain/workload';
 import type { BoardTasksVariables } from '../api/boardTasks';
@@ -77,6 +78,10 @@ export interface BoardRepository {
   moveTask(taskId: string, columnId: string): Promise<Task>;
   /** One task of a board, read from the backend. Rejects with BoardLoadError ('notFound' if it's gone). */
   getTask(boardId: string, taskId: string): Promise<TaskDetails>;
+  /** Reads one backend-paged task discussion, oldest first; any current project member may read. */
+  getTaskComments(taskId: string, page: number, pageSize: number): Promise<TaskCommentPage>;
+  /** Posts plain text to a task discussion; the backend supplies author and timestamp. */
+  addTaskComment(taskId: string, body: string): Promise<TaskComment>;
   /**
    * Completes a task by moving it to a Done column. The backend refuses while a subtask is open;
    * rejects with CompleteTaskError.

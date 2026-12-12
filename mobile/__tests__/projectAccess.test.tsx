@@ -578,6 +578,7 @@ describe('safeReturnPath', () => {
   it.each([
     [boardUrl, boardUrl],
     [taskUrl, taskUrl],
+    [`${taskUrl.replace('?boardId=', '/comments?boardId=')}`, `${taskUrl.replace('?boardId=', '/comments?boardId=')}`],
     [projectUrl, projectUrl],
     [`${projectUrl}/backlog`, `${projectUrl}/backlog`],
     ['https://evil.example/boards', null],

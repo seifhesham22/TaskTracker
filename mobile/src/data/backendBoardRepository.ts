@@ -21,6 +21,7 @@ import { setWorkloadThresholdRequest, workloadRequest } from '../api/workload';
 import { scheduleRequest } from '../api/schedule';
 import { forecastRequest } from '../api/forecast';
 import { projectSummaryRequest } from '../api/projectSummary';
+import { addTaskCommentRequest, taskCommentsRequest } from '../api/taskComments';
 import { toProjectTimeline } from '../domain/timeline';
 import { boardTasksRequest } from '../api/boardTasks';
 import { toProjectWorkload } from '../domain/workload';
@@ -100,7 +101,8 @@ type ProjectLookup = { project: ProjectNode } | { unavailable: string };
 async function findProject(userId: string | null, projectId: string): Promise<ProjectLookup> {
   if (!userId) return { unavailable: MEMBERS_NEED_SIGN_IN };
   try {
-    const project = (await projectsRequest()).find((p) => p.id === projectId);
+    let project = (await projectsRequest()).find((p) => p.id === projectId);
+    if (!project) project = (await archivedProjectsRequest()).find((p) => p.id === projectId);
     return project ? { project } : { unavailable: MEMBERS_NOT_IN_PROJECT };
   } catch {
     return { unavailable: MEMBERS_LOAD_FAILED };
@@ -250,6 +252,7 @@ export function createBackendBoardRepository(): BoardRepository {
           members: project ? toProjectMembers(project) : [],
           membersUnavailable: 'unavailable' in lookup ? lookup.unavailable : undefined,
           projectRole: project?.role ?? null,
+          isArchived: project?.isArchived ?? false,
           projectBoardIds: project?.boards.map((b) => b.id),
         },
         tasks: tasks.map(toTask),
@@ -295,10 +298,36 @@ export function createBackendBoardRepository(): BoardRepository {
         parent,
         doneColumnId,
         projectId: board.projectId,
+        isArchived: board.isArchived ?? false,
         canEdit: board.projectRole !== 'READER',
         projectRole: board.projectRole ?? null,
         members: board.members,
         columns: board.columns,
+      };
+    },
+
+    async getTaskComments(taskId, page, pageSize) {
+      const result = await taskCommentsRequest(taskId, page, pageSize);
+      return {
+        ...result,
+        items: result.items.map((item) => ({
+          id: item.id,
+          taskId: item.taskId,
+          body: item.body,
+          createdAt: item.createdAt,
+          author: { id: item.author.id, email: item.author.email },
+        })),
+      };
+    },
+
+    async addTaskComment(taskId, body) {
+      const comment = await addTaskCommentRequest(taskId, body);
+      return {
+        id: comment.id,
+        taskId: comment.taskId,
+        body: comment.body,
+        createdAt: comment.createdAt,
+        author: { id: comment.author.id, email: comment.author.email },
       };
     },
 
