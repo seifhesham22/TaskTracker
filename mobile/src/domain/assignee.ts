@@ -8,7 +8,7 @@ import type { ProjectMember, Task } from './models';
 
 // Wording from the designer's “Task assignee” handoff.
 export const UNASSIGNED = 'Unassigned';
-export const REMOVE_ASSIGNMENT_DETAIL = 'Remove the current assignment';
+export const REMOVE_ASSIGNMENT_DETAIL = 'Remove all assignees';
 export const ASSIGNEE_UPDATED = 'Assignee updated';
 export const ASSIGNMENT_REMOVED = 'Assignment removed';
 export const LOADING_MEMBERS = 'Loading project members…';
@@ -42,21 +42,19 @@ export function searchMembers(members: ProjectMember[], query: string): ProjectM
   return term ? members.filter((m) => m.userName.toLowerCase().includes(term)) : members;
 }
 
-/**
- * What saving a choice takes, given the assignees saved now. The design proposes one assignee;
- * the backend allows several, so the chosen member is assigned first and only then anyone else
- * removed, and choosing Unassigned removes everyone. Nothing to do: both lists are empty.
- */
-export function planAssigneeChange(saved: readonly string[], chosen: string | null) {
+/** Diff the chosen member set against the saved one; only explicit removals unassign a member. */
+export function planAssigneeChange(saved: readonly string[], chosen: readonly string[]) {
+  const chosenIds = [...new Set(chosen)];
+  const chosenSet = new Set(chosenIds);
   return {
-    assign: chosen && !saved.includes(chosen) ? chosen : null,
-    unassign: saved.filter((id) => id !== chosen),
+    assign: chosenIds.filter((id) => !saved.includes(id)),
+    unassign: saved.filter((id) => !chosenSet.has(id)),
   };
 }
 
-export const isChange = (saved: readonly string[], chosen: string | null) => {
+export const isChange = (saved: readonly string[], chosen: readonly string[]) => {
   const plan = planAssigneeChange(saved, chosen);
-  return plan.assign !== null || plan.unassign.length > 0;
+  return plan.assign.length > 0 || plan.unassign.length > 0;
 };
 
 export type AssigneeFailure =

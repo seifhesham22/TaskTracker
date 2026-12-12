@@ -101,7 +101,7 @@ export default function TaskAssigneeScreen() {
       </View>
 
       <View style={styles.field}>
-        <Text style={styles.label}>Assignee</Text>
+        <Text style={styles.label}>Assignees</Text>
         <View style={styles.value} accessible accessibilityLabel={`Assignee: ${assignees.map((a) => a.userName).join(', ') || UNASSIGNED}`} testID="assignee-value">
           {assignees.length === 0 ? (
             <Text style={styles.valueText}>{UNASSIGNED}</Text>
@@ -162,10 +162,8 @@ function ChangeAssignee({
 }) {
   const { task, members } = details;
   const saved = task.assigneeIds;
-  // The draft choice: a member's ID, null for Unassigned, undefined before a choice is possible.
-  const [chosen, setChosen] = useState<string | null | undefined>(
-    saved.length === 0 ? null : saved.length === 1 ? saved[0] : undefined,
-  );
+  // Keep the whole saved member set; toggling one option must not clear the others.
+  const [chosen, setChosen] = useState<string[]>(() => [...saved]);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,26 +176,38 @@ function ChangeAssignee({
 
   const found = searchMembers(members, query);
   const goneShown = gone && !members.some((m) => m.userId === gone.userId) ? gone : null;
-  const options = goneShown ? [...found, goneShown] : found;
-  const noMatch = !loadingMembers && query.trim() !== '' && found.length === 0 && !goneShown;
-  const removing = chosen === null && saved.length > 0;
+  const searchTerm = query.trim().toLowerCase();
+  const missingSaved = currentAssignees(task, members)
+    .filter((assignee) => !members.some((member) => member.userId === assignee.userId))
+    .map((assignee) => ({ userId: assignee.userId, userName: assignee.userName }));
+  const extraMembers = [...missingSaved, ...(goneShown ? [goneShown] : [])]
+    .filter((member, index, all) => all.findIndex((other) => other.userId === member.userId) === index)
+    .filter((member) => !searchTerm || member.userName.toLowerCase().includes(searchTerm));
+  const options = [...found, ...extraMembers.filter((member) => !found.some((result) => result.userId === member.userId))];
+  const noMatch = !loadingMembers && searchTerm !== '' && options.length === 0;
+  const removing = chosen.length === 0 && saved.length > 0;
   const canSave =
     !loadingMembers &&
     !noMatch &&
-    chosen !== undefined &&
-    chosen !== goneShown?.userId &&
-    (chosen === null || members.some((m) => m.userId === chosen)) &&
+    chosen.every((userId) => members.some((member) => member.userId === userId) || saved.includes(userId)) &&
     isChange(saved, chosen);
-  const othersReplaced = chosen !== undefined && saved.filter((id) => id !== chosen).length > 1;
 
   const choose = (id: string | null) => {
     if (saving) return;
-    setChosen(id);
+    setChosen((current) => {
+      const currentMembers = goneShown && !saved.includes(goneShown.userId)
+        ? current.filter((userId) => userId !== goneShown.userId)
+        : current;
+      if (id === null) return [];
+      return currentMembers.includes(id)
+        ? currentMembers.filter((userId) => userId !== id)
+        : [...currentMembers, id];
+    });
     setError(null);
   };
 
   const submit = async () => {
-    if (!canSave || chosen === undefined) return;
+    if (!canSave) return;
     setError(null);
     const outcome = await change.save(chosen);
     if (!outcome) return;
@@ -225,7 +235,7 @@ function ChangeAssignee({
     // Whatever happened, show what the backend has now (a change may have been saved in part).
     reread();
     if (failure.kind === 'notMember') {
-      const member = members.find((m) => m.userId === chosen);
+      const member = members.find((m) => m.userId === outcome.failedUserId);
       if (member) setGone(member);
       setError(NO_LONGER_MEMBER);
     } else setError(failure.kind === 'form' ? failure.message : ASSIGNMENT_FAILED);
@@ -238,7 +248,7 @@ function ChangeAssignee({
       </Text>
 
       <View style={styles.field}>
-        <Text style={styles.label}>Find a project member</Text>
+        <Text style={styles.label}>Find project members</Text>
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -268,12 +278,12 @@ function ChangeAssignee({
           <Text style={styles.noteText}>{NO_MATCHING_MEMBERS}</Text>
         </View>
       ) : (
-        <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="Assignee">
+        <View style={styles.list} accessibilityRole="group" accessibilityLabel="Assignees">
           <Option
             mark="–"
             title={UNASSIGNED}
             detail={REMOVE_ASSIGNMENT_DETAIL}
-            selected={chosen === null}
+            selected={chosen.length === 0}
             disabled={saving}
             onPress={() => choose(null)}
             testID="option-unassigned"
@@ -283,25 +293,15 @@ function ChangeAssignee({
               key={member.userId}
               mark={initials(member.userName)}
               title={member.userName}
-              detail={member.userId === goneShown?.userId ? MEMBERSHIP_REMOVED : memberDetail(member)}
-              selected={chosen === member.userId}
-              disabled={saving}
+              detail={!members.some((current) => current.userId === member.userId) ? MEMBERSHIP_REMOVED : memberDetail(member)}
+              selected={chosen.includes(member.userId)}
+              disabled={saving || (member.userId === goneShown?.userId && !saved.includes(member.userId))}
               onPress={() => choose(member.userId)}
               testID={`option-${member.userId}`}
             />
           ))}
         </View>
       )}
-
-      {othersReplaced ? (
-        <Text style={styles.hint} testID="replaces-note">
-          Saving replaces the current assignees:{' '}
-          {currentAssignees(task, members)
-            .map((a) => a.userName)
-            .join(', ')}
-          .
-        </Text>
-      ) : null}
 
       {error ? <ErrorBanner>{error}</ErrorBanner> : null}
 
@@ -350,7 +350,7 @@ function Option({
 }) {
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole="checkbox"
       accessibilityState={{ checked: selected, disabled }}
       accessibilityLabel={`${title}, ${detail}`}
       disabled={disabled}
@@ -365,7 +365,9 @@ function Option({
         <Text style={styles.optionTitle}>{title}</Text>
         <Text style={styles.optionDetail}>{detail}</Text>
       </View>
-      <View style={styles.radio}>{selected ? <View style={styles.radioDot} /> : null}</View>
+      <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+        {selected ? <Text style={styles.checkboxMark}>✓</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -382,7 +384,6 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, fontSize: 16, color: colors.foreground, paddingVertical: 10 },
   note: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.muted },
   noteText: { fontSize: 14, lineHeight: 20, color: colors.foreground },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
   list: { gap: 8 },
   option: {
     minHeight: 64,
@@ -400,8 +401,9 @@ const styles = StyleSheet.create({
   optionText: { flex: 1, gap: 2 },
   optionTitle: { fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.foreground },
   optionDetail: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
-  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.foreground, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.foreground },
+  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: colors.foreground, alignItems: 'center', justifyContent: 'center' },
+  checkboxSelected: { backgroundColor: colors.foreground },
+  checkboxMark: { fontSize: 14, lineHeight: 18, fontWeight: '700', color: colors.background },
   actions: { gap: 12 },
   button: { height: 48 },
 });
