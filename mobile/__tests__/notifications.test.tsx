@@ -196,6 +196,7 @@ describe('notification inbox', () => {
     expect(within(screen.getByTestId('notification-removed')).getByText('This task is no longer available.')).toBeTruthy();
     expect(within(screen.getByTestId('notification-removed')).getByText('former-member@example.com')).toBeTruthy();
     expect(screen.getByTestId('notification-deleted-actor')).toBeTruthy();
+    expect(within(screen.getByTestId('notification-deleted-actor')).getByText('User unavailable')).toBeTruthy();
     expect(screen.queryByText('Launch checklist')).toBeNull();
     expect(screen.queryByText('Website redesign')).toBeNull();
     expect(screen.queryByText(/Due date changed/)).toBeNull();
@@ -338,6 +339,24 @@ describe('notification formatting', () => {
   it('formats historical date changes using their UTC calendar day', () => {
     expect(notificationDateChangeText({ field: 'START_DATE', oldDate: null, newDate: '2026-12-07T00:00:00Z' }))
       .toBe('Start date changed from Not set to Dec 7, 2026.');
+  });
+
+  it.each([
+    ['America/Los_Angeles', 'negative UTC offset'],
+    ['Pacific/Auckland', 'positive UTC offset'],
+  ])('keeps date-change calendar days unchanged in a %s time zone', (timeZone) => {
+    const previousTimeZone = process.env.TZ;
+    process.env.TZ = timeZone;
+    try {
+      expect(notificationDateChangeText({
+        field: 'DUE_DATE',
+        oldDate: '2026-12-04T00:00:00Z',
+        newDate: '2026-12-05T00:00:00Z',
+      })).toBe('Due date changed from Dec 4, 2026 to Dec 5, 2026.');
+    } finally {
+      if (previousTimeZone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTimeZone;
+    }
   });
 
   it('uses the assignment and dependency guidance shown in the notification designs', () => {
