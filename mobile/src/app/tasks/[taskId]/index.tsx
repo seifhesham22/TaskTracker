@@ -436,6 +436,18 @@ function TaskDetailsView({
             onPress={() => router.push({ pathname: '/tasks/[taskId]/comments', params: { taskId: task.id, boardId } })}
             testID="task-comments-button"
           />
+          <Button
+            label="Task history"
+            variant="outline"
+            size="lg"
+            block
+            disabled={completing}
+            onPress={() => router.push({
+              pathname: '/tasks/[taskId]/history',
+              params: { taskId: task.id, boardId, ...(fromNotifications ? { fromNotifications: 'true' } : {}) },
+            })}
+            testID="task-history-button"
+          />
         </>
       )}
     </TaskScreen>
