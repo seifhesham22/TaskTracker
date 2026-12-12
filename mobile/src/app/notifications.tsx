@@ -138,7 +138,7 @@ function NotificationCard({ item, onOpen }: { item: NotificationItem; onOpen: ()
         {availableTask ? `${availableTask.projectName} · ` : ''}{formatNotificationTimestamp(item.createdAt)}
       </Text>
       {availableTask ? <Text style={styles.taskLine}>{availableTask.readableId} · {availableTask.title}</Text> : null}
-      {item.actor ? <Text style={styles.actor}>{item.actor.email}</Text> : null}
+      <Text style={styles.actor}>{item.actor?.email ?? 'User unavailable'}</Text>
       {availableTask ? (
         isDateChange && details.length > 0
           ? details.map((detail, index) => <Text style={styles.description} key={`${item.id}-date-${index}`}>{detail}</Text>)
