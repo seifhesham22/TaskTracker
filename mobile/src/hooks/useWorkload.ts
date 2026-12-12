@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasErrorCode } from '../api/graphql';
 import { useBoardRepository } from '../data/BoardRepositoryContext';
 import { reportAccessLost } from '../data/projectAccess';
-import { workloadErrorMessage, type ProjectWorkload } from '../domain/workload';
+import { workloadErrorMessage, workloadSaveErrorMessage, type ProjectWorkload } from '../domain/workload';
+import { useForegroundRefresh } from './useForegroundRefresh';
 
 export type WorkloadState =
   | { status: 'loading' }
@@ -16,6 +17,10 @@ export type WorkloadState =
   | { status: 'unavailable' }
   /** The backend says the project isn't there for this user any more. */
   | { status: 'denied'; revoked: boolean };
+
+export type WorkloadSaveResult =
+  | { ok: true; data: ProjectWorkload }
+  | { ok: false; message: string; archived?: boolean };
 
 /**
  * US-29: the project's workload from the backend's `workload` query, read again each time the
@@ -76,5 +81,35 @@ export function useWorkload(
     }, [read]),
   );
 
-  return { state, refresh: read };
+  useForegroundRefresh(read);
+
+  const saveThreshold = useCallback(
+    async (threshold: number): Promise<WorkloadSaveResult> => {
+      if (!projectId || !enabled) return { ok: false, message: 'Only the project Owner can change this limit.' };
+      const request = ++latest.current;
+      try {
+        const data = await repository.setWorkloadThreshold(projectId, threshold);
+        shown.current = true;
+        if (request === latest.current) setState({ status: 'ready', data, refreshing: false, stale: false });
+        return { ok: true, data };
+      } catch (error) {
+        if (request !== latest.current) return { ok: false, message: workloadSaveErrorMessage(error) };
+        if (hasErrorCode(error, 'AUTH_NOT_AUTHORIZED')) {
+          setState({ status: 'unavailable' });
+          roleRefused.current?.();
+        } else if (hasErrorCode(error, 'NOT_FOUND')) {
+          setState({ status: 'denied', revoked: shown.current });
+          if (shown.current) reportAccessLost(projectId);
+        }
+        return {
+          ok: false,
+          message: workloadSaveErrorMessage(error),
+          archived: hasErrorCode(error, 'PROJECT_ARCHIVED'),
+        };
+      }
+    },
+    [repository, projectId, enabled],
+  );
+
+  return { state, refresh: read, saveThreshold };
 }

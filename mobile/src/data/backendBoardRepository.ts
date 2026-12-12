@@ -17,7 +17,7 @@ import { MAX_PAGE_SIZE, addTaskDependencyRequest, searchTasksRequest } from '../
 import { EMPTY_QUERY, backlogVariables, type BacklogItem, type BacklogQuery } from '../domain/backlog';
 import { addProjectMemberRequest, removeProjectMemberRequest } from '../api/members';
 import { createBoardRequest } from '../api/createBoard';
-import { workloadRequest } from '../api/workload';
+import { setWorkloadThresholdRequest, workloadRequest } from '../api/workload';
 import { scheduleRequest } from '../api/schedule';
 import { forecastRequest } from '../api/forecast';
 import { projectSummaryRequest } from '../api/projectSummary';
@@ -332,6 +332,10 @@ export function createBackendBoardRepository(): BoardRepository {
 
     async getWorkload(projectId: string) {
       return toProjectWorkload(await workloadRequest(projectId));
+    },
+
+    async setWorkloadThreshold(projectId: string, threshold: number) {
+      return toProjectWorkload(await setWorkloadThresholdRequest(projectId, threshold));
     },
 
     async getSchedule(projectId: string) {

@@ -49,11 +49,13 @@ export function WorkloadLoading() {
  */
 export function MemberCard({
   member,
+  workloadThreshold,
   max,
   showBar,
   onPress,
 }: {
   member: MemberWorkload;
+  workloadThreshold: number;
   max: number;
   showBar: boolean;
   onPress: () => void;
@@ -62,7 +64,7 @@ export function MemberCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${member.userName}, ${openTasksLabel(member.openTaskCount)}`}
+      accessibilityLabel={`${member.userName}, ${openTasksLabel(member.openTaskCount)}, ${member.isOverloaded ? 'above the limit, warning' : 'at or below the limit, no warning'}`}
       accessibilityHint="Opens their open tasks."
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -84,6 +86,13 @@ export function MemberCard({
       ) : (
         <Text style={styles.cardText}>{openTasksLabel(member.openTaskCount)}</Text>
       )}
+      <Text style={styles.memberWarning} testID={`member-warning-${member.userId}`}>
+        {member.isOverloaded
+          ? `Above limit by ${member.openTaskCount - workloadThreshold} ${member.openTaskCount - workloadThreshold === 1 ? 'task' : 'tasks'} · Warning`
+          : member.openTaskCount === 0
+            ? 'No open tasks · No warning'
+            : 'At or below limit · No warning'}
+      </Text>
     </Pressable>
   );
 }
@@ -128,6 +137,9 @@ export const workloadStyles = StyleSheet.create({
   subtitle: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground, marginTop: -8 },
   meta: { fontSize: 12, lineHeight: 16, color: colors.mutedForeground },
   list: { gap: 10 },
+  editor: { gap: 10 },
+  thresholdInput: { fontSize: 16, lineHeight: 24, color: colors.foreground },
+  helperText: { fontSize: 14, lineHeight: 20, color: colors.foreground },
   groupTitle: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.foreground },
   card: {
     minHeight: touchTarget,
@@ -157,6 +169,7 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 14, lineHeight: 20, color: colors.destructive },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
   memberName: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: '700', color: colors.foreground },
+  memberWarning: { fontSize: 12, lineHeight: 18, color: colors.mutedForeground },
   count: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.foreground },
   track: { height: 6, marginTop: 10, borderRadius: 3, backgroundColor: colors.muted, overflow: 'hidden' },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.primary },

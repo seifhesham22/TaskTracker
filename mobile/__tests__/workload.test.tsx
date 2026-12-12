@@ -1,8 +1,14 @@
 import { router as appRouter } from 'expo-router';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 
-import { PROJECTS_QUERY } from '../src/api/boards';
-import { WORKLOAD_QUERY, type MemberWorkloadNode, type ProjectWorkloadNode, type WorkloadTaskNode } from '../src/api/workload';
+import { ARCHIVED_PROJECTS_QUERY, PROJECTS_QUERY } from '../src/api/boards';
+import {
+  SET_WORKLOAD_THRESHOLD_MUTATION,
+  WORKLOAD_QUERY,
+  type MemberWorkloadNode,
+  type ProjectWorkloadNode,
+  type WorkloadTaskNode,
+} from '../src/api/workload';
 import { setSession } from '../src/auth/session';
 import {
   CLOSED_STATUSES,
@@ -12,6 +18,7 @@ import {
   WORKLOAD_REFRESH_FAILED,
   WORKLOAD_UNAVAILABLE_TITLE,
   barFraction,
+  thresholdError,
   toProjectWorkload,
 } from '../src/domain/workload';
 import type { ColumnCategory, TaskPriority } from '../src/domain/models';
@@ -52,11 +59,12 @@ const task = (
   column: { name: COLUMN[status] },
 });
 
-const member = (userId: string, userName: string, openTasks: WorkloadTaskNode[], role = 'WRITER'): MemberWorkloadNode => ({
+const member = (userId: string, userName: string, openTasks: WorkloadTaskNode[], role = 'WRITER', isOverloaded = false): MemberWorkloadNode => ({
   userId,
   userName,
   role,
   openTaskCount: openTasks.length,
+  isOverloaded,
   openTasks,
 });
 
@@ -70,8 +78,9 @@ const dombeleTasks = [task(50, 'Dombele task 1'), task(51, 'Dombele task 2'), ta
 /** The design's workload: 8, 3 and 0 open tasks, and 3 unassigned — in the backend's order. */
 const DESIGN: ProjectWorkloadNode = {
   averageOpenTasks: 3.67,
+  workloadThreshold: 5,
   members: [
-    member(MINA, 'Mina Joao', minaTasks, 'OWNER'),
+    member(MINA, 'Mina Joao', minaTasks, 'OWNER', true),
     member(DOMBELE, 'Dombele Joao', dombeleTasks),
     member(SEIF, 'Seif Hesham', [], 'READER'),
   ],
@@ -87,15 +96,28 @@ type Answer = { body: unknown } | 'network-error' | Promise<{ body: unknown }>;
  * Answers by query, since the screens read the project and the workload at the same time:
  * `projects` always gets `projectList`; each `workload` request takes the next answer in line.
  */
-function backend({ projectList = projects('OWNER'), workloads = [] as Answer[] } = {}) {
+function backend({
+  projectList = projects('OWNER'),
+  archivedProjectList = [] as ProjectNode[],
+  workloads = [] as Answer[],
+  saves = [] as Answer[],
+} = {}) {
   const queue = [...workloads];
+  const saveQueue = [...saves];
   const fetchMock = jest.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string) as { query: string };
     const respond = (payload: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) });
     if (body.query === PROJECTS_QUERY) return respond({ data: { projects: projectList } });
+    if (body.query === ARCHIVED_PROJECTS_QUERY) return respond({ data: { projects: archivedProjectList } });
     if (body.query === WORKLOAD_QUERY) {
       const next = queue.shift();
       if (next === undefined) throw new Error('unexpected workload request');
+      if (next === 'network-error') throw new TypeError('Network request failed');
+      return respond((await next).body);
+    }
+    if (body.query === SET_WORKLOAD_THRESHOLD_MUTATION) {
+      const next = saveQueue.shift();
+      if (next === undefined) throw new Error('unexpected workload threshold save');
       if (next === 'network-error') throw new TypeError('Network request failed');
       return respond((await next).body);
     }
@@ -107,10 +129,15 @@ function backend({ projectList = projects('OWNER'), workloads = [] as Answer[] }
 }
 
 const answer = (workload: ProjectWorkloadNode) => ({ body: { data: { workload } } });
+const saveAnswer = (workload: ProjectWorkloadNode) => ({ body: { data: { setWorkloadThreshold: workload } } });
 const workloadCalls = (fetchMock: jest.Mock) =>
   fetchMock.mock.calls
     .map(([, init]) => JSON.parse((init as RequestInit).body as string) as { query: string; variables: unknown })
     .filter((b) => b.query === WORKLOAD_QUERY);
+const thresholdCalls = (fetchMock: jest.Mock) =>
+  fetchMock.mock.calls
+    .map(([, init]) => JSON.parse((init as RequestInit).body as string) as { query: string; variables: unknown })
+    .filter((b) => b.query === SET_WORKLOAD_THRESHOLD_MUTATION);
 
 const workloadUrl = `/projects/${PROJECT_ID}/workload`;
 
@@ -155,7 +182,8 @@ describe('Team workload', () => {
 
     await waitFor(() => expect(router).toHavePathname(`/projects/${PROJECT_ID}/workload`));
     await screen.findByTestId(`member-${MINA}`);
-    expect(screen.getByText('Test Project · Open tasks')).toBeOnTheScreen();
+    expect(screen.getByText('Test Project · Owner')).toBeOnTheScreen();
+    expect(screen.getByTestId('workload-threshold')).toHaveTextContent('Warning limit: 5 open tasks');
     expect(screen.getByText('Counts exclude completed tasks.')).toBeOnTheScreen();
     // The backend's order: most open tasks first. Every member is listed, also with 0.
     expect(memberOrder()).toEqual(['Mina Joao', 'Dombele Joao', 'Seif Hesham']);
@@ -166,9 +194,11 @@ describe('Team workload', () => {
     expect(barWidth(MINA)).toBe('100%');
     expect(barWidth(DOMBELE)).toBe('38%');
     expect(barWidth(SEIF)).toBe('0%');
-    expect(screen.getByTestId(`member-${SEIF}`).props.accessibilityLabel).toBe('Seif Hesham, 0 open tasks');
-    // No overload label of its own: only the counts and bars.
-    expect(screen.queryByText(/overload/i)).not.toBeOnTheScreen();
+    expect(screen.getByTestId(`member-${SEIF}`).props.accessibilityLabel).toContain('at or below the limit, no warning');
+    expect(screen.getByTestId(`member-warning-${MINA}`)).toHaveTextContent('Above limit by 3 tasks · Warning');
+    expect(screen.getByTestId(`member-warning-${DOMBELE}`)).toHaveTextContent('At or below limit · No warning');
+    expect(screen.getByTestId(`member-warning-${SEIF}`)).toHaveTextContent('No open tasks · No warning');
+    expect(screen.getByTestId('workload-overloaded-summary')).toHaveTextContent(/1 member above the limit/);
     expect(within(screen.getByTestId('unassigned-summary')).getByText('3 open tasks · Separate from member totals')).toBeOnTheScreen();
 
     const calls = workloadCalls(fetchMock);
@@ -235,6 +265,7 @@ describe('Team workload', () => {
       workloads: [
         answer({
           averageOpenTasks: 0,
+          workloadThreshold: 5,
           members: [member(DOMBELE, 'Dombele Joao', []), member(MINA, 'Mina Joao', [], 'OWNER')],
           unassigned: [],
         }),
@@ -245,14 +276,16 @@ describe('Team workload', () => {
     expect(memberOrder()).toEqual(['Dombele Joao', 'Mina Joao']);
     expect(within(screen.getByTestId(`member-${MINA}`)).getByText('0 open tasks')).toBeOnTheScreen();
     expect(screen.getByTestId('back-to-project')).toBeOnTheScreen();
+    expect(screen.getByTestId('change-warning-limit')).toBeOnTheScreen();
   });
 
   it('reads the counts again on pull-to-refresh: a reassigned task and a completed task change them', async () => {
     // Since the first read, T31 was reassigned from Mina to Seif, and T32 was completed (so it's gone).
     const after: ProjectWorkloadNode = {
       averageOpenTasks: 3,
+      workloadThreshold: 5,
       members: [
-        member(MINA, 'Mina Joao', minaTasks.slice(2), 'OWNER'),
+        member(MINA, 'Mina Joao', minaTasks.slice(2), 'OWNER', true),
         member(DOMBELE, 'Dombele Joao', dombeleTasks),
         member(SEIF, 'Seif Hesham', [T31], 'READER'),
       ],
@@ -277,6 +310,175 @@ describe('Team workload', () => {
 
     expect(await screen.findByTestId('workload-stale')).toHaveTextContent(WORKLOAD_REFRESH_FAILED);
     expect(countOf(MINA)).toHaveTextContent('8 open');
+  });
+});
+
+describe('Adjustable workload warning limit', () => {
+  it('uses the backend warning flags at and above the strict threshold boundary', async () => {
+    const atAndAbove: ProjectWorkloadNode = {
+      averageOpenTasks: 5.5,
+      workloadThreshold: 5,
+      members: [
+        member(MINA, 'Mina Joao', minaTasks.slice(0, 5), 'OWNER', false),
+        member(DOMBELE, 'Dombele Joao', minaTasks.slice(0, 6), 'WRITER', true),
+      ],
+      unassigned: [],
+    };
+    await openWorkload({ workloads: [answer(atAndAbove)] });
+
+    await screen.findByTestId(`member-${MINA}`);
+    expect(countOf(MINA)).toHaveTextContent('5 open');
+    expect(screen.getByTestId(`member-warning-${MINA}`)).toHaveTextContent('At or below limit · No warning');
+    expect(countOf(DOMBELE)).toHaveTextContent('6 open');
+    expect(screen.getByTestId(`member-warning-${DOMBELE}`)).toHaveTextContent('Above limit by 1 task · Warning');
+  });
+
+  it('loads the saved limit and updates counts and warning states from the mutation response', async () => {
+    const raised: ProjectWorkloadNode = {
+      averageOpenTasks: 3,
+      workloadThreshold: 6,
+      members: [
+        member(MINA, 'Mina Joao', minaTasks.slice(2), 'OWNER', false),
+        member(DOMBELE, 'Dombele Joao', dombeleTasks),
+        member(SEIF, 'Seif Hesham', [], 'READER'),
+      ],
+      unassigned: DESIGN.unassigned,
+    };
+    const { fetchMock } = await openWorkload({ workloads: [answer(DESIGN)], saves: [saveAnswer(raised)] });
+    await screen.findByTestId(`member-${MINA}`);
+
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    expect(screen.getByTestId('threshold-input').props.value).toBe('5');
+    expect(screen.getByText('Warn only above this limit. With 5, a member with 5 tasks is not flagged; 6 is.')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), '6');
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+
+    expect(await screen.findByTestId('workload-threshold')).toHaveTextContent('Warning limit: 6 open tasks');
+    expect(screen.getByTestId('member-count-' + MINA)).toHaveTextContent('6 open');
+    expect(screen.getByTestId(`member-warning-${MINA}`)).toHaveTextContent('At or below limit · No warning');
+    expect(screen.getByTestId('threshold-saved')).toHaveTextContent(/Limit saved: 6 open tasks/);
+    expect(thresholdCalls(fetchMock)).toHaveLength(1);
+    expect(thresholdCalls(fetchMock)[0].variables).toEqual({ input: { projectId: PROJECT_ID, threshold: 6 } });
+    expect(workloadCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('rejects invalid input in the editor without sending a mutation and retains the attempt', async () => {
+    const { fetchMock } = await openWorkload({ workloads: [answer(DESIGN)] });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), '0');
+
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+
+    expect(await screen.findByTestId('threshold-validation-error')).toHaveTextContent('Enter a whole number from 1 to 100.');
+    expect(screen.getByTestId('threshold-input').props.value).toBe('0');
+    expect(thresholdCalls(fetchMock)).toHaveLength(0);
+    expect(screen.queryByTestId('threshold-saved')).not.toBeOnTheScreen();
+  });
+
+  it.each([1, 100])('accepts threshold %i and sends a whole-number mutation variable', async (threshold) => {
+    const response: ProjectWorkloadNode = {
+      ...DESIGN,
+      workloadThreshold: threshold,
+      members: DESIGN.members.map((item) => ({
+        ...item,
+        isOverloaded: threshold === 1 ? item.openTaskCount > 1 : false,
+      })),
+    };
+    const { fetchMock } = await openWorkload({ workloads: [answer(DESIGN)], saves: [saveAnswer(response)] });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), String(threshold));
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+    await waitFor(() => expect(screen.getByTestId('workload-threshold')).toHaveTextContent(`Warning limit: ${threshold} open tasks`));
+    expect(thresholdCalls(fetchMock)[0].variables).toEqual({ input: { projectId: PROJECT_ID, threshold } });
+  });
+
+  it('keeps the saved limit and attempted value after a failed save, then allows a retry', async () => {
+    const { fetchMock } = await openWorkload({
+      workloads: [answer(DESIGN)],
+      saves: [
+        'network-error',
+        saveAnswer({ ...DESIGN, workloadThreshold: 6 }),
+      ],
+    });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), '6');
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+
+    expect(await screen.findByTestId('threshold-save-error')).toHaveTextContent(/saved limit is unchanged/);
+    expect(screen.getByTestId('threshold-input').props.value).toBe('6');
+    expect(screen.getByText('Saved limit: 5 open tasks. Applies to every member in this project.')).toBeOnTheScreen();
+    expect(screen.getByTestId('save-threshold')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+    expect(await screen.findByTestId('workload-threshold')).toHaveTextContent('Warning limit: 6 open tasks');
+    expect(thresholdCalls(fetchMock)).toHaveLength(2);
+  });
+
+  it('allows saving the same saved limit', async () => {
+    const { fetchMock } = await openWorkload({ workloads: [answer(DESIGN)], saves: [saveAnswer(DESIGN)] });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+
+    expect(await screen.findByTestId('threshold-saved')).toHaveTextContent(/Limit saved: 5 open tasks/);
+    expect(thresholdCalls(fetchMock)[0].variables).toEqual({ input: { projectId: PROJECT_ID, threshold: 5 } });
+  });
+
+  it('asks before discarding a changed limit and lets the owner keep editing', async () => {
+    await openWorkload({ workloads: [answer(DESIGN)] });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), '6');
+    await fireEvent.press(screen.getByTestId('cancel-threshold'));
+
+    expect(screen.getByTestId('discard-dialog')).toBeOnTheScreen();
+    expect(screen.getByText('Discard the unsaved limit? The saved limit stays at 5 open tasks.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('keep-editing'));
+    expect(screen.getByTestId('threshold-input').props.value).toBe('6');
+
+    await fireEvent.press(screen.getByTestId('cancel-threshold'));
+    await fireEvent.press(screen.getByTestId('discard-changes'));
+    expect(await screen.findByTestId('workload-threshold')).toHaveTextContent('Warning limit: 5 open tasks');
+  });
+
+  it('shows archived workloads as read only and hides the threshold editor', async () => {
+    const archivedProjects = projects('OWNER').map((item) => (item.id === PROJECT_ID ? { ...item, isArchived: true } : item));
+    const fetchMock = backend({ projectList: [], archivedProjectList: archivedProjects, workloads: [answer(DESIGN)] });
+    resetSecureStore(storedSession());
+    await renderApp(workloadUrl);
+
+    expect(await screen.findByTestId('workload-archived-note')).toHaveTextContent(/Archived project · Read only/);
+    expect(screen.getByTestId('workload-threshold')).toHaveTextContent('Warning limit: 5 open tasks');
+    expect(screen.queryByTestId('change-warning-limit')).not.toBeOnTheScreen();
+    expect(thresholdCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it('handles a PROJECT_ARCHIVED save rejection without treating the attempted limit as saved', async () => {
+    const { fetchMock } = await openWorkload({
+      workloads: [answer(DESIGN), answer(DESIGN)],
+      saves: [{ body: gqlError('PROJECT_ARCHIVED', 'The project is archived.') }],
+    });
+    await screen.findByTestId(`member-${MINA}`);
+    await fireEvent.press(screen.getByTestId('change-warning-limit'));
+    await fireEvent.changeText(screen.getByTestId('threshold-input'), '6');
+    await fireEvent.press(screen.getByTestId('save-threshold'));
+
+    expect(await screen.findByTestId('threshold-save-error')).toHaveTextContent('This project is archived. Restore it before changing the workload warning limit.');
+    expect(screen.getByTestId('threshold-input').props.value).toBe('6');
+    expect(screen.getByText('Saved limit: 5 open tasks. Applies to every member in this project.')).toBeOnTheScreen();
+    expect(thresholdCalls(fetchMock)).toHaveLength(1);
+    expect(workloadCalls(fetchMock)).toHaveLength(2);
+  });
+
+  it('validates required integer values from 1 through 100 without rounding', () => {
+    expect(thresholdError('1')).toBeNull();
+    expect(thresholdError('100')).toBeNull();
+    for (const value of ['', '0', '-1', '101', '1.5', 'many']) {
+      expect(thresholdError(value)).toBe('Enter a whole number from 1 to 100.');
+    }
   });
 });
 
@@ -316,7 +518,7 @@ describe('Member’s open tasks', () => {
 
   it('shows a long list 20 at a time, counting the whole list', async () => {
     const many = Array.from({ length: 25 }, (_, i) => task(100 + i, `Busy task ${i + 1}`));
-    const busy: ProjectWorkloadNode = { averageOpenTasks: 25, members: [member(MINA, 'Mina Joao', many, 'OWNER')], unassigned: [] };
+    const busy: ProjectWorkloadNode = { averageOpenTasks: 25, workloadThreshold: 5, members: [member(MINA, 'Mina Joao', many, 'OWNER', true)], unassigned: [] };
     await openWorkload({ workloads: [answer(busy), answer(busy)] });
     await fireEvent.press(await screen.findByTestId(`member-${MINA}`));
 
@@ -333,7 +535,7 @@ describe('Member’s open tasks', () => {
   it('reads the workload again on return, so a task reassigned from its details is no longer counted', async () => {
     const after: ProjectWorkloadNode = {
       ...DESIGN,
-      members: [member(MINA, 'Mina Joao', minaTasks.slice(1), 'OWNER'), DESIGN.members[1], member(SEIF, 'Seif Hesham', [T31], 'READER')],
+      members: [member(MINA, 'Mina Joao', minaTasks.slice(1), 'OWNER', true), DESIGN.members[1], member(SEIF, 'Seif Hesham', [T31], 'READER')],
     };
     const { router } = await openWorkload({ workloads: [answer(DESIGN), answer(DESIGN), answer(after)] });
     await fireEvent.press(await screen.findByTestId(`member-${MINA}`));
@@ -358,7 +560,7 @@ describe('Member’s open tasks', () => {
 
   it('names the board when the project has several', async () => {
     const onOther = task(36, 'On the second board', 'IN_PROGRESS', 'LOW', OTHER_BOARD);
-    const twoBoards: ProjectWorkloadNode = { averageOpenTasks: 2, members: [member(MINA, 'Mina Joao', [T31, onOther], 'OWNER')], unassigned: [] };
+    const twoBoards: ProjectWorkloadNode = { averageOpenTasks: 2, workloadThreshold: 5, members: [member(MINA, 'Mina Joao', [T31, onOther], 'OWNER')], unassigned: [] };
     resetSecureStore(storedSession());
     backend({
       projectList: projects('OWNER', [
@@ -398,6 +600,7 @@ describe('Counting rules', () => {
     const shared = task(60, 'Shared task');
     const workload = toProjectWorkload({
       averageOpenTasks: 1.5,
+      workloadThreshold: 5,
       members: [
         { ...member(MINA, 'Mina Joao', [shared, task(61, 'Own task')], 'OWNER') },
         member(DOMBELE, 'Dombele Joao', [shared]),
@@ -418,6 +621,7 @@ describe('Counting rules', () => {
       workloads: [
         answer({
           averageOpenTasks: 1.5,
+          workloadThreshold: 5,
           members: [member(MINA, 'Mina Joao', [shared, task(61, 'Own task')], 'OWNER'), member(DOMBELE, 'Dombele Joao', [shared])],
           unassigned: [],
         }),
