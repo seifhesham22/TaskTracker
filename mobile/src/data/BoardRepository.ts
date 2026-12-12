@@ -99,6 +99,8 @@ export interface BoardRepository {
    * to, from the backend's `workload` (owner only). Rejects with the backend's error.
    */
   getWorkload(projectId: string): Promise<ProjectWorkload>;
+  /** US-30: saves a project workload threshold and returns the backend's recalculated workload. */
+  setWorkloadThreshold(projectId: string, threshold: number): Promise<ProjectWorkload>;
   /**
    * US-21: every task of the project with its saved dates, and every dependency between them, from
    * the backend's `schedule` (any member). Rejects with the backend's error (NOT_FOUND for a non-member).

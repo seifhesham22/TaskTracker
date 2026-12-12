@@ -2,11 +2,8 @@ import type { ColumnCategory, TaskPriority } from '../domain/models';
 import { graphqlRequest } from './graphql';
 
 /**
- * US-29: the backend's `workload` query (GetWorkloadHandler). One answer has every current member
- * of the project with their open tasks, and the open tasks nobody in the project is assigned to.
- * The backend decides what is open (columns of category BACKLOG, TO_DO and IN_PROGRESS), counts a
- * task once for each of its assignees, and orders members by open tasks, then by user name.
- * Owner only: writers and readers get AUTH_NOT_AUTHORIZED, non-members NOT_FOUND.
+ * The backend's owner-only workload operations. The backend decides which tasks are open, counts
+ * a task once per assignee, and returns the authoritative per-member warning flag.
  */
 const WORKLOAD_TASK_FIELDS = `
   id
@@ -20,22 +17,36 @@ const WORKLOAD_TASK_FIELDS = `
   }
 `;
 
+const PROJECT_WORKLOAD_FIELDS = `
+  averageOpenTasks
+  workloadThreshold
+  members {
+    userId
+    userName
+    role
+    openTaskCount
+    isOverloaded
+    openTasks {
+      ${WORKLOAD_TASK_FIELDS}
+    }
+  }
+  unassigned {
+    ${WORKLOAD_TASK_FIELDS}
+  }
+`;
+
 export const WORKLOAD_QUERY = `
   query ProjectWorkload($projectId: UUID!) {
     workload(projectId: $projectId) {
-      averageOpenTasks
-      members {
-        userId
-        userName
-        role
-        openTaskCount
-        openTasks {
-          ${WORKLOAD_TASK_FIELDS}
-        }
-      }
-      unassigned {
-        ${WORKLOAD_TASK_FIELDS}
-      }
+      ${PROJECT_WORKLOAD_FIELDS}
+    }
+  }
+`;
+
+export const SET_WORKLOAD_THRESHOLD_MUTATION = `
+  mutation SetWorkloadThreshold($input: SetWorkloadThresholdInput!) {
+    setWorkloadThreshold(input: $input) {
+      ${PROJECT_WORKLOAD_FIELDS}
     }
   }
 `;
@@ -55,11 +66,13 @@ export interface MemberWorkloadNode {
   userName: string;
   role: string;
   openTaskCount: number;
+  isOverloaded: boolean;
   openTasks: WorkloadTaskNode[];
 }
 
 export interface ProjectWorkloadNode {
   averageOpenTasks: number;
+  workloadThreshold: number;
   members: MemberWorkloadNode[];
   unassigned: WorkloadTaskNode[];
 }
@@ -67,4 +80,12 @@ export interface ProjectWorkloadNode {
 export async function workloadRequest(projectId: string): Promise<ProjectWorkloadNode> {
   const data = await graphqlRequest<{ workload: ProjectWorkloadNode }>(WORKLOAD_QUERY, { projectId });
   return data.workload;
+}
+
+/** Saves the project-level threshold and returns the backend's recalculated warning states. */
+export async function setWorkloadThresholdRequest(projectId: string, threshold: number): Promise<ProjectWorkloadNode> {
+  const data = await graphqlRequest<{ setWorkloadThreshold: ProjectWorkloadNode }>(SET_WORKLOAD_THRESHOLD_MUTATION, {
+    input: { projectId, threshold },
+  });
+  return data.setWorkloadThreshold;
 }

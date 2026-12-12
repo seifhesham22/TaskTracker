@@ -20,6 +20,8 @@ export interface MemberWorkload {
   userName: string;
   role: string;
   openTaskCount: number;
+  /** The backend's authoritative warning state; mobile must not recalculate it. */
+  isOverloaded: boolean;
   openTasks: WorkloadTask[];
 }
 
@@ -27,6 +29,7 @@ export interface ProjectWorkload {
   members: MemberWorkload[];
   unassigned: WorkloadTask[];
   averageOpenTasks: number;
+  workloadThreshold: number;
 }
 
 /**
@@ -38,6 +41,14 @@ export const CLOSED_STATUSES: readonly ColumnCategory[] = ['DONE', 'CANCELLED'];
 
 /** How many tasks a drill-down list shows at a time. */
 export const WORKLOAD_LIST_PAGE = 20;
+
+export const THRESHOLD_VALIDATION_ERROR = 'Enter a whole number from 1 to 100.';
+
+export function thresholdError(value: string): string | null {
+  if (!/^\d+$/.test(value)) return THRESHOLD_VALIDATION_ERROR;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 1 && number <= 100 ? null : THRESHOLD_VALIDATION_ERROR;
+}
 
 // Wording from the designer's handoff.
 export const LOADING_WORKLOAD = 'Loading current assignments…';
@@ -77,11 +88,13 @@ export function toProjectWorkload(node: ProjectWorkloadNode): ProjectWorkload {
         userName: m.userName,
         role: m.role,
         openTaskCount: m.openTaskCount,
+        isOverloaded: m.isOverloaded,
         openTasks: unique(m.openTasks.map(toTask)),
       }),
     ),
     unassigned: unique(node.unassigned.map(toTask)),
     averageOpenTasks: node.averageOpenTasks,
+    workloadThreshold: node.workloadThreshold,
   };
 }
 
@@ -111,4 +124,22 @@ export function workloadErrorMessage(error: unknown): string {
   }
   if (error instanceof GraphQLResponseError) return WORKLOAD_LOAD_FAILED;
   return WORKLOAD_LOAD_FAILED;
+}
+
+/** A failed threshold save never changes the last loaded workload. */
+export function workloadSaveErrorMessage(error: unknown): string {
+  if (error instanceof GraphQLResponseError) {
+    const archived = error.errors.find((entry) => entry.extensions?.code === 'PROJECT_ARCHIVED');
+    if (archived) return 'This project is archived. Restore it before changing the workload warning limit.';
+    const invalid = error.errors.find((entry) => entry.extensions?.code === 'BAD_USER_INPUT');
+    if (invalid) return invalid.message || THRESHOLD_VALIDATION_ERROR;
+    if (error.errors.some((entry) => entry.extensions?.code === 'AUTH_NOT_AUTHENTICATED')) {
+      return 'Your session expired. Sign in again to save the workload warning limit.';
+    }
+  }
+  if (error instanceof ConfigurationError) return error.message;
+  if (error instanceof NetworkError || error instanceof ApiError) {
+    return 'We couldn’t reach the server. Your saved limit is unchanged; try again.';
+  }
+  return 'Couldn’t save. Your saved limit is unchanged; your entry is kept.';
 }

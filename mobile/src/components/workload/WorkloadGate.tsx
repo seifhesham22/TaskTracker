@@ -19,11 +19,11 @@ import { Button } from '../ui';
  */
 export function useProjectWorkload(projectId: string | undefined) {
   const repository = useBoardRepository();
-  const load = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
+  const load = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   const access = useAccessCheckedLoad(projectId, load);
   const project = access.state.status === 'ready' ? access.state.data : null;
   const isOwner = project?.role === 'OWNER';
-  const { state: workload, refresh } = useWorkload(projectId, { enabled: isOwner, onRoleRefused: access.refresh });
+  const { state: workload, refresh, saveThreshold } = useWorkload(projectId, { enabled: isOwner, onRoleRefused: access.refresh });
 
   /** Pull-to-refresh: membership and role, then the counts. */
   const refreshAll = () => {
@@ -39,7 +39,7 @@ export function useProjectWorkload(projectId: string | undefined) {
   else if (workload.status === 'denied') gate = <AccessDenied denial={workload.revoked ? 'revoked' : 'unavailable'} />;
   else if (!isOwner || workload.status === 'unavailable') gate = <WorkloadUnavailable projectId={projectId ?? ''} />;
 
-  return { gate, project: project as ProjectDetails | null, workload, retry: refresh, refresh: refreshAll };
+  return { gate, project: project as ProjectDetails | null, workload, retry: refresh, refresh: refreshAll, saveThreshold };
 }
 
 /** As in the design: the view is for the owner; others get a way back to the project. */
