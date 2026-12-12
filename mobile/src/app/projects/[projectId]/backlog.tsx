@@ -44,7 +44,7 @@ import { colors, radius } from '../../../theme/tokens';
 export default function ProjectBacklogScreen() {
   const { projectId, status, fromSummary } = useLocalSearchParams<{ projectId: string; status?: string; fromSummary?: string }>();
   const repository = useBoardRepository();
-  const load = useCallback(() => repository.getProject(projectId ?? '', fromSummary === 'true'), [repository, projectId, fromSummary]);
+  const load = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   const access = useAccessCheckedLoad(projectId, load, { poll: fromSummary !== 'true' });
   const { state } = access;
 
@@ -61,6 +61,7 @@ export default function ProjectBacklogScreen() {
       projectId={state.data.id}
       projectName={state.data.name}
       role={state.data.role}
+      isArchived={state.data.isArchived}
       refreshing={state.refreshing}
       onRefresh={access.refresh}
       initialStatus={initialStatus}
@@ -75,6 +76,7 @@ function BacklogView({
   projectId,
   projectName,
   role,
+  isArchived,
   refreshing,
   onRefresh,
   initialStatus,
@@ -85,6 +87,7 @@ function BacklogView({
   projectName: string;
   /** The user's role in the project, from the backend: it decides who may change the backlog. */
   role: string | null;
+  isArchived: boolean;
   refreshing: boolean;
   onRefresh: () => void;
   initialStatus?: (typeof BACKLOG_STATUSES)[number];
@@ -97,7 +100,7 @@ function BacklogView({
   const filtered = isFiltered(query);
 
   // US-24: writers and the owner manage the backlog; the backend checks it again on every change.
-  const canManage = canManageBacklog(role);
+  const canManage = !isArchived && canManageBacklog(role);
   // Rows are numbered like the backlog itself only on the unfiltered list, loaded from page 1.
   const canReorder = canManage && !filtered;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -150,6 +153,7 @@ function BacklogView({
     return (
       <TaskScreen title="Project backlog" breadcrumb={projectName} avoidKeyboardOnAndroid testID="backlog-screen">
         {roleLine}
+        {isArchived ? <Text style={styles.meta} testID="archived-backlog-note">Archived project · Backlog is read only.</Text> : null}
         {view === 'position' && position ? (
           <MoveToPositionPanel
             item={selected}
@@ -211,6 +215,7 @@ function BacklogView({
         <Text style={styles.subtitle}>Upcoming work, in one ordered list.</Text>
       )}
       {roleLine}
+      {isArchived ? <Text style={styles.meta} testID="archived-backlog-note">Archived project · Backlog is read only.</Text> : null}
 
       <TextInput
         value={backlog.searchText}

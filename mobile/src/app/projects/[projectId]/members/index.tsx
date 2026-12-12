@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../../../../auth/AuthContext';
 import { MembersUnavailable } from '../../../../components/members/MembersUnavailable';
+import { StatusNote } from '../../../../components/projects/ProjectParts';
 import { SuccessBanner, TaskScreen } from '../../../../components/task/TaskScreen';
 import { Button } from '../../../../components/ui';
 import {
@@ -50,6 +51,9 @@ export default function ProjectMembersScreen() {
         {project.projectName}
         {viewLabel}
       </Text>
+      {project.isArchived ? (
+        <StatusNote testID="archived-members-note">Archived project · Members are available to read, but member management is disabled.</StatusNote>
+      ) : null}
       {message ? <SuccessBanner>{message}</SuccessBanner> : null}
       {refreshFailed ? (
         <View style={styles.group}>
@@ -69,7 +73,7 @@ export default function ProjectMembersScreen() {
               {member.userId === user?.id ? ' (you)' : ''}
             </Text>
             <Text style={styles.role}>{memberRoleLabel(member, project.members)}</Text>
-            {isOwner && canRemove(member) ? (
+            {isOwner && !project.isArchived && canRemove(member) ? (
               <Button
                 label="Remove member"
                 variant="outline"
@@ -90,7 +94,7 @@ export default function ProjectMembersScreen() {
         ))}
       </View>
 
-      {isOwner ? (
+      {isOwner && !project.isArchived ? (
         <Button
           label="Add member"
           size="lg"
@@ -101,11 +105,11 @@ export default function ProjectMembersScreen() {
           }
           testID="add-member-button"
         />
-      ) : (
+      ) : !isOwner && !project.isArchived ? (
         <Text style={styles.subtitle} testID="owner-only-note">
           {ONLY_OWNER_MANAGES}
         </Text>
-      )}
+      ) : null}
     </TaskScreen>
   );
 }

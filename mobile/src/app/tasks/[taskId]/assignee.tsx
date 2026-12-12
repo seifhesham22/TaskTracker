@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AccessProblem, CheckingAccess } from '../../../components/access/AccessScreens';
+import { StatusNote } from '../../../components/projects/ProjectParts';
 import { controlStyles } from '../../../components/form/fields';
 import { ErrorBanner, SuccessBanner, TaskScreen, breadcrumbFor } from '../../../components/task/TaskScreen';
 import { Button, Skeleton } from '../../../components/ui';
@@ -54,7 +55,7 @@ export default function TaskAssigneeScreen() {
   if (state.status === 'error') return <AccessProblem error={state.error} revoked={state.revoked} onRetry={task.retry} />;
 
   const { details } = state;
-  const allowed = canManageAssignees(details.projectRole);
+  const allowed = !details.isArchived && canManageAssignees(details.projectRole);
 
   if (picking && allowed) {
     return (
@@ -95,6 +96,7 @@ export default function TaskAssigneeScreen() {
       testID="task-assignee-screen"
     >
       <Text style={styles.subtitle}>{breadcrumbFor(projectName, saved.readableId)}</Text>
+      {details.isArchived ? <StatusNote testID="archived-assignee-note">Archived project · Task assignments are read only.</StatusNote> : null}
       <View style={styles.card} testID="assignee-task-card">
         <Text style={styles.cardTitle}>{saved.title}</Text>
         {meta ? <Text style={styles.cardMeta}>{meta}</Text> : null}

@@ -20,11 +20,15 @@ import { colors } from '../../../theme/tokens';
  * link; both are checked the same way, every time.
  */
 export default function ProjectScreen() {
-  const { projectId } = useLocalSearchParams<{ projectId: string }>();
+  const { projectId, fromArchived } = useLocalSearchParams<{ projectId: string; fromArchived?: string }>();
   const router = useRouter();
   const repository = useBoardRepository();
-  const back = useBackToProjects();
-  const load = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
+  const backToProjects = useBackToProjects();
+  const back = () => {
+    if (fromArchived === 'true') router.replace('/projects/archived');
+    else backToProjects();
+  };
+  const load = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   const { state, retry, refresh } = useAccessCheckedLoad(projectId, load);
 
   // Refused (removed, deleted, or never there): the project leaves the list and every open screen
@@ -45,11 +49,17 @@ export default function ProjectScreen() {
   return (
     <TaskScreen title={project.name} refreshing={state.refreshing} onRefresh={refresh} testID="project-screen">
       <Text style={styles.subtitle} testID="project-subtitle">
-        {['Workspace', roleLabel].filter(Boolean).join(' · ')}
+        {project.isArchived
+          ? ['Archived project', 'Read only', roleLabel].filter(Boolean).join(' · ')
+          : ['Workspace', roleLabel].filter(Boolean).join(' · ')}
       </Text>
-      <StatusNote announce testID="project-opened">
-        {PROJECT_OPENED}
-      </StatusNote>
+      {project.isArchived ? (
+        <StatusNote announce testID="project-archived-note">
+          Archived project · Read only. The Owner can restore it to allow changes.
+        </StatusNote>
+      ) : (
+        <StatusNote announce testID="project-opened">{PROJECT_OPENED}</StatusNote>
+      )}
       {project.boards.length === 0 ? <Text style={styles.note}>This project has no boards yet.</Text> : null}
       {project.boards.map((board) => (
         <ItemCard
@@ -138,7 +148,7 @@ export default function ProjectScreen() {
           testID="team-workload-button"
         />
       ) : null}
-      {isOwner ? (
+      {isOwner && !project.isArchived ? (
         <Button
           label="Create board"
           variant="outline"
@@ -148,12 +158,35 @@ export default function ProjectScreen() {
           onPress={() => router.push({ pathname: '/projects/[projectId]/boards/new', params: { projectId: project.id } })}
           testID="create-board-button"
         />
-      ) : (
+      ) : !isOwner ? (
         <Text style={styles.note} testID="owner-only-note">
           {ONLY_OWNER_CREATES_BOARDS}
         </Text>
-      )}
-      <Button label="Back to projects" variant="outline" size="lg" block style={styles.button} onPress={back} testID="back-to-projects" />
+      ) : null}
+      {isOwner ? (
+        <Button
+          label={project.isArchived ? 'Restore project' : 'Archive project'}
+          size="lg"
+          block
+          style={styles.button}
+          onPress={() =>
+            router.push({
+              pathname: project.isArchived ? '/projects/[projectId]/restore' : '/projects/[projectId]/archive',
+              params: { projectId: project.id },
+            })
+          }
+          testID={project.isArchived ? 'restore-project-button' : 'archive-project-button'}
+        />
+      ) : null}
+      <Button
+        label={fromArchived === 'true' ? 'Back to archived projects' : 'Back to projects'}
+        variant="outline"
+        size="lg"
+        block
+        style={styles.button}
+        onPress={back}
+        testID="back-to-projects"
+      />
     </TaskScreen>
   );
 }

@@ -138,7 +138,7 @@ describe('A member opens their project', () => {
 
 describe('A non-member is refused', () => {
   it('a direct link to a project they aren’t in shows “Project unavailable”, and Back to projects', async () => {
-    const { router } = await open(projectUrl, mine(other), mine(other));
+    const { router } = await open(projectUrl, mine(other), mine(other), mine(other));
 
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
     expect(screen.getByText('Your access may have changed.')).toBeOnTheScreen();
@@ -169,7 +169,7 @@ describe('A non-member is refused', () => {
 
   it('a direct link to their backlog or members: refused without the project’s name', async () => {
     // The name in the link is never shown; the backend's `projects` decides, and it isn't listed.
-    const { fetchMock } = await open(`/projects/${PROJECT_ID}/backlog?projectName=Website%20redesign`, mine(other));
+    const { fetchMock } = await open(`/projects/${PROJECT_ID}/backlog?projectName=Website%20redesign`, mine(other), mine(other));
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
     expect(screen.queryByText(/Website redesign/)).not.toBeOnTheScreen();
     // Refused before the backlog itself was ever asked for.
@@ -177,12 +177,12 @@ describe('A non-member is refused', () => {
   });
 
   it('a direct link to the members of a project they aren’t in', async () => {
-    await open(`/projects/${PROJECT_ID}/members`, mine(other));
+    await open(`/projects/${PROJECT_ID}/members`, mine(other), mine(other));
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
   });
 
   it('an old link to a project’s boards goes through the same check', async () => {
-    const { router } = await open(`/boards?projectId=${PROJECT_ID}`, mine(other));
+    const { router } = await open(`/boards?projectId=${PROJECT_ID}`, mine(other), mine(other), mine(other));
     await waitFor(() => expect(router).toHavePathname(projectUrl));
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
   });
@@ -212,7 +212,7 @@ describe('Access lost while the app is in use', () => {
   });
 
   it('an open project screen is cleared when the project is gone from the user’s projects', async () => {
-    await open(projectUrl, mine(project('WRITER'), other), mine(other));
+    await open(projectUrl, mine(project('WRITER'), other), mine(other), mine(other));
     expect(await screen.findByText('Sprint board')).toBeOnTheScreen();
 
     await resume();
@@ -222,7 +222,7 @@ describe('Access lost while the app is in use', () => {
   });
 
   it('the members list too', async () => {
-    await open(`/projects/${PROJECT_ID}/members`, mine(project('WRITER')), mine(other));
+    await open(`/projects/${PROJECT_ID}/members`, mine(project('WRITER')), mine(other), mine(other));
     expect(await screen.findByText('admin@local.test (you)')).toBeOnTheScreen();
 
     await resume();
@@ -272,7 +272,7 @@ describe('Access lost while the app is in use', () => {
       },
     };
     // Membership confirmed, the backlog read; on resume the project is gone from the user's projects.
-    await open(`/projects/${PROJECT_ID}/backlog`, mine(project('WRITER')), backlogPage, mine(other));
+    await open(`/projects/${PROJECT_ID}/backlog`, mine(project('WRITER')), backlogPage, mine(other), mine(other));
     expect(await screen.findByText('Draft the sitemap')).toBeOnTheScreen();
 
     await resume();
@@ -292,7 +292,7 @@ describe('Access lost while the app is in use', () => {
   });
 
   it('the project list itself drops a project the user was removed from when the app comes back', async () => {
-    await open('/', mine(project('WRITER'), other), mine(other));
+    await open('/', mine(project('WRITER'), other), mine(other), mine(other));
     expect(await screen.findByText('Website redesign')).toBeOnTheScreen();
 
     await resume();
@@ -388,7 +388,7 @@ describe('A screen left open in the foreground', () => {
   const projectsCalls = (fetchMock: jest.Mock) => sent(fetchMock).filter((b) => b.query === PROJECTS_QUERY).length;
 
   it('finds the removal with the periodic check and clears the board, without any touch', async () => {
-    await open(boardUrl, ...board(), mine(project('WRITER'), other), mine(other));
+    await open(boardUrl, ...board(), mine(project('WRITER'), other), mine(other), mine(other));
     expect(await screen.findByText('Draft the sitemap')).toBeOnTheScreen();
 
     await wait(ACCESS_CHECK_INTERVAL_MS - 1000);
@@ -435,7 +435,7 @@ describe('A screen left open in the foreground', () => {
   });
 
   it('clears every open screen of the project, not only the one that found out', async () => {
-    const { router } = await open(boardUrl, ...board(), ...board(), mine(other));
+    const { router } = await open(boardUrl, ...board(), ...board(), mine(other), mine(other));
     await fireEvent.press(await screen.findByText('Draft the sitemap'));
     await waitFor(() => expect(router).toHavePathname(`/tasks/${TASK.id}`));
     await screen.findByTestId('task-details-screen');
@@ -457,7 +457,7 @@ describe('Pull-to-refresh and opening a screen again', () => {
   };
 
   it('pulling the project screen asks the backend again: a refusal clears it', async () => {
-    await open(projectUrl, mine(project('WRITER'), other), mine(other));
+    await open(projectUrl, mine(project('WRITER'), other), mine(other), mine(other));
     await screen.findByText('Sprint board');
 
     await pull('project-screen-scroll');
@@ -477,7 +477,7 @@ describe('Pull-to-refresh and opening a screen again', () => {
   });
 
   it('coming back to the project screen reads it again from the backend', async () => {
-    await open(projectUrl, mine(project('WRITER'), other), ...board(), mine(other));
+    await open(projectUrl, mine(project('WRITER'), other), ...board(), mine(other), mine(other));
     await fireEvent.press(await screen.findByTestId(`open-board-${BOARD_ID}`));
     await screen.findByText('Draft the sitemap');
 

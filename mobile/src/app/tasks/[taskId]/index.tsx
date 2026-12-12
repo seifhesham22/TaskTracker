@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AccessProblem, CheckingAccess } from '../../../components/access/AccessScreens';
 import { RelationBox } from '../../../components/task/Dependencies';
+import { StatusNote } from '../../../components/projects/ProjectParts';
 import { IncompleteSubtasks } from '../../../components/task/IncompleteSubtasks';
 import { StatusChip, SubtaskList } from '../../../components/task/SubtaskList';
 import { ErrorBanner, SuccessBanner, TaskScreen, breadcrumbFor } from '../../../components/task/TaskScreen';
@@ -243,7 +244,7 @@ function TaskDetailsView({
   const allSubtasksDone = subtasks.length > 0 && subtasks.every(isDone);
   // US-14: a subtask is edited and deleted from Edit subtask, which a Reader can't open.
   const subtask = isSubtask(task);
-  const canChangeSubtask = !subtask || details.canEdit;
+  const canChangeSubtask = details.canEdit;
 
   return (
     <TaskScreen
@@ -256,6 +257,9 @@ function TaskDetailsView({
       testID="task-details-screen"
     >
       <StatusChip task={task} />
+      {details.isArchived ? (
+        <StatusNote testID="archived-task-note">Archived project · Read only. The Owner can restore it to allow changes.</StatusNote>
+      ) : null}
 
       {blocked ? (
         <IncompleteSubtasks
@@ -367,26 +371,28 @@ function TaskDetailsView({
 
           {completion.status === 'failed' ? <ErrorBanner>{completion.message}</ErrorBanner> : null}
 
-          <View style={styles.actions}>
-            <Button
-              label="Add subtask"
-              variant="outline"
-              size="lg"
-              style={styles.action}
-              disabled={completing}
-              onPress={() => router.push({ pathname: '/tasks/[taskId]/subtask', params: { taskId: task.id, boardId } })}
-              testID="add-subtask-button"
-            />
-            <Button
-              label={done ? 'Completed' : completing ? 'Completing…' : 'Mark complete'}
-              size="lg"
-              style={styles.action}
-              loading={completing}
-              disabled={done}
-              onPress={() => void complete()}
-              testID="mark-complete-button"
-            />
-          </View>
+          {details.canEdit ? (
+            <View style={styles.actions}>
+              <Button
+                label="Add subtask"
+                variant="outline"
+                size="lg"
+                style={styles.action}
+                disabled={completing}
+                onPress={() => router.push({ pathname: '/tasks/[taskId]/subtask', params: { taskId: task.id, boardId } })}
+                testID="add-subtask-button"
+              />
+              <Button
+                label={done ? 'Completed' : completing ? 'Completing…' : 'Mark complete'}
+                size="lg"
+                style={styles.action}
+                loading={completing}
+                disabled={done}
+                onPress={() => void complete()}
+                testID="mark-complete-button"
+              />
+            </View>
+          ) : null}
           {canChangeSubtask ? (
             <Button
               label={subtask ? 'Edit subtask' : 'Edit task'}
@@ -408,7 +414,7 @@ function TaskDetailsView({
             onPress={() => router.push({ pathname: '/tasks/[taskId]/schedule', params: { taskId: task.id, boardId } })}
             testID="schedule-button"
           />
-          <Button
+          {details.canEdit ? <Button
             label="Change status"
             variant="outline"
             size="lg"
@@ -416,8 +422,8 @@ function TaskDetailsView({
             disabled={completing}
             onPress={() => openStatus()}
             testID="change-status-button"
-          />
-          <Button
+          /> : null}
+          {details.canEdit ? <Button
             label="Assignee"
             variant="outline"
             size="lg"
@@ -426,7 +432,7 @@ function TaskDetailsView({
             disabled={completing}
             onPress={() => router.push({ pathname: '/tasks/[taskId]/assignee', params: { taskId: task.id, boardId } })}
             testID="assignee-button"
-          />
+          /> : null}
           <Button
             label="Task comments"
             variant="outline"

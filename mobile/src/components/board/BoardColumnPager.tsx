@@ -14,6 +14,7 @@ export function BoardColumnPager({
   activeIndex,
   onIndexChange,
   onAddTask,
+  readOnly = false,
   savingTaskIds,
   onTaskLongPress,
   onTaskPress,
@@ -26,9 +27,10 @@ export function BoardColumnPager({
   members: ProjectMember[];
   activeIndex: number;
   onIndexChange: (index: number) => void;
-  onAddTask: (columnId: string) => void;
+  onAddTask?: (columnId: string) => void;
+  readOnly?: boolean;
   savingTaskIds: ReadonlySet<string>;
-  onTaskLongPress: (task: Task) => void;
+  onTaskLongPress?: (task: Task) => void;
   onTaskPress?: (task: Task) => void;
   /** Task ID → readable key, to label subtasks with their parent. */
   parentKeys?: Record<string, string>;
@@ -76,7 +78,11 @@ export function BoardColumnPager({
             testID={`column-page-${column.id}`}
           >
             {boardEmpty ? (
-              <BoardState type="empty" onAction={() => onAddTask(column.id)} />
+              <BoardState
+                type="empty"
+                onAction={readOnly || !onAddTask ? undefined : () => onAddTask(column.id)}
+                description={readOnly ? 'No tasks are saved on this board.' : undefined}
+              />
             ) : (
               <>
                 {tasks.length === 0 ? (
@@ -90,12 +96,12 @@ export function BoardColumnPager({
                     task={task}
                     members={members}
                     saving={savingTaskIds.has(task.id)}
-                    onLongPress={() => onTaskLongPress(task)}
+                    onLongPress={readOnly || !onTaskLongPress ? undefined : () => onTaskLongPress(task)}
                     onPress={onTaskPress ? () => onTaskPress(task) : undefined}
                     parentKey={task.parentTaskId ? (parentKeys?.[task.parentTaskId] ?? '') : undefined}
                   />
                 ))}
-                <Button
+                {!readOnly && onAddTask ? <Button
                   variant="ghost"
                   size="lg"
                   icon="plus"
@@ -104,7 +110,7 @@ export function BoardColumnPager({
                   textColor={colors.mutedForeground}
                   accessibilityLabel={`Add task to ${column.name}`}
                   onPress={() => onAddTask(column.id)}
-                />
+                /> : null}
               </>
             )}
           </ScrollView>

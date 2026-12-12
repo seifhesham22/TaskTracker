@@ -4,6 +4,7 @@ import { BackHandler, StyleSheet, Text, TextInput, View, type TextInputInstance 
 
 import { AccessDenied, AccessProblem, CheckingAccess } from '../../../../components/access/AccessScreens';
 import { controlStyles } from '../../../../components/form/fields';
+import { StatusNote } from '../../../../components/projects/ProjectParts';
 import { ErrorBanner, TaskScreen } from '../../../../components/task/TaskScreen';
 import { Button } from '../../../../components/ui';
 import { useBoardRepository } from '../../../../data/BoardRepositoryContext';
@@ -22,7 +23,7 @@ export default function CreateBoardScreen() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const repository = useBoardRepository();
-  const load = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
+  const load = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   // Membership and role from the backend first; no periodic check on a form.
   const { state, retry } = useAccessCheckedLoad(projectId, load, { poll: false });
   const [refused, setRefused] = useState<'notOwner' | 'noAccess' | null>(null);
@@ -39,6 +40,15 @@ export default function CreateBoardScreen() {
   if (state.status === 'unverified') return <AccessProblem error={state.error} onRetry={retry} />;
 
   const project = state.data;
+  if (project.isArchived) {
+    return (
+      <TaskScreen title="Create a board" testID="create-board-read-only">
+        <Text style={styles.subtitle}>{project.name}</Text>
+        <StatusNote testID="archived-board-create-note">Archived project · Read only. Restore it before creating boards.</StatusNote>
+        <Button label="Back to project" size="lg" block onPress={backToBoards} style={styles.button} testID="back-to-boards" />
+      </TaskScreen>
+    );
+  }
   if (project.role !== 'OWNER' || refused === 'notOwner') {
     return (
       <TaskScreen title="Create a board" testID="create-board-screen">
