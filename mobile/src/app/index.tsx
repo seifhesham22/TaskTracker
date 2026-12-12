@@ -72,7 +72,11 @@ export default function ProjectsScreen() {
     [],
   );
   // Set by the Create a project screen once the backend has saved the project.
-  const { created } = useLocalSearchParams<{ created?: string }>();
+  const { created, lifecycle, projectName: lifecycleProjectName } = useLocalSearchParams<{
+    created?: string;
+    lifecycle?: string;
+    projectName?: string;
+  }>();
   const [logoutState, setLogoutState] = useState<LogoutState>('idle');
 
   const load = useCallback(() => {
@@ -80,12 +84,30 @@ export default function ProjectsScreen() {
     repository.listProjects().then(
       (projects) => {
         if (request !== latest.current) return;
-        // The backend lists only the user's projects: one shown before and missing now was lost,
-        // so any of its screens still open clears too. The others are confirmed.
+        // A missing active project may have been archived. Confirm against the separate archived
+        // query before clearing project screens as lost access.
         const listed = new Set(projects.map((p) => p.id.toLowerCase()));
-        shownIds.current.forEach((id) => {
-          if (!listed.has(id.toLowerCase())) reportAccessLost(id);
-        });
+        const missing = shownIds.current.filter((id) => !listed.has(id.toLowerCase()));
+        const finishLoad = (archivedIds: Set<string>, archiveCheckFailed = false) => {
+          if (request !== latest.current) return;
+          missing.forEach((id) => {
+            if (!archivedIds.has(id.toLowerCase())) reportAccessLost(id);
+          });
+          projects.forEach((p) => reportAccessConfirmed(p.id));
+          shownIds.current = [...projects.map((p) => p.id), ...(archiveCheckFailed ? missing : [])];
+          setRefreshFailed(false);
+          setRefreshing(false);
+          // An empty list is an answer, not a failure: the user is in no active project.
+          setState({ status: 'ready', projects });
+        };
+        if (missing.length > 0) {
+          repository.listArchivedProjects().then(
+            (archived) => finishLoad(new Set(archived.map((p) => p.id.toLowerCase()))),
+            // If the archived query failed, don't clear project screens on an unconfirmed absence.
+            () => finishLoad(new Set(missing.map((id) => id.toLowerCase())), true),
+          );
+          return;
+        }
         projects.forEach((p) => reportAccessConfirmed(p.id));
         shownIds.current = projects.map((p) => p.id);
         setRefreshFailed(false);
@@ -178,6 +200,11 @@ export default function ProjectsScreen() {
       />
 
       {created ? <SuccessBanner>{PROJECT_CREATED}</SuccessBanner> : null}
+      {lifecycle === 'archived' ? (
+        <SuccessBanner>{`${lifecycleProjectName || 'Project'} archived. Find it in Archived projects.`}</SuccessBanner>
+      ) : lifecycle === 'restored' ? (
+        <SuccessBanner>{`${lifecycleProjectName || 'Project'} restored to active projects.`}</SuccessBanner>
+      ) : null}
 
       {state.status === 'loading' ? (
         <>
@@ -208,6 +235,15 @@ export default function ProjectsScreen() {
             onPress={() => leaveTo('/projects/new')}
             testID="create-project-button"
           />
+          <Button
+            label="View archived projects"
+            variant="outline"
+            size="lg"
+            block
+            style={styles.button}
+            onPress={() => leaveTo('/projects/archived')}
+            testID="view-archived-projects"
+          />
         </>
       ) : null}
 
@@ -224,7 +260,7 @@ export default function ProjectsScreen() {
                 testID={`project-${project.id}`}
                 action={
                   <CardButton
-                    label="Open project"
+                    label={project.role === 'OWNER' ? 'Project settings' : 'Open project'}
                     accessibilityLabel={`Open ${project.name}`}
                     onPress={() => openProject(project.id)}
                     testID={`open-${project.id}`}
@@ -242,6 +278,15 @@ export default function ProjectsScreen() {
             style={styles.button}
             onPress={refresh}
             testID="projects-refresh"
+          />
+          <Button
+            label="View archived projects"
+            variant="outline"
+            size="lg"
+            block
+            style={styles.button}
+            onPress={() => leaveTo('/projects/archived')}
+            testID="view-archived-projects"
           />
           {refreshFailed ? null : (
             <Button

@@ -136,7 +136,7 @@ describe('Project boards: who can create a board', () => {
   });
 
   it('refuses a direct link to the form for a project the user isn’t in', async () => {
-    await open(formUrl, mine(otherProject()));
+    await open(formUrl, mine(otherProject()), mine(otherProject()));
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
     expect(screen.queryByTestId('board-name-input')).not.toBeOnTheScreen();
   });

@@ -247,7 +247,7 @@ describe('Opening a project’s workspace', () => {
 
 describe('Membership revoked', () => {
   it('a project the backend no longer returns leaves the list on refresh; the others stay, signed in', async () => {
-    const { fetchMock } = await open('/', mine(launch, redesign), mine(launch), mine(launch));
+    const { fetchMock } = await open('/', mine(launch, redesign), mine(launch), mine(launch), mine(launch));
     await screen.findByText('Website redesign');
 
     await pull();
@@ -267,7 +267,7 @@ describe('Membership revoked', () => {
 
   it('opening a project the user was removed from: the backend’s NOT_FOUND shows Project unavailable, and the list drops it', async () => {
     // The list still shows it; by the time it is opened the backend no longer lists it.
-    const { router } = await open('/', mine(launch, redesign), mine(launch), mine(launch));
+    const { router } = await open('/', mine(launch, redesign), mine(launch), mine(launch), mine(launch));
     await fireEvent.press(await screen.findByRole('button', { name: 'Open Website redesign' }));
 
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
@@ -288,7 +288,7 @@ describe('Membership revoked', () => {
   });
 
   it('a project id kept from before is checked again, and refused the same way', async () => {
-    await open('/', mine(launch), mine(launch));
+    await open('/', mine(launch), mine(launch), mine(launch));
     await screen.findByText('Product launch');
 
     await act(async () => appRouter.push(`/projects/${REDESIGN}`));
@@ -298,7 +298,7 @@ describe('Membership revoked', () => {
   });
 
   it('a refresh that fails after a refusal never brings the refused project back', async () => {
-    await open('/', mine(launch, redesign), mine(launch), 'network-error');
+    await open('/', mine(launch, redesign), mine(launch), mine(launch), 'network-error');
     await fireEvent.press(await screen.findByRole('button', { name: 'Open Website redesign' }));
     await screen.findByTestId('access-unavailable');
 
@@ -330,7 +330,7 @@ describe('Refreshing the list', () => {
   });
 
   it('coming back to the foreground reads them again and drops a project the user lost', async () => {
-    const { fetchMock } = await open('/', mine(launch, redesign), mine(redesign));
+    const { fetchMock } = await open('/', mine(launch, redesign), mine(redesign), mine());
     await screen.findByText('Product launch');
 
     await resume();

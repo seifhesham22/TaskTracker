@@ -12,7 +12,7 @@ import {
   PlannedFinish,
   type OpenTask,
 } from '../../../components/forecast/ForecastParts';
-import { AlertNote, BUTTON_HEIGHT } from '../../../components/projects/ProjectParts';
+import { AlertNote, BUTTON_HEIGHT, StatusNote } from '../../../components/projects/ProjectParts';
 import { SuccessBanner, TaskScreen } from '../../../components/task/TaskScreen';
 import { Button } from '../../../components/ui';
 import { useBoardRepository } from '../../../data/BoardRepositoryContext';
@@ -38,7 +38,7 @@ export default function ProjectForecastScreen() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const repository = useBoardRepository();
-  const loadProject = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
+  const loadProject = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   const access = useAccessCheckedLoad(projectId, loadProject);
   const forecast = useProjectForecast(projectId);
 
@@ -48,6 +48,9 @@ export default function ProjectForecastScreen() {
   }, [router, projectId]);
 
   const project = access.state.status === 'ready' ? access.state.data : null;
+  const archivedNote = project?.isArchived ? (
+    <StatusNote testID="archived-forecast-note">Archived project · Read only. Forecast data remains available to read.</StatusNote>
+  ) : null;
   const subtitle = (
     <Text style={styles.subtitle} testID="forecast-subtitle">
       {forecastSubtitle(project?.name ?? '')}
@@ -73,6 +76,7 @@ export default function ProjectForecastScreen() {
     return (
       <TaskScreen title={FORECAST_TITLE} testID="forecast-screen">
         {subtitle}
+        {archivedNote}
         <AlertNote testID="forecast-error">{failure}</AlertNote>
         <Button label="Try again" size="lg" block style={styles.button} onPress={retryAll} testID="forecast-retry" />
         <Button label="Back to project" variant="outline" size="lg" block style={styles.button} onPress={backToProject} testID="back-to-project" />
@@ -84,6 +88,7 @@ export default function ProjectForecastScreen() {
     return (
       <TaskScreen title={FORECAST_TITLE} testID="forecast-screen">
         {subtitle}
+        {archivedNote}
         <ForecastLoading />
       </TaskScreen>
     );
@@ -106,6 +111,7 @@ export default function ProjectForecastScreen() {
   return (
     <TaskScreen title={FORECAST_TITLE} refreshing={refreshing} onRefresh={refresh} testID="forecast-screen">
       {subtitle}
+      {archivedNote}
       {notice ? <SuccessBanner>{notice}</SuccessBanner> : null}
       {stale ? <AlertNote testID="forecast-stale">{FORECAST_REFRESH_FAILED}</AlertNote> : null}
       {data.status === 'CALCULATED' ? (

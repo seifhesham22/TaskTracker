@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { AccessProblem, CheckingAccess } from '../../../components/access/AccessScreens';
+import { StatusNote } from '../../../components/projects/ProjectParts';
 import { controlStyles } from '../../../components/form/fields';
 import { ErrorBanner, TaskScreen, breadcrumbFor } from '../../../components/task/TaskScreen';
 import { Button } from '../../../components/ui';
@@ -24,6 +25,16 @@ export default function CreateSubtaskScreen() {
   };
 
   if (state.status === 'ready') {
+    if (!state.details.canEdit) {
+      return (
+        <TaskScreen title="Create subtask" breadcrumb={breadcrumbFor(state.details.projectName, state.details.task.readableId)}>
+          <StatusNote testID="subtask-read-only-note">
+            {state.details.isArchived ? 'Archived project · Read only. Restore it before creating tasks.' : 'Only Owners and Writers can create subtasks.'}
+          </StatusNote>
+          <Button label="Back" variant="outline" size="lg" block onPress={leave} testID="back-button" />
+        </TaskScreen>
+      );
+    }
     return (
       <CreateSubtaskForm
         parent={state.details}

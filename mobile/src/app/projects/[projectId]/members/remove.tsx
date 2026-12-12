@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { MembersUnavailable } from '../../../../components/members/MembersUnavailable';
+import { StatusNote } from '../../../../components/projects/ProjectParts';
 import { ErrorBanner, TaskScreen } from '../../../../components/task/TaskScreen';
 import { Button } from '../../../../components/ui';
 import { useBoardRepository } from '../../../../data/BoardRepositoryContext';
@@ -40,6 +41,15 @@ export default function RemoveMemberScreen() {
   if (state.status !== 'ready') return <MembersUnavailable state={state} onRetry={retry} />;
 
   const { project } = state;
+  if (project.isArchived) {
+    return (
+      <TaskScreen title="Remove member" testID="remove-member-screen">
+        <Text style={styles.subtitle}>{project.projectName}</Text>
+        <StatusNote testID="archived-member-management">Archived projects are read-only. Member management is disabled until the project is restored.</StatusNote>
+        <Button label="Back to members" size="lg" block style={styles.button} onPress={back} testID="back-to-members" />
+      </TaskScreen>
+    );
+  }
   const member = project.members.find((m) => m.userId === userId);
   if (project.role !== 'OWNER' || !member) {
     return (

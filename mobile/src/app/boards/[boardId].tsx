@@ -14,6 +14,7 @@ import { MoveTaskSheet } from '../../components/board/MoveTaskSheet';
 import { Toast } from '../../components/board/Toast';
 import { UnplacedTasksNotice } from '../../components/board/UnplacedTasksNotice';
 import { CreateTaskSheet } from '../../components/createTask/CreateTaskSheet';
+import { StatusNote } from '../../components/projects/ProjectParts';
 import { useBoardRepository } from '../../data/BoardRepositoryContext';
 import { SuccessBanner } from '../../components/task/TaskScreen';
 import { groupTasksByColumn } from '../../domain/board';
@@ -135,6 +136,11 @@ export default function BoardScreen() {
             <SuccessBanner>{boardCreatedIn(board.projectName)}</SuccessBanner>
           </View>
         ) : null}
+        {board.isArchived ? (
+          <View style={styles.banner}>
+            <StatusNote testID="archived-board-note">Archived project · Read only. The Owner can restore it to allow changes.</StatusNote>
+          </View>
+        ) : null}
         {columns.length === 0 ? (
           <ScrollView
             contentContainerStyle={styles.scrollCenter}
@@ -161,18 +167,19 @@ export default function BoardScreen() {
               members={board.members}
               activeIndex={current}
               onIndexChange={selectIndex}
-              onAddTask={openCreate}
+              onAddTask={board.isArchived ? undefined : openCreate}
+              readOnly={board.isArchived}
               savingTaskIds={savingTaskIds}
-              onTaskLongPress={setTaskToMove}
+              onTaskLongPress={board.isArchived ? undefined : setTaskToMove}
               onTaskPress={openTask}
               parentKeys={parentKeys}
               refreshing={state.refreshing}
               onRefresh={refresh}
             />
-            {tasks.length > 0 ? <CreateTaskButton onPress={() => openCreate()} /> : null}
+            {!board.isArchived && tasks.length > 0 ? <CreateTaskButton onPress={() => openCreate()} /> : null}
           </>
         )}
-        {taskToMove ? (
+        {!board.isArchived && taskToMove ? (
           <MoveTaskSheet
             task={taskToMove}
             columns={columns}
@@ -180,7 +187,7 @@ export default function BoardScreen() {
             onClose={() => setTaskToMove(null)}
           />
         ) : null}
-        {createIn !== undefined ? (
+        {!board.isArchived && createIn !== undefined ? (
           <CreateTaskSheet
             board={board}
             columnId={createIn ?? undefined}

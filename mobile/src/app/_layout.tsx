@@ -60,7 +60,10 @@ function RootNavigator() {
         <Stack.Screen name="tasks/[taskId]/history" options={{ headerShown: false, title: 'Task history' }} />
         <Stack.Screen name="tasks/[taskId]/schedule" options={{ headerShown: false, title: 'Task schedule' }} />
         <Stack.Screen name="projects/new" options={{ headerShown: false, title: 'Create a project' }} />
+        <Stack.Screen name="projects/archived" options={{ headerShown: false, title: 'Archived projects' }} />
         <Stack.Screen name="projects/[projectId]/index" options={{ headerShown: false, title: 'Project boards' }} />
+        <Stack.Screen name="projects/[projectId]/archive" options={{ headerShown: false, title: 'Archive project' }} />
+        <Stack.Screen name="projects/[projectId]/restore" options={{ headerShown: false, title: 'Restore project' }} />
         <Stack.Screen name="projects/[projectId]/boards/new" options={{ headerShown: false, title: 'Create a board' }} />
         <Stack.Screen name="projects/[projectId]/members/index" options={{ headerShown: false, title: 'Project members' }} />
         <Stack.Screen name="projects/[projectId]/members/add" options={{ headerShown: false, title: 'Add a member' }} />

@@ -48,6 +48,7 @@ export default function EditTaskScreen() {
   if (state.status === 'ready') {
     const { details } = state;
     const subtask = isSubtask(details.task);
+    if (details.isArchived && !subtask) return <ReadOnlyTaskView details={details} onLeave={leave} />;
     // A Reader can't change a subtask: no form, so nothing can be sent.
     if (subtask && !details.canEdit) return <SubtaskReaderView details={details} onLeave={leave} />;
     // A subtask goes back to its parent's subtasks (updateTask can't change its parent), on the
@@ -122,7 +123,21 @@ function SubtaskReaderView({ details, onLeave }: { details: TaskDetails; onLeave
       {task.description ? <Text style={styles.readDescription}>{task.description}</Text> : null}
       <Text style={styles.hint}>{statusLine(details)}</Text>
       <View style={styles.note} testID="reader-note">
-        <Text style={styles.noteText}>{SCHEDULE_READER_VIEW}</Text>
+        <Text style={styles.noteText}>{details.isArchived ? 'Archived project · Read only. Restore it before making changes.' : SCHEDULE_READER_VIEW}</Text>
+      </View>
+      <Button label="Back" variant="outline" size="lg" block onPress={onLeave} testID="back-button" />
+    </TaskScreen>
+  );
+}
+
+function ReadOnlyTaskView({ details, onLeave }: { details: TaskDetails; onLeave: () => void }) {
+  const { task, projectName } = details;
+  return (
+    <TaskScreen title="Edit task" breadcrumb={breadcrumbFor(projectName, task.readableId)} testID="archived-task-edit-read-only">
+      <Text style={styles.readTitle} testID="task-title">{task.title}</Text>
+      {task.description ? <Text style={styles.readDescription}>{task.description}</Text> : null}
+      <View style={styles.note} testID="reader-note">
+        <Text style={styles.noteText}>Archived project · Read only. Restore it before making changes.</Text>
       </View>
       <Button label="Back" variant="outline" size="lg" block onPress={onLeave} testID="back-button" />
     </TaskScreen>

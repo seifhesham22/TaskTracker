@@ -47,7 +47,7 @@ export default function ProjectTimelineScreen() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const repository = useBoardRepository();
-  const loadProject = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
+  const loadProject = useCallback(() => repository.getProject(projectId ?? '', true), [repository, projectId]);
   const access = useAccessCheckedLoad(projectId, loadProject);
   const schedule = useProjectTimeline(projectId);
 
@@ -78,6 +78,7 @@ export default function ProjectTimelineScreen() {
     return (
       <TaskScreen title={TIMELINE_TITLE} testID="timeline-screen">
         {name ? <Text style={styles.subtitle}>{name}</Text> : null}
+        {project?.isArchived ? <StatusNote testID="archived-timeline-note">Archived project · Read only. Saved dates and dependencies remain available to read.</StatusNote> : null}
         <AlertNote testID="timeline-error">{failure}</AlertNote>
         <Button label="Try again" size="lg" block style={styles.button} onPress={retryAll} testID="timeline-retry" />
         <Button label="Back to project" variant="outline" size="lg" block style={styles.button} onPress={backToProject} testID="back-to-project" />
@@ -89,6 +90,7 @@ export default function ProjectTimelineScreen() {
     return (
       <TaskScreen title={TIMELINE_TITLE} testID="timeline-screen">
         {name ? <Text style={styles.subtitle}>{name}</Text> : null}
+        {project?.isArchived ? <StatusNote testID="archived-timeline-note">Archived project · Read only. Saved dates and dependencies remain available to read.</StatusNote> : null}
         <TimelineLoading />
       </TaskScreen>
     );
@@ -169,6 +171,7 @@ function TimelineBody({
 
   const status = (
     <>
+      {project.isArchived ? <StatusNote testID="archived-timeline-note">Archived project · Read only. Saved dates and dependencies remain available to read.</StatusNote> : null}
       {notice ? <SuccessBanner>{notice}</SuccessBanner> : null}
       {stale ? <AlertNote testID="timeline-stale">{TIMELINE_REFRESH_FAILED}</AlertNote> : null}
     </>

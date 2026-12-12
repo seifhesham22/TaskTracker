@@ -140,17 +140,31 @@ export interface BoardSummary {
 /** A project as its screen shows it: its boards, read only once the backend confirms membership. */
 export interface ProjectDetails {
   id: string;
+  key?: string;
   name: string;
   role: string | null;
   isArchived: boolean;
+  archivedAt?: string | null;
   boards: { id: string; name: string; columnCount: number }[];
 }
 
 export interface ProjectSummary {
   id: string;
+  key?: string;
   name: string;
   description: string | null;
   /** The signed-in user's role: OWNER, WRITER or READER. */
   role: string | null;
+  isArchived?: boolean;
+  archivedAt?: string | null;
   boardCount: number;
+}
+
+export interface ProjectLifecycleResult {
+  id: string;
+  key: string;
+  name: string;
+  role: string;
+  isArchived: boolean;
+  archivedAt: string | null;
 }

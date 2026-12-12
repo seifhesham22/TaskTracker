@@ -13,6 +13,7 @@ import type {
   BoardSummary,
   CreateTaskInput,
   ProjectDetails,
+  ProjectLifecycleResult,
   ProjectSummary,
   Task,
   TaskDetails,
@@ -52,8 +53,13 @@ export interface BacklogResult {
 
 export interface BoardRepository {
   listProjects(): Promise<ProjectSummary[]>;
+  /** Current member projects returned by the explicit archived query. */
+  listArchivedProjects(): Promise<ProjectSummary[]>;
   /** One of the user's active projects with its boards; optionally also searches archived projects. */
   getProject(projectId: string, includeArchived?: boolean): Promise<ProjectDetails>;
+  /** Owner-only backend lifecycle changes; the backend response is authoritative. */
+  archiveProject(projectId: string): Promise<ProjectLifecycleResult>;
+  restoreProject(projectId: string): Promise<ProjectLifecycleResult>;
   /**
    * US-7: a new board in the project, with the backend's default columns. Rejects with the
    * backend's error (`toCreateBoardFailure`).

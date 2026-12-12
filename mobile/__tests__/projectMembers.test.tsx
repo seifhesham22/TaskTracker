@@ -62,11 +62,12 @@ const mina = (role = 'WRITER'): Member => ({
   role,
 });
 
-const read = (members: Member[], myRole = 'OWNER'): FakeResponse => {
+const read = (members: Member[], myRole = 'OWNER', isArchived = false): FakeResponse => {
   const project: ProjectNode = {
     id: PROJECT,
     name: 'Website redesign',
     role: myRole,
+    isArchived,
     boards: [],
     projectMembers: members,
   };
@@ -247,8 +248,16 @@ describe('Project members', () => {
     expect(await screen.findByText('This project has no members yet.')).toBeOnTheScreen();
   });
 
+  it('lets members read an archived project roster but hides management controls', async () => {
+    await open(membersUrl, projectsResponse([]), read(TEAM, 'OWNER', true));
+    expect(await screen.findByTestId('archived-members-note')).toBeOnTheScreen();
+    expect(screen.getByTestId(`member-${USER_ID}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId('add-member-button')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('remove-u-seif')).not.toBeOnTheScreen();
+  });
+
   it('says so when the user isn’t a member of the project any more', async () => {
-    await open(membersUrl, projectsResponse([]));
+    await open(membersUrl, projectsResponse([]), projectsResponse([]));
     expect(await screen.findByRole('header', { name: 'Project unavailable' })).toBeOnTheScreen();
     expect(screen.getByText('Return to your projects. If you need access, contact a project Owner.')).toBeOnTheScreen();
   });

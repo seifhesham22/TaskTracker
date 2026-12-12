@@ -20,6 +20,7 @@ import TaskCommentsScreen from '../src/app/tasks/[taskId]/comments';
 import TaskHistoryScreen from '../src/app/tasks/[taskId]/history';
 import NotificationsScreen from '../src/app/notifications';
 import ProjectBacklogScreen from '../src/app/projects/[projectId]/backlog';
+import ArchivedProjectsScreen from '../src/app/projects/archived';
 import ProjectProgressSummaryScreen from '../src/app/projects/[projectId]/summary';
 import ProjectTimelineScreen from '../src/app/projects/[projectId]/timeline';
 import ProjectForecastScreen from '../src/app/projects/[projectId]/forecast';
@@ -27,6 +28,8 @@ import TeamWorkloadScreen from '../src/app/projects/[projectId]/workload/index';
 import MemberWorkloadScreen from '../src/app/projects/[projectId]/workload/member/[userId]';
 import UnassignedWorkScreen from '../src/app/projects/[projectId]/workload/unassigned';
 import ProjectScreen from '../src/app/projects/[projectId]/index';
+import ArchiveProjectScreen from '../src/app/projects/[projectId]/archive';
+import RestoreProjectScreen from '../src/app/projects/[projectId]/restore';
 import CreateBoardScreen from '../src/app/projects/[projectId]/boards/new';
 import AddMemberScreen from '../src/app/projects/[projectId]/members/add';
 import ProjectMembersScreen from '../src/app/projects/[projectId]/members/index';
@@ -94,7 +97,10 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'tasks/[taskId]/history': TaskHistoryScreen,
       notifications: NotificationsScreen,
       'projects/new': CreateProjectScreen,
+      'projects/archived': ArchivedProjectsScreen,
       'projects/[projectId]/index': ProjectScreen,
+      'projects/[projectId]/archive': ArchiveProjectScreen,
+      'projects/[projectId]/restore': RestoreProjectScreen,
       'projects/[projectId]/boards/new': CreateBoardScreen,
       'projects/[projectId]/members/index': ProjectMembersScreen,
       'projects/[projectId]/members/add': AddMemberScreen,

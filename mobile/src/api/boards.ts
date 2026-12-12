@@ -75,10 +75,12 @@ export const BOARD_WITH_TASKS_QUERY = `
 
 export const PROJECT_FIELDS = `
       id
+      key
       name
       description
       role
       isArchived
+      archivedAt
       boards {
         id
         name
@@ -170,10 +172,12 @@ export function toTaskLink(node: LinkNode): TaskLink {
 
 export interface ProjectNode {
   id: string;
+  key?: string;
   name: string;
   description?: string | null;
   role?: string | null;
   isArchived?: boolean;
+  archivedAt?: string | null;
   /** `columns` is read for the project screen's “3 columns”. */
   boards: { id: string; name: string; columns?: { id: string }[] }[];
   projectMembers: { userId: string; userName: string; role?: string }[];
@@ -219,8 +223,11 @@ export function toProjectSummary(project: ProjectNode): ProjectSummary {
   return {
     id: project.id,
     name: project.name,
+    key: project.key,
     description: description || null,
     role: project.role ?? null,
+    isArchived: project.isArchived ?? false,
+    archivedAt: project.archivedAt ?? null,
     boardCount: project.boards.length,
   };
 }

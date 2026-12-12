@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } 
 
 import { SelectControl, controlStyles } from '../../../../components/form/fields';
 import { MembersUnavailable } from '../../../../components/members/MembersUnavailable';
+import { StatusNote } from '../../../../components/projects/ProjectParts';
 import { RoleSheet } from '../../../../components/members/RoleSheet';
 import { ErrorBanner, TaskScreen } from '../../../../components/task/TaskScreen';
 import { Button } from '../../../../components/ui';
@@ -47,6 +48,16 @@ export default function AddMemberScreen() {
         params: { projectId },
       });
   };
+
+  if (state.status === 'ready' && state.project.isArchived) {
+    return (
+      <TaskScreen title="Add a member" testID="add-member-screen">
+        <Text style={styles.subtitle}>{state.project.projectName}</Text>
+        <StatusNote testID="archived-member-management">Archived projects are read-only. Member management is disabled until the project is restored.</StatusNote>
+        <Button label="Back to members" size="lg" block style={styles.button} onPress={back} testID="back-to-members" />
+      </TaskScreen>
+    );
+  }
 
   if (state.status === 'ready' && state.project.role === 'OWNER') {
     return (

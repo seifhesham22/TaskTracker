@@ -44,7 +44,7 @@ export function BoardState({
   action,
 }: {
   type: BoardStateType;
-  onAction: () => void;
+  onAction?: () => void;
   description?: string;
   title?: string;
   /** Overrides the button's label. */
@@ -63,7 +63,7 @@ export function BoardState({
         </Text>
         <Text style={styles.description}>{description ?? s.description}</Text>
       </View>
-      <Button label={action ?? s.action} icon={s.icon} variant={s.variant} size="lg" onPress={onAction} />
+      {onAction ? <Button label={action ?? s.action} icon={s.icon} variant={s.variant} size="lg" onPress={onAction} /> : null}
     </View>
   );
 }

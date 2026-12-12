@@ -77,6 +77,7 @@ export interface ProjectMemberDetails {
 export interface ProjectMembers {
   projectId: string;
   projectName: string;
+  isArchived?: boolean;
   /** The signed-in user's role in the project. */
   role: string | null;
   members: ProjectMemberDetails[];

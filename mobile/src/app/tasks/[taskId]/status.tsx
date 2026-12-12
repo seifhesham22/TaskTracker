@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AccessProblem, CheckingAccess } from '../../../components/access/AccessScreens';
+import { StatusNote } from '../../../components/projects/ProjectParts';
 import { ErrorBanner, SuccessBanner, TaskScreen, breadcrumbFor } from '../../../components/task/TaskScreen';
 import { Button } from '../../../components/ui';
 import {
@@ -94,6 +95,7 @@ export default function TaskStatusScreen() {
   return (
     <TaskScreen title={task.title} testID="task-status-screen">
       <Text style={styles.subtitle}>{breadcrumbFor(projectName, task.readableId)}</Text>
+      {state.details.isArchived ? <StatusNote testID="archived-status-note">Archived project · Task status is read only.</StatusNote> : null}
 
       <View style={styles.field}>
         <Text style={styles.label}>Status</Text>

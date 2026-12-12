@@ -90,6 +90,23 @@ describe('Board screen: empty state', () => {
   });
 });
 
+describe('Archived boards are read only', () => {
+  it('keeps task details visible but hides task creation and moving controls', async () => {
+    const data = boardData([taskDto()]);
+    data.board.isArchived = true;
+    await renderBoard(testRepository(async () => data));
+
+    expect(await screen.findByTestId('archived-board-note')).toBeOnTheScreen();
+    expect(screen.getByTestId(`task-card-${taskDto().id}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId('create-task-button')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Add task')).not.toBeOnTheScreen();
+
+    await fireEvent(screen.getByTestId(`task-card-${taskDto().id}`), 'longPress');
+    expect(screen.queryByTestId('move-task-sheet')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('create-task-sheet')).not.toBeOnTheScreen();
+  });
+});
+
 describe('Board screen: board not found', () => {
   it('shows “Project unavailable” for a board that is missing or not the user’s, with a way back to the projects', async () => {
     await renderBoard(

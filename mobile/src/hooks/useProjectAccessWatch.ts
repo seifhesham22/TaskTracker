@@ -46,9 +46,22 @@ export function useProjectAccessWatch(projectId: string | null | undefined, onLo
         checking = true;
         repository.listProjects().then(
           (projects) => {
-            checking = false;
-            // `projects` lists only the user's own: missing from it means no access any more.
-            if (active && !projects.some((p) => sameId(p.id, projectId))) reportAccessLost(projectId);
+            if (!active || projects.some((p) => sameId(p.id, projectId))) {
+              checking = false;
+              return;
+            }
+            // Archived projects remain readable to their current members. Only a project missing
+            // from both authoritative lists confirms that access has been removed.
+            repository.listArchivedProjects().then(
+              (archived) => {
+                checking = false;
+                if (active && !archived.some((p) => sameId(p.id, projectId))) reportAccessLost(projectId);
+              },
+              () => {
+                // No usable answer: not a refusal. The next check, or the screen's own reads, decide.
+                checking = false;
+              },
+            );
           },
           () => {
             // No usable answer: not a refusal. The next check, or the screen's own reads, decide.

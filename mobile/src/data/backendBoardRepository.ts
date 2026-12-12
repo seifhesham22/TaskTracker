@@ -27,7 +27,7 @@ import { boardTasksRequest } from '../api/boardTasks';
 import { toProjectWorkload } from '../domain/workload';
 import { toProjectForecast } from '../domain/forecast';
 import { toProjectProgressSummary } from '../domain/projectSummary';
-import { createProjectRequest } from '../api/projects';
+import { archiveProjectRequest, createProjectRequest, restoreProjectRequest } from '../api/projects';
 import {
   assignTaskRequest,
   createTaskRequest,
@@ -134,6 +134,24 @@ export function createBackendBoardRepository(): BoardRepository {
       }
     },
 
+    async listArchivedProjects() {
+      const userId = getSignedInUserId();
+      if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
+      try {
+        return (await archivedProjectsRequest()).map(toProjectSummary);
+      } catch (error) {
+        throw toBoardLoadError(error);
+      }
+    },
+
+    async archiveProject(projectId) {
+      return archiveProjectRequest(projectId);
+    },
+
+    async restoreProject(projectId) {
+      return restoreProjectRequest(projectId);
+    },
+
     async getProject(projectId: string, includeArchived = false) {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
@@ -148,9 +166,11 @@ export function createBackendBoardRepository(): BoardRepository {
       if (!project) throw new BoardLoadError('notFound', PROJECT_NOT_FOUND);
       return {
         id: project.id,
+        key: project.key,
         name: project.name,
         role: project.role ?? null,
         isArchived: project.isArchived ?? false,
+        archivedAt: project.archivedAt ?? null,
         boards: project.boards.map((b) => ({ id: b.id, name: b.name, columnCount: b.columns?.length ?? 0 })),
       };
     },
@@ -170,6 +190,7 @@ export function createBackendBoardRepository(): BoardRepository {
       let project;
       try {
         project = (await projectsRequest()).find((p) => p.id === projectId);
+        if (!project) project = (await archivedProjectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         const failure = toBoardLoadError(error);
         throw failure.message === BOARD_LOAD_SERVER
@@ -182,6 +203,7 @@ export function createBackendBoardRepository(): BoardRepository {
         projectId: project.id,
         projectName: project.name,
         role: project.role ?? null,
+        isArchived: project.isArchived ?? false,
         members: project.projectMembers.map((m) => ({
           userId: m.userId,
           userName: m.userName,
@@ -299,7 +321,7 @@ export function createBackendBoardRepository(): BoardRepository {
         doneColumnId,
         projectId: board.projectId,
         isArchived: board.isArchived ?? false,
-        canEdit: board.projectRole !== 'READER',
+        canEdit: !board.isArchived && board.projectRole !== 'READER',
         projectRole: board.projectRole ?? null,
         members: board.members,
         columns: board.columns,
