@@ -42,22 +42,29 @@ import { colors, radius } from '../../../theme/tokens';
  * US-24: writers and the owner change an item's priority and its place in the backlog.
  */
 export default function ProjectBacklogScreen() {
-  const { projectId } = useLocalSearchParams<{ projectId: string }>();
+  const { projectId, status, fromSummary } = useLocalSearchParams<{ projectId: string; status?: string; fromSummary?: string }>();
   const repository = useBoardRepository();
-  const load = useCallback(() => repository.getProject(projectId ?? ''), [repository, projectId]);
-  const access = useAccessCheckedLoad(projectId, load);
+  const load = useCallback(() => repository.getProject(projectId ?? '', fromSummary === 'true'), [repository, projectId, fromSummary]);
+  const access = useAccessCheckedLoad(projectId, load, { poll: fromSummary !== 'true' });
   const { state } = access;
 
   if (state.status === 'checking') return <CheckingAccess />;
   if (state.status === 'denied') return <AccessDenied denial={state.denial} />;
   if (state.status === 'unverified') return <AccessProblem error={state.error} onRetry={access.retry} />;
+  const initialStatus = BACKLOG_STATUSES.includes(status as (typeof BACKLOG_STATUSES)[number])
+    ? (status as (typeof BACKLOG_STATUSES)[number])
+    : undefined;
+  const openedFromSummary = fromSummary === 'true' && initialStatus !== undefined;
   return (
     <BacklogView
+      key={`${state.data.id}:${initialStatus ?? 'all'}:${openedFromSummary}`}
       projectId={state.data.id}
       projectName={state.data.name}
       role={state.data.role}
       refreshing={state.refreshing}
       onRefresh={access.refresh}
+      initialStatus={initialStatus}
+      openedFromSummary={openedFromSummary}
     />
   );
 }
@@ -70,6 +77,8 @@ function BacklogView({
   role,
   refreshing,
   onRefresh,
+  initialStatus,
+  openedFromSummary,
 }: {
   projectId: string;
   /** From the backend, once it has confirmed membership. */
@@ -78,10 +87,12 @@ function BacklogView({
   role: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  initialStatus?: (typeof BACKLOG_STATUSES)[number];
+  openedFromSummary: boolean;
 }) {
   const router = useRouter();
   // A refusal by role reads the membership again, so the controls follow the user's new role.
-  const backlog = useBacklog(projectId, { onRoleRefused: onRefresh });
+  const backlog = useBacklog(projectId, { onRoleRefused: onRefresh, initialStatus });
   const { state, query, pending, notice } = backlog;
   const filtered = isFiltered(query);
 
@@ -112,11 +123,18 @@ function BacklogView({
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/projects/[projectId]', params: { projectId } });
   };
+  const backToSummary = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: '/projects/[projectId]/summary', params: { projectId } });
+  };
 
   // A refusal: nothing of the project stays on screen, not even the name the link carried.
   if (state.status === 'error' && state.denied) return <AccessDenied denial={state.revoked ? 'revoked' : 'unavailable'} />;
   const openTask = (item: BacklogItem) =>
-    router.push({ pathname: '/tasks/[taskId]', params: { taskId: item.id, boardId: item.boardId } });
+    router.push({
+      pathname: '/tasks/[taskId]',
+      params: { taskId: item.id, boardId: item.boardId, ...(openedFromSummary ? { fromSummary: 'true' } : {}) },
+    });
 
   const filtersActive = query.statuses.length > 0 || query.priorities.length > 0;
   const viewLabel = roleViewLabel(role);
@@ -161,6 +179,9 @@ function BacklogView({
             onCancel={() => setMode('list')}
           />
         )}
+        {openedFromSummary ? (
+          <Button label="Back to summary" variant="outline" size="lg" block onPress={backToSummary} testID="back-to-summary" />
+        ) : null}
       </TaskScreen>
     );
   }
@@ -182,7 +203,13 @@ function BacklogView({
       scrollEnabled={!dragging}
       testID="backlog-screen"
     >
-      <Text style={styles.subtitle}>Upcoming work, in one ordered list.</Text>
+      {initialStatus && openedFromSummary ? (
+        <InfoBox testID="backlog-summary-drilldown">
+          {`${STATUS_LABELS[initialStatus]} · ${state.status === 'ready' ? `${state.totalCount} ${state.totalCount === 1 ? 'item' : 'items'}` : 'Loading tasks'} across all boards`}
+        </InfoBox>
+      ) : (
+        <Text style={styles.subtitle}>Upcoming work, in one ordered list.</Text>
+      )}
       {roleLine}
 
       <TextInput
@@ -364,6 +391,9 @@ function BacklogView({
           )}
         </View>
       )}
+      {openedFromSummary ? (
+        <Button label="Back to summary" variant="outline" size="lg" block onPress={backToSummary} testID="back-to-summary" />
+      ) : null}
       <PrioritySheet
         item={priorityItem}
         saving={pending === 'priority'}

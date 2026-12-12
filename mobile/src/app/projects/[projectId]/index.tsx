@@ -101,7 +101,17 @@ export default function ProjectScreen() {
         size="lg"
         block
         style={styles.button}
-        accessibilityLabel={`Project summary of ${project.name}: finish forecast from saved due dates`}
+        accessibilityLabel={`Project summary of ${project.name}: task status progress across all boards`}
+        onPress={() => router.push({ pathname: '/projects/[projectId]/summary', params: { projectId: project.id } })}
+        testID="project-summary-button"
+      />
+      <Button
+        label="Finish forecast"
+        variant="outline"
+        size="lg"
+        block
+        style={styles.button}
+        accessibilityLabel={`Finish forecast of ${project.name} from saved due dates`}
         onPress={() => router.push({ pathname: '/projects/[projectId]/forecast', params: { projectId: project.id } })}
         testID="project-forecast-button"
       />

@@ -38,10 +38,11 @@ type Completion =
 
 /** A task as the backend has it: details, subtasks, Mark complete, Add subtask and Edit task. */
 export default function TaskDetailsScreen() {
-  const { taskId, boardId, updated, created, subtaskSaved, subtaskDeleted, deletedSubtaskId, savedSubtaskId } =
+  const { taskId, boardId, fromSummary, updated, created, subtaskSaved, subtaskDeleted, deletedSubtaskId, savedSubtaskId } =
     useLocalSearchParams<{
     taskId: string;
     boardId: string;
+    fromSummary?: string;
     updated?: string;
     created?: string;
     /** US-14: back from saving or deleting one of this task's subtasks. */
@@ -52,7 +53,7 @@ export default function TaskDetailsScreen() {
   }>();
   const router = useRouter();
   // A screen that only shows the task: also checked now and then while it is left open.
-  const { state, retry, refresh, reload } = useTaskDetails(boardId, taskId, { poll: true });
+  const { state, retry, refresh, reload } = useTaskDetails(boardId, taskId, { poll: fromSummary !== 'true' });
 
   const close = () => {
     if (router.canGoBack()) router.back();

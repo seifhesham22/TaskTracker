@@ -73,13 +73,18 @@ export function useBacklog(
   projectId: string | undefined,
   {
     onRoleRefused,
+    initialStatus,
   }: {
     /** The backend refused a change because of the user's role: the screen reads it again. */
     onRoleRefused?: () => void;
+    /** One initial status filter, used when opening this existing list from the project summary. */
+    initialStatus?: ColumnCategory;
   } = {},
 ) {
   const repository = useBoardRepository();
-  const [query, setQuery] = useState<BacklogQuery>(EMPTY_QUERY);
+  const [query, setQuery] = useState<BacklogQuery>(() =>
+    initialStatus ? { ...EMPTY_QUERY, statuses: [initialStatus] } : EMPTY_QUERY,
+  );
   const [searchText, setSearchText] = useState('');
   const [state, setState] = useState<BacklogState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);

@@ -78,6 +78,7 @@ export const PROJECT_FIELDS = `
       name
       description
       role
+      isArchived
       boards {
         id
         name
@@ -99,6 +100,15 @@ export const PROJECT_FIELDS = `
 export const PROJECTS_QUERY = `
   query Projects {
     projects {
+      ${PROJECT_FIELDS}
+    }
+  }
+`;
+
+/** Archived projects are hidden from the normal project list, but remain readable by members. */
+export const ARCHIVED_PROJECTS_QUERY = `
+  query ArchivedProjects {
+    projects(archived: true) {
       ${PROJECT_FIELDS}
     }
   }
@@ -163,6 +173,7 @@ export interface ProjectNode {
   name: string;
   description?: string | null;
   role?: string | null;
+  isArchived?: boolean;
   /** `columns` is read for the project screen's “3 columns”. */
   boards: { id: string; name: string; columns?: { id: string }[] }[];
   projectMembers: { userId: string; userName: string; role?: string }[];
@@ -220,5 +231,10 @@ export function boardWithTasksRequest(boardId: string) {
 
 export async function projectsRequest(): Promise<ProjectNode[]> {
   const data = await graphqlRequest<{ projects: ProjectNode[] }>(PROJECTS_QUERY);
+  return data.projects;
+}
+
+export async function archivedProjectsRequest(): Promise<ProjectNode[]> {
+  const data = await graphqlRequest<{ projects: ProjectNode[] }>(ARCHIVED_PROJECTS_QUERY);
   return data.projects;
 }

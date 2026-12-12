@@ -138,6 +138,7 @@ export interface ProjectDetails {
   id: string;
   name: string;
   role: string | null;
+  isArchived: boolean;
   boards: { id: string; name: string; columnCount: number }[];
 }
 

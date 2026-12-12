@@ -1,6 +1,7 @@
 import type { BacklogItem, BacklogQuery } from '../domain/backlog';
 import type { MemberRole, ProjectMemberDetails, ProjectMembers } from '../domain/members';
 import type { ProjectForecast } from '../domain/forecast';
+import type { ProjectProgressSummary } from '../domain/projectSummary';
 import type { ProjectTimeline } from '../domain/timeline';
 import type { ProjectWorkload } from '../domain/workload';
 import type { BoardTasksVariables } from '../api/boardTasks';
@@ -50,8 +51,8 @@ export interface BacklogResult {
 
 export interface BoardRepository {
   listProjects(): Promise<ProjectSummary[]>;
-  /** One of the user's projects with its boards. Rejects with BoardLoadError ('notFound' for a non-member). */
-  getProject(projectId: string): Promise<ProjectDetails>;
+  /** One of the user's active projects with its boards; optionally also searches archived projects. */
+  getProject(projectId: string, includeArchived?: boolean): Promise<ProjectDetails>;
   /**
    * US-7: a new board in the project, with the backend's default columns. Rejects with the
    * backend's error (`toCreateBoardFailure`).
@@ -110,6 +111,8 @@ export interface BoardRepository {
    * can't be shown as it is.
    */
   getForecast(projectId: string, today: string): Promise<ProjectForecast>;
+  /** US-27: the backend's saved whole-project task and subtask counts by status. */
+  getProjectSummary(projectId: string): Promise<ProjectProgressSummary>;
   /**
    * US-36: one board's tasks matching a title search and filters, from the backend's `tasks`
    * (all matches at once, in creation order). Rejects with the backend's error.
