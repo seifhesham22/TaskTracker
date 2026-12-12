@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useBoardRepository } from '../data/BoardRepositoryContext';
 import { planAssigneeChange, toAssigneeFailure, type AssigneeFailure } from '../domain/assignee';
 
-export type AssigneeChangeOutcome = { status: 'saved'; removed: boolean } | { status: 'failed'; failure: AssigneeFailure };
+export type AssigneeChangeOutcome =
+  | { status: 'saved'; removed: boolean }
+  | { status: 'failed'; failure: AssigneeFailure; failedUserId: string | null };
 
 /**
  * Saves the chosen assignee with the backend's assignTask / unassignTask, one request at a time.
@@ -33,10 +35,11 @@ export function useAssigneeChange({
     };
   }, []);
 
-  const save = async (chosen: string | null): Promise<AssigneeChangeOutcome | null> => {
+  const save = async (chosen: readonly string[]): Promise<AssigneeChangeOutcome | null> => {
     if (inFlight.current) return null;
     inFlight.current = true;
     setSaving(true);
+    let failedUserId: string | null = null;
     try {
       let saved = savedAssignees;
       if (uncertain.current) {
@@ -44,14 +47,20 @@ export function useAssigneeChange({
         saved = (await repository.getTask(boardId, taskId)).task.assigneeIds;
       }
       const plan = planAssigneeChange(saved, chosen);
-      if (plan.assign) await repository.assignTask(taskId, plan.assign);
-      for (const userId of plan.unassign) await repository.unassignTask(taskId, userId);
+      for (const userId of plan.assign) {
+        failedUserId = userId;
+        await repository.assignTask(taskId, userId);
+      }
+      for (const userId of plan.unassign) {
+        failedUserId = userId;
+        await repository.unassignTask(taskId, userId);
+      }
       uncertain.current = false;
-      return { status: 'saved', removed: chosen === null };
+      return { status: 'saved', removed: chosen.length === 0 };
     } catch (error) {
       const failure = toAssigneeFailure(error);
       if (failure.kind === 'unknown') uncertain.current = true;
-      return { status: 'failed', failure };
+      return { status: 'failed', failure, failedUserId };
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);

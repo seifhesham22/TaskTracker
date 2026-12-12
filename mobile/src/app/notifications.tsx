@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ErrorBanner, TaskScreen } from '../components/task/TaskScreen';
 import { Button, Skeleton } from '../components/ui';
-import { formatNotificationTimestamp, notificationDateChangeText, notificationDescription, notificationTitle } from '../domain/notifications';
+import { formatNotificationTimestamp, notificationDateChangeText, notificationDescription, notificationSupportingNote, notificationTitle } from '../domain/notifications';
 import type { NotificationItem } from '../domain/notifications';
 import { useNotifications } from '../hooks/useNotifications';
 import { colors, radius } from '../theme/tokens';
@@ -146,6 +146,9 @@ function NotificationCard({ item, onOpen }: { item: NotificationItem; onOpen: ()
       ) : (
         <Text style={styles.unavailable}>This task is no longer available.</Text>
       )}
+      {availableTask && notificationSupportingNote(item.type) ? (
+        <View style={styles.supportNote}><Text style={styles.supportNoteText}>{notificationSupportingNote(item.type)}</Text></View>
+      ) : null}
       {availableTask ? (
         <Button
           label={item.type === 'BLOCKING_TASK_DONE' || item.type === 'BLOCKING_TASK_REOPENED' ? 'Open blocking task' : 'Open task'}
@@ -173,6 +176,8 @@ const styles = StyleSheet.create({
   actor: { fontSize: 13, lineHeight: 18, color: colors.foreground },
   description: { fontSize: 13, lineHeight: 18, color: colors.foreground },
   unavailable: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
+  supportNote: { marginTop: 6, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.muted },
+  supportNoteText: { fontSize: 12, lineHeight: 17, color: colors.foreground },
   range: { fontSize: 12, lineHeight: 18, color: colors.mutedForeground },
   pagination: { flexDirection: 'row', gap: 8 },
   pageButton: { flex: 1 },

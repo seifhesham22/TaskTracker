@@ -147,14 +147,14 @@ describe('Task assignee', () => {
 });
 
 describe('Change assignee: the picker', () => {
-  it('offers Unassigned and the task’s project members only, with their roles, and the current choice', async () => {
+  it('offers Unassigned and the task’s project members only, with their roles and current selections', async () => {
     await openPicker(assigned(MINA));
 
     expect(screen.getByRole('header', { name: 'Change assignee' })).toBeOnTheScreen();
     expect(screen.getByText('TES-24 · Prepare launch checklist')).toBeOnTheScreen();
     expect(screen.getByTestId('member-search').props.placeholder).toBe('Search members…');
-    expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual([
-      'Unassigned, Remove the current assignment',
+    expect(screen.getAllByRole('checkbox').map((r) => r.props.accessibilityLabel)).toEqual([
+      'Unassigned, Remove all assignees',
       'admin@local.test, Project member · Writer',
       'mina.joao@local.test, Project member · Writer',
       'dombele.joao@local.test, Project member · Owner',
@@ -183,7 +183,7 @@ describe('Change assignee: the picker', () => {
 
     expect(await screen.findByTestId('members-loading')).toHaveTextContent(LOADING_MEMBERS);
     expect(screen.getByTestId('save-assignee')).toBeDisabled();
-    expect(screen.queryByRole('radio')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('checkbox')).not.toBeOnTheScreen();
 
     await act(async () => answers[0](ok(read()[0])));
     await waitFor(() => expect(answers).toHaveLength(2));
@@ -199,7 +199,7 @@ describe('Change assignee: the picker', () => {
 
     await fireEvent.changeText(screen.getByTestId('member-search'), 'outsider');
     expect(screen.getByTestId('members-none')).toHaveTextContent(NO_MATCHING_MEMBERS);
-    expect(screen.queryByRole('radio')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('checkbox')).not.toBeOnTheScreen();
     expect(screen.getByTestId('save-assignee')).toBeDisabled();
   });
 
@@ -226,20 +226,21 @@ describe('Change assignee: saving', () => {
     expect(mutations(fetchMock)).toEqual([`assign ${MINA.userId}`]);
   });
 
-  it('changes the assignee: the new one is assigned first, then the old one removed', async () => {
+  it('adds an assignee without removing the existing assignee', async () => {
     const { fetchMock } = await openPicker(
       assigned(MINA),
       'OWNER',
       assignedResponse(MINA, DOMBELE),
-      unassignedResponse(DOMBELE),
-      ...read(assigned(DOMBELE), 'OWNER'),
+      ...read(assigned(MINA, DOMBELE), 'OWNER'),
     );
     await fireEvent.press(screen.getByTestId(`option-${DOMBELE.userId}`));
     await save();
 
     expect(await screen.findByText('Assignee updated')).toBeOnTheScreen();
-    expect(screen.getByTestId('assignee-value')).toHaveTextContent('DJ · dombele.joao@local.test');
-    expect(mutations(fetchMock)).toEqual([`assign ${DOMBELE.userId}`, `unassign ${MINA.userId}`]);
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent(/MJ · mina\.joao@local\.test/);
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent(/DJ · dombele\.joao@local\.test/);
+    expect(mutations(fetchMock)).toEqual([`assign ${DOMBELE.userId}`]);
+    expect(calls(fetchMock, UNASSIGN_TASK_MUTATION)).toEqual([]);
   });
 
   it('removes the assignment with unassignTask: the task then has no assignee', async () => {
@@ -253,21 +254,31 @@ describe('Change assignee: saving', () => {
     expect(calls(fetchMock, UNASSIGN_TASK_MUTATION)).toEqual([{ taskId: TASK_ID, userId: MINA.userId }]);
   });
 
-  it('says when several assignees will be replaced, and removes every other one', async () => {
+  it('removes just the selected assignee while preserving the other assignee', async () => {
     const { fetchMock } = await openPicker(
       assigned(MINA, DOMBELE),
       'WRITER',
       unassignedResponse(DOMBELE),
-      unassignedResponse(),
-      ...read(),
+      ...read(assigned(DOMBELE)),
     );
     expect(screen.getByTestId('save-assignee')).toBeDisabled();
-    await fireEvent.press(screen.getByTestId('option-unassigned'));
-    expect(screen.getByTestId('replaces-note')).toHaveTextContent(/mina\.joao@local\.test, dombele\.joao@local\.test/);
+    await fireEvent.press(screen.getByTestId(`option-${MINA.userId}`));
     await save();
 
-    expect(await screen.findByText('Assignment removed')).toBeOnTheScreen();
-    expect(mutations(fetchMock)).toEqual([`unassign ${MINA.userId}`, `unassign ${DOMBELE.userId}`]);
+    expect(await screen.findByText('Assignee updated')).toBeOnTheScreen();
+    expect(screen.getByTestId('assignee-value')).not.toHaveTextContent('mina.joao@local.test');
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent('DJ · dombele.joao@local.test');
+    expect(mutations(fetchMock)).toEqual([`unassign ${MINA.userId}`]);
+  });
+
+  it('allows an Owner or Writer to assign a project Reader', async () => {
+    const { fetchMock } = await openPicker([], 'WRITER', assignedResponse(RITA), ...read(assigned(RITA)));
+    await fireEvent.press(screen.getByTestId(`option-${RITA.userId}`));
+    await save();
+
+    expect(await screen.findByText('Assignee updated')).toBeOnTheScreen();
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent(/RI · rita@local\.test/);
+    expect(calls(fetchMock, ASSIGN_TASK_MUTATION)).toEqual([{ taskId: TASK_ID, userId: RITA.userId }]);
   });
 
   it('shows “Saving…”, locks the choices, and sends one request however often it is tapped', async () => {

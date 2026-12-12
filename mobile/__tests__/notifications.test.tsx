@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { BOARD_WITH_TASKS_QUERY, PROJECTS_QUERY } from '../src/api/boards';
 import { NOTIFICATIONS_QUERY, type NotificationNode } from '../src/api/notifications';
 import { setSession } from '../src/auth/session';
-import { notificationDateChangeText, notificationTitle, NOTIFICATIONS_PAGE_SIZE } from '../src/domain/notifications';
+import { notificationDateChangeText, notificationDescription, notificationSupportingNote, notificationTitle, NOTIFICATIONS_PAGE_SIZE } from '../src/domain/notifications';
 import { API_URL, BOARD_ID, PROJECT_ID, PROJECTS, boardResponse, gqlError, projectsResponse, taskNode } from '../test-utils/fakeBackend';
 import { meResponse, renderApp, storedSession } from '../test-utils/renderApp';
 import { resetSecureStore } from '../test-utils/secureStoreMock';
@@ -160,7 +160,7 @@ describe('notification inbox', () => {
     await openInbox(server);
 
     expect(await screen.findByText('You were assigned a task')).toBeTruthy();
-    expect(screen.getByText('You were removed from a task')).toBeTruthy();
+    expect(screen.getByText('You were unassigned from a task')).toBeTruthy();
     expect(screen.getByText('1–2 of 5 notifications')).toBeTruthy();
     expect(within(screen.getByTestId('notification-n-1')).getByText('self@example.com')).toBeTruthy();
     expect(within(screen.getByTestId('notification-n-1')).getByText('Website redesign ·', { exact: false })).toBeTruthy();
@@ -171,6 +171,8 @@ describe('notification inbox', () => {
 
     await fireEvent.press(screen.getByTestId('notifications-older'));
     expect(await screen.findByText('A blocking task was completed')).toBeTruthy();
+    expect(screen.getByText('Open the prerequisite to view its current status.')).toBeTruthy();
+    expect(screen.getByText('Other prerequisites may still block your work.')).toBeTruthy();
     expect(screen.getByText('A blocking task was reopened')).toBeTruthy();
     expect(within(screen.getByTestId('notification-n-4')).queryByText('self@example.com')).toBeNull();
 
@@ -324,7 +326,7 @@ describe('notification inbox', () => {
 describe('notification formatting', () => {
   it.each([
     ['TASK_ASSIGNED', 'You were assigned a task'],
-    ['TASK_UNASSIGNED', 'You were removed from a task'],
+    ['TASK_UNASSIGNED', 'You were unassigned from a task'],
     ['BLOCKING_TASK_DONE', 'A blocking task was completed'],
     ['BLOCKING_TASK_REOPENED', 'A blocking task was reopened'],
     ['TASK_DATES_CHANGED', 'Task dates were changed'],
@@ -336,5 +338,12 @@ describe('notification formatting', () => {
   it('formats historical date changes using their UTC calendar day', () => {
     expect(notificationDateChangeText({ field: 'START_DATE', oldDate: null, newDate: '2026-12-07T00:00:00Z' }))
       .toBe('Start date changed from Not set to Dec 7, 2026.');
+  });
+
+  it('uses the assignment and dependency guidance shown in the notification designs', () => {
+    expect(notificationDescription('TASK_UNASSIGNED')).toBe('You can still open it while you remain a project member.');
+    expect(notificationDescription('BLOCKING_TASK_REOPENED')).toBe('It may block your work again. Check the current task status.');
+    expect(notificationSupportingNote('BLOCKING_TASK_DONE')).toBe('Other prerequisites may still block your work.');
+    expect(notificationSupportingNote('TASK_ASSIGNED')).toBeNull();
   });
 });

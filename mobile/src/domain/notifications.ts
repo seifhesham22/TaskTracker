@@ -65,7 +65,7 @@ export const toNotificationPage = (page: {
 export function notificationTitle(type: NotificationType): string {
   switch (type) {
     case 'TASK_ASSIGNED': return 'You were assigned a task';
-    case 'TASK_UNASSIGNED': return 'You were removed from a task';
+    case 'TASK_UNASSIGNED': return 'You were unassigned from a task';
     case 'BLOCKING_TASK_DONE': return 'A blocking task was completed';
     case 'BLOCKING_TASK_REOPENED': return 'A blocking task was reopened';
     case 'TASK_DATES_CHANGED': return 'Task dates were changed';
@@ -76,12 +76,17 @@ export function notificationTitle(type: NotificationType): string {
 export function notificationDescription(type: NotificationType): string {
   switch (type) {
     case 'TASK_ASSIGNED': return 'You are now assigned to this task.';
-    case 'TASK_UNASSIGNED': return 'You are no longer assigned to this task.';
-    case 'BLOCKING_TASK_DONE': return 'Other prerequisites may still block your work.';
-    case 'BLOCKING_TASK_REOPENED': return 'This task was reopened and may block your work.';
+    case 'TASK_UNASSIGNED': return 'You can still open it while you remain a project member.';
+    case 'BLOCKING_TASK_DONE': return 'Open the prerequisite to view its current status.';
+    case 'BLOCKING_TASK_REOPENED': return 'It may block your work again. Check the current task status.';
     case 'TASK_DATES_CHANGED': return 'The saved dates for this task changed.';
     default: return 'A task update is available.';
   }
+}
+
+/** Additional context shown with a completion update, as in the supplied design. */
+export function notificationSupportingNote(type: NotificationType): string | null {
+  return type === 'BLOCKING_TASK_DONE' ? 'Other prerequisites may still block your work.' : null;
 }
 
 /** Use the server timestamp, formatted in the device's local time zone. */
