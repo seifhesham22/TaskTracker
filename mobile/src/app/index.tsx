@@ -167,6 +167,15 @@ export default function ProjectsScreen() {
       testID="projects-screen"
     >
       <Text style={styles.subtitle}>{PROJECTS_SUBTITLE}</Text>
+      <Button
+        label="Notifications"
+        variant="outline"
+        size="lg"
+        block
+        style={styles.button}
+        onPress={() => leaveTo('/notifications')}
+        testID="notifications-inbox"
+      />
 
       {created ? <SuccessBanner>{PROJECT_CREATED}</SuccessBanner> : null}
 
