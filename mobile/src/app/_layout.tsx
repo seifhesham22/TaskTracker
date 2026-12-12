@@ -39,6 +39,7 @@ function RootNavigator() {
     <Stack>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" options={{ headerShown: false, title: 'Your projects' }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false, title: 'Notifications' }} />
         <Stack.Screen name="boards/index" options={{ title: 'Boards' }} />
         <Stack.Screen name="boards/[boardId]" options={{ headerShown: false }} />
         <Stack.Screen name="sprints/[boardId]/index" options={{ headerShown: false, title: 'Sprints' }} />

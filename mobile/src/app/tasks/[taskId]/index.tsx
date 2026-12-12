@@ -38,11 +38,12 @@ type Completion =
 
 /** A task as the backend has it: details, subtasks, Mark complete, Add subtask and Edit task. */
 export default function TaskDetailsScreen() {
-  const { taskId, boardId, fromSummary, updated, created, subtaskSaved, subtaskDeleted, deletedSubtaskId, savedSubtaskId } =
+  const { taskId, boardId, fromSummary, fromNotifications, updated, created, subtaskSaved, subtaskDeleted, deletedSubtaskId, savedSubtaskId } =
     useLocalSearchParams<{
     taskId: string;
     boardId: string;
     fromSummary?: string;
+    fromNotifications?: string;
     updated?: string;
     created?: string;
     /** US-14: back from saving or deleting one of this task's subtasks. */
@@ -57,19 +58,40 @@ export default function TaskDetailsScreen() {
 
   const close = () => {
     if (router.canGoBack()) router.back();
+    else if (fromNotifications === 'true') router.replace('/notifications');
     else if (boardId) router.replace({ pathname: '/boards/[boardId]', params: { boardId } });
     else router.replace('/');
   };
 
   // Nothing of the task, not even its project, until the backend has confirmed access.
   if (state.status === 'loading') return <CheckingAccess />;
-  if (state.status === 'error') return <AccessProblem error={state.error} revoked={state.revoked} onRetry={retry} />;
+  if (state.status === 'error') {
+    if (fromNotifications === 'true' && state.error.kind === 'notFound') {
+      return (
+        <TaskScreen title="Task unavailable" testID="notification-task-unavailable">
+          <Text style={styles.description}>This task is no longer available.</Text>
+          <Button
+            label="Back to notifications"
+            size="lg"
+            block
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/notifications');
+            }}
+            testID="back-to-notifications"
+          />
+        </TaskScreen>
+      );
+    }
+    return <AccessProblem error={state.error} revoked={state.revoked} onRetry={retry} />;
+  }
 
   return (
     <TaskDetailsView
       key={state.details.task.id}
       details={state.details}
       boardId={boardId}
+      fromNotifications={fromNotifications === 'true'}
       banner={
         subtaskDeleted
           ? SUBTASK_DELETED
@@ -95,6 +117,7 @@ export default function TaskDetailsScreen() {
 function TaskDetailsView({
   details,
   boardId,
+  fromNotifications,
   banner,
   deletedSubtaskId,
   saveToken,
@@ -106,6 +129,7 @@ function TaskDetailsView({
 }: {
   details: TaskDetails;
   boardId: string;
+  fromNotifications: boolean;
   banner: string | null;
   /** US-14: a subtask the backend confirmed it deleted, coming back from Delete subtask. */
   deletedSubtaskId?: string;
@@ -152,7 +176,10 @@ function TaskDetailsView({
   const task = completion.status === 'completed' ? { ...saved, ...completion.task } : saved;
   // A parent and its subtasks may be on different boards: each opens with its own.
   const openTask = (id: string, onBoard?: string) =>
-    router.push({ pathname: '/tasks/[taskId]', params: { taskId: id, boardId: onBoard || boardId } });
+    router.push({
+      pathname: '/tasks/[taskId]',
+      params: { taskId: id, boardId: onBoard || boardId, ...(fromNotifications ? { fromNotifications: 'true' } : {}) },
+    });
 
   /** US-17: the task's status, with its blockers; `reverted` after a move that was refused. */
   const openStatus = (reverted = false) =>

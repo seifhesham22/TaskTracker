@@ -17,6 +17,7 @@ import TaskAssigneeScreen from '../src/app/tasks/[taskId]/assignee';
 import TaskStatusScreen from '../src/app/tasks/[taskId]/status';
 import TaskScheduleScreen from '../src/app/tasks/[taskId]/schedule';
 import TaskCommentsScreen from '../src/app/tasks/[taskId]/comments';
+import NotificationsScreen from '../src/app/notifications';
 import ProjectBacklogScreen from '../src/app/projects/[projectId]/backlog';
 import ProjectProgressSummaryScreen from '../src/app/projects/[projectId]/summary';
 import ProjectTimelineScreen from '../src/app/projects/[projectId]/timeline';
@@ -89,6 +90,7 @@ export async function renderApp(initialUrl = '/', routes: Record<string, unknown
       'tasks/[taskId]/status': TaskStatusScreen,
       'tasks/[taskId]/schedule': TaskScheduleScreen,
       'tasks/[taskId]/comments': TaskCommentsScreen,
+      notifications: NotificationsScreen,
       'projects/new': CreateProjectScreen,
       'projects/[projectId]/index': ProjectScreen,
       'projects/[projectId]/boards/new': CreateBoardScreen,
