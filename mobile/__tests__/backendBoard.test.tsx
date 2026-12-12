@@ -118,7 +118,7 @@ describe('backend getBoard', () => {
   });
 
   it('lists no members when the user is not in the board’s project', async () => {
-    mockFetch(boardResponse(), projectsResponse([PROJECTS[0]]));
+    mockFetch(boardResponse(), projectsResponse([PROJECTS[0]]), { body: { data: { projects: [] } } });
     const { board } = await createBackendBoardRepository().getBoard(BOARD_ID);
     expect(board.members).toEqual([]);
     expect(board.membersUnavailable).toBe(MEMBERS_NOT_IN_PROJECT);

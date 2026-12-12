@@ -9,7 +9,9 @@ import {
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
+import { useEffect, useRef } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, radius, touchTarget } from '../../theme/tokens';
@@ -29,6 +31,7 @@ export function TaskScreen({
   refreshing,
   onRefresh,
   scrollEnabled = true,
+  scrollToBottomToken,
   testID,
   children,
 }: {
@@ -44,9 +47,18 @@ export function TaskScreen({
   onRefresh?: () => void;
   /** False while something on the screen is being dragged, so the drag doesn't scroll the page. */
   scrollEnabled?: boolean;
+  /** Scrolls the content to the bottom when a successful action adds a new final item. */
+  scrollToBottomToken?: number;
   testID?: string;
   children: ReactNode;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (scrollToBottomToken === undefined) return;
+    const frame = requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [scrollToBottomToken]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']} testID={testID}>
       <View style={styles.brandBar}>
@@ -55,6 +67,7 @@ export function TaskScreen({
       </View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' || avoidKeyboardOnAndroid ? 'padding' : undefined}>
         <ScrollView
+          ref={scroll}
           style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -139,12 +152,16 @@ export function DiscardChangesDialog({
   onDiscard,
   title = 'Discard changes?',
   text = 'Your unsaved changes will be lost.',
+  keepLabel = 'Keep editing',
+  discardLabel = 'Discard changes',
 }: {
   visible: boolean;
   onKeepEditing: () => void;
   onDiscard: () => void;
   title?: string;
   text?: string;
+  keepLabel?: string;
+  discardLabel?: string;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeepEditing}>
@@ -154,8 +171,8 @@ export function DiscardChangesDialog({
             {title}
           </Text>
           <Text style={styles.dialogText}>{text}</Text>
-          <Button label="Keep editing" size="lg" block onPress={onKeepEditing} testID="keep-editing" />
-          <Button label="Discard changes" variant="outline" size="lg" block onPress={onDiscard} testID="discard-changes" />
+          <Button label={keepLabel} size="lg" block onPress={onKeepEditing} testID="keep-editing" />
+          <Button label={discardLabel} variant="outline" size="lg" block onPress={onDiscard} testID="discard-changes" />
         </View>
       </View>
     </Modal>

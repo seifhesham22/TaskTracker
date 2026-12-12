@@ -85,6 +85,8 @@ export interface Board {
   membersUnavailable?: string;
   /** The signed-in user's role in the project (OWNER, WRITER, READER), if known. */
   projectRole?: string | null;
+  /** Whether the project is archived and its task data is read-only. */
+  isArchived?: boolean;
   /** US-14: every board of the project, from `projects`, when it could be read. */
   projectBoardIds?: string[];
 }
@@ -116,6 +118,8 @@ export interface TaskDetails {
   /** The board's first Done column, where completing the task moves it; null if it has none. */
   doneColumnId: string | null;
   projectId: string;
+  /** Archived projects remain readable, but task comments cannot be posted. */
+  isArchived: boolean;
   /** False only when the backend says the user is a reader, who can't add dependencies. */
   canEdit: boolean;
   /** The signed-in user's role in the project, from the backend; null if it couldn't be read. */
