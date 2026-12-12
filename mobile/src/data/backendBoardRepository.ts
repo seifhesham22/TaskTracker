@@ -1,4 +1,5 @@
 import {
+  archivedProjectsRequest,
   boardWithTasksRequest,
   projectsRequest,
   toBoardColumn,
@@ -19,10 +20,12 @@ import { createBoardRequest } from '../api/createBoard';
 import { workloadRequest } from '../api/workload';
 import { scheduleRequest } from '../api/schedule';
 import { forecastRequest } from '../api/forecast';
+import { projectSummaryRequest } from '../api/projectSummary';
 import { toProjectTimeline } from '../domain/timeline';
 import { boardTasksRequest } from '../api/boardTasks';
 import { toProjectWorkload } from '../domain/workload';
 import { toProjectForecast } from '../domain/forecast';
+import { toProjectProgressSummary } from '../domain/projectSummary';
 import { createProjectRequest } from '../api/projects';
 import {
   assignTaskRequest,
@@ -129,12 +132,13 @@ export function createBackendBoardRepository(): BoardRepository {
       }
     },
 
-    async getProject(projectId: string) {
+    async getProject(projectId: string, includeArchived = false) {
       const userId = getSignedInUserId();
       if (!userId) throw new BoardLoadError('configuration', NOT_SIGNED_IN);
       let project;
       try {
         project = (await projectsRequest()).find((p) => p.id === projectId);
+        if (!project && includeArchived) project = (await archivedProjectsRequest()).find((p) => p.id === projectId);
       } catch (error) {
         throw toBoardLoadError(error);
       }
@@ -144,6 +148,7 @@ export function createBackendBoardRepository(): BoardRepository {
         id: project.id,
         name: project.name,
         role: project.role ?? null,
+        isArchived: project.isArchived ?? false,
         boards: project.boards.map((b) => ({ id: b.id, name: b.name, columnCount: b.columns?.length ?? 0 })),
       };
     },
@@ -335,6 +340,10 @@ export function createBackendBoardRepository(): BoardRepository {
 
     async getForecast(projectId: string, today: string) {
       return toProjectForecast(await forecastRequest(projectId, today));
+    },
+
+    async getProjectSummary(projectId: string) {
+      return toProjectProgressSummary(await projectSummaryRequest(projectId));
     },
 
     async searchBoardTasks(variables) {
